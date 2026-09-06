@@ -1,0 +1,35 @@
+# Scoresway competition labels for allowlisted Liga Profesional Argentina corpus.
+# Maps to primera división argentina; excludes cups and lower divisions.
+# Year-agnostic — discovery uses these patterns, not hardcoded seasons.
+
+allowlist:
+  label_families:
+    - liga_profesional
+    - superliga
+    - primera_a
+    - primera_division
+
+  # Substrings matched case-insensitively against Scoresway competition names
+  label_patterns:
+    - "liga profesional"
+    - "superliga"
+    - "primera a"
+    - "primera división"
+    - "primera division"
+    - "torneo inicial"
+    - "torneo final"
+    - "apertura"
+    - "clausura"
+
+denylist:
+  label_patterns:
+    - "copa argentina"
+    - "copa libertadores"
+    - "copa sudamericana"
+    - "recopa"
+    - "copa de la liga"
+    - "amistoso"
+    - "friendly"
+    - "primera nacional"
+    - "primera b"
+    - "nacional b"

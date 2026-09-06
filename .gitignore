@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+*.cover
+
+# Runtime data (scraped corpus, catalog, logs)
+data/*
+!data/.gitkeep
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+
+# Playwright
+playwright-report/
+test-results/
+
+# Secrets
+.env
+.env.*
+
+# Speckit
+specs/*
+.specify/*
+.cursor/*
+
+# Pytest
+.pytest_cache/*
+
+# Data
+data/*

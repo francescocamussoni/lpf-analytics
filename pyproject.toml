@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "events-scrapper"
+version = "0.1.0"
+description = "Event-by-event match scraper with incremental catalog and team/rival storage layout"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.9",
+    "playwright>=1.40",
+    "rich>=13.0",
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[project.scripts]
+events-scrapper = "events_scrapper.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

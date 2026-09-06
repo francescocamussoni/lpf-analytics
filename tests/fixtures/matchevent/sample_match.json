@@ -1,0 +1,78 @@
+{
+  "matchInfo": {
+    "id": "4z5dp6mexzfv93ifk6viw7z84",
+    "date": "2025-03-10Z12:00:00Z",
+    "description": "Rosario Central vs Platense",
+    "contestant": [
+      {
+        "id": "team-home-1",
+        "name": "Rosario Central",
+        "position": "home"
+      },
+      {
+        "id": "team-away-1",
+        "name": "Platense",
+        "position": "away"
+      }
+    ],
+    "competition": {
+      "id": "comp-lp-2025",
+      "name": "Liga Profesional 2025"
+    }
+  },
+  "liveData": {
+    "event": [
+      {
+        "id": 101,
+        "eventId": 1,
+        "typeId": 32,
+        "periodId": 1,
+        "timeMin": 0,
+        "timeSec": 0,
+        "contestantId": "team-home-1",
+        "playerId": "player-1",
+        "x": 50.1,
+        "y": 50.2,
+        "qualifier": [
+          {
+            "id": 1,
+            "qualifierId": 56,
+            "value": "Center"
+          }
+        ]
+      },
+      {
+        "id": 102,
+        "eventId": 2,
+        "typeId": 16,
+        "periodId": 1,
+        "timeMin": 23,
+        "timeSec": 15,
+        "contestantId": "team-away-1",
+        "playerId": "player-9",
+        "x": 88.0,
+        "y": 45.5,
+        "qualifier": [
+          {
+            "id": 2,
+            "qualifierId": 102,
+            "value": "High"
+          }
+        ]
+      },
+      {
+        "id": 103,
+        "eventId": 3,
+        "typeId": 13,
+        "periodId": 1,
+        "timeMin": 67,
+        "timeSec": 42,
+        "contestantId": "team-home-1",
+        "playerId": "player-7",
+        "x": 92.3,
+        "y": 48.0,
+        "qualifier": []
+      }
+    ]
+  }
+}
