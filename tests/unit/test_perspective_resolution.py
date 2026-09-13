@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from events_scrapper.domain.perspectives import perspectives_for_match
+from lpf.scraping.domain.perspectives import perspectives_for_match
 
 
 def test_no_filter_returns_both_mirror_perspectives() -> None:

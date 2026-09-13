@@ -1,91 +1,142 @@
-# CLI `events_scrapper`
+# CLI `lpf`
 
-Interfaz de operación: `python -m events_scrapper` o el entry point `events-scrapper`.
+Punto de entrada único: `lpf` o `python -m lpf`. Agrupa recolección (`scrape`) y análisis
+(`analyze`) con el mismo vocabulario de selectores.
 
-## Comandos
+## Flags globales
+
+Van **antes** del grupo:
+
+```powershell
+lpf [OPTIONS] scrape|analyze COMMAND …
+```
+
+| Flag | Descripción |
+|------|-------------|
+| `--data-dir PATH` | Fija la raíz de datos (nivel *explicit* de la cascada) |
+| `--json` | Métricas y resúmenes como un único documento JSON en stdout |
+| `-v` / `--verbose` | Más detalle en logs (repetible) |
+| `--quiet` | Solo advertencias y errores |
+| `--version` | Imprime `0.2.0` y sale 0 |
+| `--help` | Ayuda del nivel actual |
+
+Con `--json`, stdout es **solo** JSON. Progreso (`FETCH`, `SKIP`, `FAIL`), avisos y errores van
+a stderr.
+
+## Selectores
+
+Los mismos nombres en ambos grupos (no existen `--season` ni `--team`):
+
+| Flag | Concepto | Ejemplo |
+|------|----------|---------|
+| `--torneo` | Slug de edición | `liga-profesional-argentina-2026` |
+| `--equipo` | Slug de club; **repetible** en scrape | `rosario-central` |
+| `--partido` | `source_match_id`; repetible en `analyze network` | `1cozui22l093mgdx7d0il5bf8` |
+
+## `lpf scrape`
+
+Extra `scraping`. Torneos allowlisted: recurso empaquetado en `lpf.scraping.resources`
+(`competitions.yml`), no un archivo suelto en el repo.
+
+### `discover`
+
+Enumera torneos y partidos; no captura feeds.
+
+```powershell
+lpf scrape discover [--torneo SLUG] [--equipo SLUG]
+```
+
+`--equipo` repetible filtra qué partidos se upsertan en el catálogo.
 
 ### `run`
 
-Pipeline completo o captura incremental: discover → reconcile → gaps.
+Captura incremental: discover → huecos → feed `matchevent`.
 
-```bash
-python -m events_scrapper run [OPTIONS]
+```powershell
+lpf scrape run [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [--delay SEG]
 ```
 
 | Opción | Default | Descripción |
 |--------|---------|-------------|
-| `--data-dir` | `data` | Raíz de catálogo, JSON, logs y reportes |
-| `--season` | — | Limita a una edición (slug de torneo) |
-| `--team` | — | Slug de club objetivo; **repetible**. Sin filtro → perspectivas espejo A/B y B/A |
-| `--match-url` | — | Un solo partido por URL de ficha pública |
-| `--workers` | `2` | Capturas en paralelo (1–4) |
+| `--workers` | `2` | Capturas en paralelo (1–18) |
 | `--delay` | `2.0` | Segundos mínimos entre aperturas de ficha |
-| `-v` / `--verbose` | — | Más detalle en terminal (DEBUG) |
-| `--quiet` | — | Solo WARNING y errores |
+| `--match-url` | — | Un solo partido por URL de ficha pública |
 
 **Perspectivas**
 
-- Sin `--team`: cada partido finalizado genera dos rutas espejo (`equipo/rival/fecha` y `rival/equipo/fecha`).
-- Con `--team`: solo perspectivas donde el club listado participa.
-- Con dos `--team` del mismo partido: ambas perspectivas en una sola captura.
-- Idempotencia por perspectiva: si una ruta ya está `complete`, no se vuelve a descargar el feed.
+- Sin `--equipo`: cada partido finalizado genera dos rutas espejo (`equipo/rival/fecha` y
+  `rival/equipo/fecha`).
+- Con `--equipo`: solo perspectivas donde el club listado participa.
+- Con dos `--equipo` del mismo partido: ambas perspectivas en una sola captura.
+- Idempotencia: una perspectiva `complete` no vuelve a descargar el feed.
 
-**Salida en terminal:** líneas `SKIP`, `FETCH`, `OK`, `COPY` o `FAIL` con `match_id` y `team/rival`.
-
-**Códigos de salida**
-
-| Código | Significado |
-|--------|-------------|
-| 0 | Corrida terminada (`complete` o `incomplete` con gaps registrados) |
-| 1 | Error de configuración o sin torneos allowlisted |
-| 2 | Abortado (Ctrl+C) |
-| 3 | Fallo de infraestructura (browser, SQLite, etc.) |
-
-### `discover`
-
-Enumera torneos allowlisted y partidos; no captura feeds.
-
-```bash
-python -m events_scrapper discover [--data-dir PATH] [--season SLUG] [--team SLUG] [-v]
-```
-
-`--team` repetible filtra qué partidos se upsertan en el catálogo.
+Progreso en stderr: `SKIP`, `FETCH`, `OK`, `COPY` o `FAIL` con `match_id` y `team/rival`.
 
 ### `status`
 
-Resumen de cobertura y última corrida.
+Cobertura y última corrida.
 
-```bash
-python -m events_scrapper status [--data-dir PATH] [--team SLUG]
+```powershell
+lpf scrape status [--torneo SLUG] [--equipo SLUG]
 ```
 
-Muestra conteos por partido y por perspectiva; con `--team`, desglose para ese club.
+## `lpf analyze`
 
-### `version`
+Extra `analytics`. Las funciones de API **no** escriben disco; `--output` persiste la figura (o
+el modelo, en `xg-fit`) en esta capa.
 
-```bash
-python -m events_scrapper version
+| Subcomando | API | Selectores |
+|------------|-----|------------|
+| `shots` | `plot_shots` | `--equipo` obligatorio; `--torneo` / `--partido` / `--jugador` / `--incluir-rival` opcionales |
+| `passes` | `plot_passes` | `--equipo` y `--partido` obligatorios; `--torneo` / `--jugador` opcionales |
+| `network` | `plot_pass_network` | `--equipo` y `--partido` (repetible); `--torneo` opcional |
+| `heatmap` | `plot_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
+| `radar` | `plot_radar` | `--torneo` obligatorio; `--equipo` resalta un club |
+| `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el estimador |
+
+```powershell
+lpf analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026 --output shots.png
+lpf analyze passes --equipo rosario-central --partido 1cozui22l093mgdx7d0il5bf8 --output passes.png
+lpf analyze xg-fit --output xg_model.joblib
 ```
 
-## Reportes y logs
+Alcance por capacidad: [README de la API](README.md).
 
-Cada corrida escribe:
+## Códigos de salida
 
-- `data/logs/{run_id}.jsonl` — trazas estructuradas
-- `data/reports/{run_id}.md` — resumen con conteos de partidos y **Perspectivas** (vistas, saltadas, intentadas, completas, parciales, faltantes)
+| Código | Cuándo |
+|--------|--------|
+| 0 | Operación terminada con éxito (ayuda, versión, scrape o analyze OK) |
+| 1 | Datos o configuración: raíz inexistente, sin eventos para los selectores, error de catálogo |
+| 2 | Uso o alcance: selector obligatorio faltante, combinación inválida |
+| 3 | Falla de fuente en scrape (navegador, red, captura) |
+| 4 | Extra no instalado (`scraping`, `analytics` o `cli`) |
 
-Los JSON `complete` existentes no se sobrescriben.
+El mensaje de error de raíz de datos incluye la ruta resuelta y el origen (`explicit`,
+`environment` o `default`).
+
+## JSON
+
+```powershell
+lpf --json scrape status
+lpf --json analyze radar --torneo liga-profesional-argentina-2026 --output radar.png
+```
+
+El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `selectors` y
+`result`. Con `--output`, también la ruta del artefacto.
 
 ## Ejemplos
 
-```bash
+```powershell
 # Un club
-python -m events_scrapper run --season liga-profesional-argentina-2025 --team rosario-central
+lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
 
-# Clásico explícito (ambos clubes)
-python -m events_scrapper run --season liga-profesional-argentina-2025 \
-  --team rosario-central --team banfield
+# Ambos clubes de un partido
+lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --equipo banfield
 
-# Liga completa (dual automático)
-python -m events_scrapper run --season liga-profesional-argentina-2025 --workers 2 --delay 2
+# Liga completa (espejos automáticos)
+lpf scrape run --torneo liga-profesional-argentina-2026 --workers 2 --delay 2
+
+# Análisis sin repetir la ruta (usa LPF_DATA_ROOT o ./data)
+lpf analyze radar --torneo liga-profesional-argentina-2026 --output radar.png
 ```

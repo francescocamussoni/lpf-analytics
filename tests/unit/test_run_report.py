@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import RunCounters, RunRecord, RunStatus
-from events_scrapper.config import build_settings
-from events_scrapper.report.run_report import write_run_report
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import RunCounters, RunRecord, RunStatus
+from lpf.scraping.report.run_report import write_run_report
+from lpf.scraping.settings import build_settings
 
 
 def test_write_run_report_includes_perspective_table(tmp_path: Path) -> None:
     settings = build_settings(data_dir=tmp_path)
     run_record = RunRecord(
         run_id="test-run",
-        started_at=datetime(2025, 3, 10, tzinfo=timezone.utc),
+        started_at=datetime(2025, 3, 10, tzinfo=UTC),
         workers=1,
         season_filter="liga-test",
         team_filter="rosario-central",
@@ -38,7 +38,7 @@ def test_write_run_report_includes_perspective_table(tmp_path: Path) -> None:
         status=RunStatus.INCOMPLETE,
         counters=counters,
         errors=[("match1", "rosario-central", "platense", "timeout")],
-        finished_at=datetime(2025, 3, 10, 1, 0, tzinfo=timezone.utc),
+        finished_at=datetime(2025, 3, 10, 1, 0, tzinfo=UTC),
     )
 
     text = report_path.read_text(encoding="utf-8")
@@ -86,7 +86,7 @@ def test_perspective_coverage_counts_with_team_filter(tmp_path: Path) -> None:
         display_name="Liga Test",
         label_family="liga_profesional",
     )
-    from events_scrapper.catalog.models import Coverage, MatchStatus
+    from lpf.scraping.catalog.models import Coverage, MatchStatus
 
     catalog.upsert_match_stub(
         source_match_id="m1",

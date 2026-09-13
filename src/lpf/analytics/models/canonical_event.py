@@ -1,0 +1,40 @@
+"""Canonical internal event representation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class CanonicalEvent:
+    """
+    Normalised event produced by the Opta translation layer.
+
+    Analysis functions MUST consume only ``CanonicalEvent`` instances, never
+    raw Opta ``type_id`` or ``qualifierId`` values.
+
+    Coordinates ``x`` and ``y`` are in StatsBomb pitch space (0–120 × 0–80).
+    """
+
+    event_id: str
+    seq: int
+    period: int
+    minute: int
+    second: int
+    type_name: str
+    raw_type_id: int
+    outcome: str | None
+    team_id: str
+    player_id: str | None
+    x: float
+    y: float
+    end_x: float | None
+    end_y: float | None
+    body_part: str | None
+    fast_break: bool
+    on_target: bool | None
+    head_pass: bool
+    from_set_piece: bool
+    own_goal: bool = False
+    blocked: bool = False
+    is_penalty: bool = False

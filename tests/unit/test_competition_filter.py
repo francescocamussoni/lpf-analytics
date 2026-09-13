@@ -7,23 +7,23 @@ from pathlib import Path
 
 import pytest
 
-from events_scrapper.config import CompetitionRules, build_settings
-from events_scrapper.discover.browser import parse_jsonp
-from events_scrapper.discover.competitions import (
+from lpf.scraping.discover.browser import parse_jsonp
+from lpf.scraping.discover.competitions import (
     competition_allowed,
     is_argentina_match_feed,
     is_extra_denied_slug,
     parse_competition_path,
     parse_competition_url,
 )
-from events_scrapper.discover.fixtures import match_record_from_feed
+from lpf.scraping.discover.fixtures import match_record_from_feed
+from lpf.scraping.settings import CompetitionRules, build_settings
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "discover" / "rc_match.json"
 
 
 @pytest.fixture
-def rules() -> CompetitionRules:
-    return build_settings().load_competition_rules()
+def rules(tmp_path: Path) -> CompetitionRules:
+    return build_settings(data_dir=tmp_path).load_competition_rules()
 
 
 def test_copa_argentina_rejected(rules: CompetitionRules) -> None:

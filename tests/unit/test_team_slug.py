@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from events_scrapper.domain.names import (
+from lpf.scraping.domain.names import (
     TeamSlugRegistry,
     disambiguate_team_slug,
     slugify_team,

@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC
 from pathlib import Path
 from unittest.mock import patch
 
-from events_scrapper.capture.process import (
+from lpf.scraping.capture.process import (
     ProcessOutcome,
     match_capture_needs_fetch,
     process_one_match,
 )
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import Coverage, MatchStatus, RunCounters, RunStatus
-from events_scrapper.config import build_settings
-from events_scrapper.logutil import RunLogger
-from events_scrapper.report.run_report import write_run_report
-from events_scrapper.store.json_layout import (
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import Coverage, MatchStatus, RunCounters, RunStatus
+from lpf.scraping.logutil import RunLogger
+from lpf.scraping.report.run_report import write_run_report
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import (
     legacy_date_artifact_paths,
     perspective_artifacts_exist,
     relative_artifact_paths,
@@ -102,7 +103,7 @@ def test_quickstart_scenario3_partial_mirror_skip_without_refetch(
     settings = build_settings(data_dir=tmp_path)
     catalog = open_catalog(settings)
     payload = _payload()
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
 
     raw_sha = sha256_json(payload)
     events_relpath, raw_relpath = relative_artifact_paths(
@@ -163,7 +164,7 @@ def test_quickstart_scenario3_partial_mirror_skip_without_refetch(
 
     assert match_capture_needs_fetch(catalog, settings, MATCH_ID, season_slug=SEASON) is False
 
-    with patch("events_scrapper.capture.process.capture_matchevent_payload") as mock_capture:
+    with patch("lpf.scraping.capture.process.capture_matchevent_payload") as mock_capture:
         result = process_one_match(
             catalog,
             settings,
@@ -216,14 +217,15 @@ def test_quickstart_scenario6_status_and_report(tmp_path: Path) -> None:
         perspectives_attempted=2,
         perspectives_complete=2,
     )
-    from events_scrapper.catalog.models import RunRecord
-    from datetime import datetime, timezone
+    from datetime import datetime
+
+    from lpf.scraping.catalog.models import RunRecord
 
     report = write_run_report(
         settings,
         RunRecord(
             run_id=run.run_id,
-            started_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
             workers=1,
             team_filter=TEAM,
             report_path=run.report_path,

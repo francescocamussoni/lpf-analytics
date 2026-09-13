@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import Coverage, MatchStatus
-from events_scrapper.config import build_settings
-from events_scrapper.store.json_layout import write_match_artifacts
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import Coverage, MatchStatus
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import write_match_artifacts
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
 MATCH_ID = "4z5dp6mexzfv93ifk6viw7z84"
@@ -21,8 +21,8 @@ def test_backfill_legacy_match_perspectives_from_date_path(tmp_path: Path) -> No
     catalog = open_catalog(settings)
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
-    from events_scrapper.store.json_layout import legacy_date_relative_artifact_paths
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.store.json_layout import legacy_date_relative_artifact_paths
 
     raw_sha = sha256_json(payload)
     events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
@@ -132,11 +132,11 @@ def test_reconcile_runs_backfill(tmp_path: Path) -> None:
     catalog = open_catalog(settings)
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
-    from events_scrapper.store.json_layout import legacy_date_relative_artifact_paths
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.store.json_layout import legacy_date_relative_artifact_paths
 
     raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
+    _events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
         settings, SEASON, KICKOFF, MATCH_ID
     )
     delivery = build_delivery_document(

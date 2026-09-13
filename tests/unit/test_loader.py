@@ -1,0 +1,144 @@
+"""Unit tests for DataLoader."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+import lpf.analytics
+from lpf.analytics.config import get_data_root_path
+from lpf.analytics.data.loader import DataLoader
+from lpf.analytics.data.team_registry import TeamRegistry
+from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.core.coverage import Coverage
+from lpf.core.paths import events_dir
+
+
+@pytest.fixture(autouse=True)
+def setup_loader(fixture_data_root: Path):
+    lpf.analytics.configure(data_root=fixture_data_root)
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    TeamRegistry.get_instance().clear_cache()
+    yield
+    loader.clear_cache()
+    TeamRegistry.get_instance().clear_cache()
+
+
+def test_load_match_returns_canonical_events(sample_events_file: Path):
+    loader = DataLoader.get_instance()
+    events = loader.load_match_file(sample_events_file)
+    assert len(events) > 0
+    assert all(isinstance(e, CanonicalEvent) for e in events)
+    assert any(e.type_name == "pass" for e in events)
+
+
+def test_cache_hit_on_second_load():
+    loader = DataLoader.get_instance()
+    events1 = loader.load_match(
+        "test-torneo", "home-team", "away-team", "2026-01-01", "test_match_001"
+    )
+    events2 = loader.load_match(
+        "test-torneo", "home-team", "away-team", "2026-01-01", "test_match_001"
+    )
+    assert events1 is events2
+
+
+def test_find_matches_filters_by_team():
+    loader = DataLoader.get_instance()
+    matches = loader.find_matches(team="home-team")
+    assert len(matches) >= 1
+    assert all("home-team" in m.teams for m in matches)
+
+
+def test_find_matches_deduplicates_team_perspective_copies():
+    """``test_match_001`` is stored under both team perspectives on disk."""
+    loader = DataLoader.get_instance()
+    match_ids = [m.match_id for m in loader.find_matches(season_slug="test-torneo")]
+    assert sorted(match_ids) == ["test_match_001", "test_match_002"]
+
+
+def test_events_are_not_double_counted_across_perspectives():
+    loader = DataLoader.get_instance()
+    own, _rival, _scope = loader.load_events_with_rival("home-team", torneo="test-torneo")
+
+    events_root = events_dir(get_data_root_path()) / "test-torneo"
+    expected = sum(
+        1
+        for relpath in (
+            "home-team/away-team/2026-01-01/test_match_001.events.json",
+            "home-team/away-team/2026-01-08/test_match_002.events.json",
+        )
+        for event in loader.load_match_file(events_root / relpath)
+        if event.team_id == "team-home-001"
+    )
+
+    assert expected > 0
+    assert len(own) == expected
+    assert [e for e in own if e.team_id != "team-home-001"] == []
+
+
+def test_team_id_resolution_is_not_based_on_setup_order():
+    """Both sides must resolve to their own squad's contestantId."""
+    loader = DataLoader.get_instance()
+    meta = next(
+        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+    )
+    assert loader.team_id_for_match(meta, "home-team") == "team-home-001"
+    assert loader.team_id_for_match(meta, "away-team") == "team-away-001"
+
+
+def test_list_torneos():
+    loader = DataLoader.get_instance()
+    torneos = loader.list_torneos()
+    assert "test-torneo" in torneos
+
+
+def test_match_meta_reads_coverage_from_delivery_document():
+    loader = DataLoader.get_instance()
+    existing = next(
+        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+    )
+    assert existing.coverage is Coverage.complete
+    assert existing.coverage_reason is None
+
+    by_id = {
+        m.match_id: m
+        for m in loader.find_matches(season_slug="coverage-mix-torneo")
+    }
+    assert set(by_id) == {
+        "cov_complete",
+        "cov_partial",
+        "cov_missing",
+        "cov_no_field",
+    }
+    assert by_id["cov_complete"].coverage is Coverage.complete
+    assert by_id["cov_complete"].coverage_reason is None
+    assert by_id["cov_partial"].coverage is Coverage.partial
+    assert by_id["cov_partial"].coverage_reason == "Periodo 2 ausente"
+    assert by_id["cov_missing"].coverage is Coverage.missing
+    assert by_id["cov_missing"].coverage_reason == "No se obtuvo serie de eventos"
+    assert by_id["cov_no_field"].coverage is Coverage.unknown
+    assert by_id["cov_no_field"].coverage_reason is None
+
+
+def test_match_meta_unreadable_document_is_unknown(tmp_path: Path):
+    root = tmp_path / "data"
+    path = (
+        root
+        / "events"
+        / "broken-torneo"
+        / "alpha-fc"
+        / "beta-fc"
+        / "2026-03-01"
+        / "broken.events.json"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not-json", encoding="utf-8")
+    lpf.analytics.configure(data_root=root)
+
+    matches = DataLoader.get_instance().find_matches()
+    assert len(matches) == 1
+    assert matches[0].coverage is Coverage.unknown
+    assert matches[0].coverage_reason is None

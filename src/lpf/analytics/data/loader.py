@@ -1,0 +1,670 @@
+"""Event file loading and match discovery."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
+
+from lpf.analytics.data.opta.translator import OptaTranslator
+from lpf.analytics.data.team_registry import TeamRegistry, slugify_team_name
+from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.core.config import DataRootOrigin, get_data_root
+from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage, read_coverage
+from lpf.core.paths import (
+    events_dir,
+    is_canonical_layout,
+    is_legacy_date_layout,
+    is_perspective_without_date,
+)
+
+_slugify_name = slugify_team_name
+logger = logging.getLogger(__name__)
+
+
+class DataRootError(FileNotFoundError):
+    """Resolved data root is missing, empty, or has no data for the selectors.
+
+    Replaces the old ``EnvironmentError`` raised when configuration was
+    absent (FR-016).  The message always includes the resolved path and
+    cascade origin (``explicit``, ``environment``, or ``default``).
+    """
+
+    path: Path
+    origin: DataRootOrigin
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        path: Path,
+        origin: DataRootOrigin,
+    ) -> None:
+        super().__init__(message)
+        self.path = Path(path)
+        self.origin = origin
+
+
+def data_root_error(reason: str) -> DataRootError:
+    """Build a :class:`DataRootError` for the currently resolved data root."""
+    resolution = get_data_root()
+    return DataRootError(
+        f"{reason} (data root: {resolution.path}, origin: {resolution.origin.value})",
+        path=resolution.path,
+        origin=resolution.origin,
+    )
+
+
+@dataclass(frozen=True)
+class MatchMeta:
+    """
+    Metadata for a discovered match event file.
+
+    Event files are stored per team perspective under
+    ``events/{season}/{team}/{rival}/{date}/``, so ``team`` and ``rival`` describe
+    the directory layout, **not** which side played at home. The true home and
+    away sides live in the match payload.
+
+    ``coverage`` and ``coverage_reason`` come from the delivery document
+    (FR-014a, data-model.md).  A missing or unrecognised ``coverage`` field
+    is ``Coverage.unknown`` — never treated as complete (FR-014c).
+    """
+
+    match_id: str
+    season_slug: str
+    team: str
+    rival: str
+    kickoff_date: str
+    file_path: Path
+    coverage: Coverage
+    coverage_reason: str | None
+
+    @property
+    def teams(self) -> frozenset[str]:
+        """Both team slugs involved in the match."""
+        return frozenset({self.team, self.rival})
+
+    def opponent_of(self, equipo: str) -> str:
+        """Return the other team's slug."""
+        return self.rival if equipo == self.team else self.team
+
+
+class DataLoader:
+    """Singleton loader with in-memory match event cache."""
+
+    _instance: ClassVar[DataLoader | None] = None
+
+    def __init__(self) -> None:
+        self._translator = OptaTranslator()
+        self._cache: dict[tuple[str, str, str, str, str], list[CanonicalEvent]] = {}
+
+    @classmethod
+    def get_instance(cls) -> DataLoader:
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+
+    def clear_cache(self) -> None:
+        """Clear the in-memory event cache (useful in tests)."""
+        self._cache.clear()
+
+    def load_match(
+        self,
+        season_slug: str,
+        team: str,
+        rival: str,
+        kickoff_date: str,
+        match_id: str,
+    ) -> list[CanonicalEvent]:
+        """Load and translate all events for a single match."""
+        cache_key = (season_slug, team, rival, kickoff_date, match_id)
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        path = self._resolve_match_path(season_slug, team, rival, kickoff_date, match_id)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        events = [self._translator.translate(event) for event in payload.get("events", [])]
+        self._cache[cache_key] = events
+        return events
+
+    def load_match_file(self, path: Path) -> list[CanonicalEvent]:
+        """Load events directly from a file path (used by tests)."""
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return [self._translator.translate(event) for event in payload.get("events", [])]
+
+    def find_matches(
+        self,
+        season_slug: str | None = None,
+        team: str | None = None,
+    ) -> list[MatchMeta]:
+        """
+        Discover match files, optionally filtered by tournament or team slug.
+
+        Every match is written once per team perspective, so the same
+        ``match_id`` appears under both ``{a}/{b}/`` and ``{b}/{a}/`` with
+        identical events. Results are deduplicated per season and match so that
+        callers never aggregate a match twice.
+        """
+        events_root = self._events_root()
+        paths = sorted(events_root.rglob("*.events.json"))
+        if not paths:
+            raise data_root_error(f"No event data under {events_root}")
+
+        seen: set[tuple[str, str]] = set()
+        matches: list[MatchMeta] = []
+
+        for path in paths:
+            meta = self._meta_from_path(path)
+            if meta is None:
+                continue
+            if season_slug and meta.season_slug != season_slug:
+                continue
+            if team and team not in meta.teams:
+                continue
+            key = (meta.season_slug, meta.match_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            matches.append(meta)
+
+        return matches
+
+    def summarize_coverage(
+        self,
+        *,
+        equipo: str | None = None,
+        torneo: str | None = None,
+        partido: str | None = None,
+        partidos: Sequence[str] | None = None,
+    ) -> CoverageSummary:
+        """Aggregate delivery coverage for the resolved analysis scope.
+
+        Canonical files contribute the ``coverage`` field from ``MatchMeta``.
+        Non-canonical paths (3- or 4-segment, or unrecognised) that fall
+        inside the same selectors are counted as :attr:`Coverage.unknown`
+        (research.md R4, FR-014c).  Each ``(torneo, match_id)`` is counted
+        once; a canonical copy wins over a legacy path with the same id.
+        """
+        match_ids: set[str] | None = None
+        if partidos is not None:
+            match_ids = set(partidos)
+        elif partido:
+            match_ids = {partido}
+
+        coverages: list[Coverage] = []
+        seen: set[tuple[str, str]] = set()
+        events_root = self._events_root()
+        canonical_paths: list[Path] = []
+        other_paths: list[Path] = []
+        for path in events_root.rglob("*.events.json"):
+            try:
+                parts = path.relative_to(events_root).parts
+            except ValueError:
+                continue
+            if is_canonical_layout(parts):
+                canonical_paths.append(path)
+            else:
+                other_paths.append(path)
+
+        for path in sorted(canonical_paths):
+            meta = self._meta_from_path(path)
+            if meta is None:
+                continue
+            key = (meta.season_slug, meta.match_id)
+            if key in seen:
+                continue
+            if not self._coverage_selectors_match(
+                torneo=torneo,
+                equipo=equipo,
+                match_ids=match_ids,
+                season=meta.season_slug,
+                match_id=meta.match_id,
+                teams=meta.teams,
+            ):
+                continue
+            seen.add(key)
+            coverages.append(meta.coverage)
+
+        for path in sorted(other_paths):
+            try:
+                parts = path.relative_to(events_root).parts
+            except ValueError:
+                continue
+            if not parts:
+                continue
+            season = parts[0]
+            match_id = parts[-1].replace(".events.json", "")
+            key = (season, match_id)
+            if key in seen:
+                continue
+            teams: frozenset[str] | None
+            if is_perspective_without_date(parts):
+                teams = frozenset({parts[1], parts[2]})
+            elif is_legacy_date_layout(parts):
+                teams = None
+            else:
+                teams = None
+            if not self._coverage_selectors_match(
+                torneo=torneo,
+                equipo=equipo,
+                match_ids=match_ids,
+                season=season,
+                match_id=match_id,
+                teams=teams,
+            ):
+                continue
+            seen.add(key)
+            coverages.append(Coverage.unknown)
+
+        return aggregate_coverage(coverages)
+
+    @staticmethod
+    def _coverage_selectors_match(
+        *,
+        torneo: str | None,
+        equipo: str | None,
+        match_ids: set[str] | None,
+        season: str,
+        match_id: str,
+        teams: frozenset[str] | None,
+    ) -> bool:
+        if torneo and season != torneo:
+            return False
+        if match_ids is not None and match_id not in match_ids:
+            return False
+        if equipo:
+            if teams is None:
+                return False
+            if equipo not in teams:
+                return False
+        return True
+
+    def list_torneos(self) -> list[str]:
+        """Return all season slugs found under ``events/``."""
+        events_root = self._require_populated_events_root()
+        return sorted(
+            p.name for p in events_root.iterdir() if p.is_dir()
+        )
+
+    def require_torneo(self, torneo: str) -> list[str]:
+        """Return known season slugs, raising if *torneo* is not among them."""
+        available = self.list_torneos()
+        if torneo not in available:
+            raise data_root_error(
+                f"Unknown torneo '{torneo}'. "
+                f"Available tournaments: {', '.join(available)}"
+            )
+        return available
+
+    def list_teams(self, torneo: str | None = None) -> list[str]:
+        """Return unique team slugs, optionally scoped to one tournament."""
+        teams: set[str] = set()
+        for meta in self.find_matches(season_slug=torneo):
+            teams.update(meta.teams)
+        return sorted(teams)
+
+    def load_events_for_equipo(
+        self,
+        equipo: str,
+        torneo: str | None = None,
+        partido: str | None = None,
+    ) -> tuple[list[CanonicalEvent], str]:
+        """
+        Load all canonical events for a team across the resolved scope.
+
+        Returns
+        -------
+        events : list[CanonicalEvent]
+            All events belonging to ``equipo`` in the selected scope.
+        scope : str
+            One of ``"team"``, ``"tournament"``, or ``"match"``.
+
+        """
+        own, _, scope = self.load_events_with_rival(equipo, torneo=torneo, partido=partido)
+        return own, scope
+
+    def load_events_with_rival(
+        self,
+        equipo: str,
+        torneo: str | None = None,
+        partido: str | None = None,
+    ) -> tuple[list[CanonicalEvent], list[CanonicalEvent], str]:
+        """
+        Load canonical events split between ``equipo`` and its opponents.
+
+        Returns
+        -------
+        own_events : list[CanonicalEvent]
+            Events belonging to ``equipo``.
+        rival_events : list[CanonicalEvent]
+            Events belonging to the opposing team in each resolved match.
+        scope : str
+            One of ``"team"``, ``"tournament"``, or ``"match"``.
+
+        """
+        matches = self.find_matches(season_slug=torneo, team=equipo)
+
+        if partido:
+            filtered = [m for m in matches if m.match_id == partido]
+            if not filtered:
+                raise data_root_error(
+                    f"partido '{partido}' not found for equipo '{equipo}'"
+                    + (f" in torneo '{torneo}'" if torneo else "")
+                )
+            if len(filtered) > 1 and not torneo:
+                raise ValueError(
+                    f"Ambiguous partido '{partido}'. Supply torneo for disambiguation."
+                )
+            matches = [filtered[0]]
+
+        if not matches:
+            raise self._no_data_for_equipo(equipo, torneo=torneo, partido=partido)
+
+        scope = "match" if partido else ("tournament" if torneo else "team")
+
+        own_events: list[CanonicalEvent] = []
+        rival_events: list[CanonicalEvent] = []
+        for meta in matches:
+            payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
+            team_id = self._resolve_team_id(payload, equipo, meta)
+            if team_id is None:
+                logger.warning(
+                    "Skipping match %s: could not resolve team_id for equipo '%s'",
+                    meta.match_id,
+                    equipo,
+                )
+                continue
+            for event in (self._translator.translate(e) for e in payload.get("events", [])):
+                if event.team_id == team_id:
+                    own_events.append(event)
+                elif event.team_id:
+                    rival_events.append(event)
+
+        return own_events, rival_events, scope
+
+    def years_for_equipo_scope(
+        self,
+        equipo: str,
+        torneo: str | None = None,
+        partido: str | None = None,
+    ) -> set[int]:
+        """Return calendar years for matches in an equipo scope."""
+        matches = self.find_matches(season_slug=torneo, team=equipo)
+        if partido:
+            matches = [meta for meta in matches if meta.match_id == partido]
+        return {int(meta.kickoff_date[:4]) for meta in matches}
+
+    def resolve_match_for_equipo(
+        self,
+        equipo: str,
+        partido: str,
+        torneo: str | None = None,
+    ) -> MatchMeta:
+        """Return match metadata, validating that ``equipo`` is involved."""
+        matches = [
+            meta
+            for meta in self.find_matches(season_slug=torneo, team=equipo)
+            if meta.match_id == partido
+        ]
+        if not matches:
+            available = self.list_teams()
+            if equipo not in available:
+                raise self._no_data_for_equipo(equipo, torneo=torneo, partido=partido)
+            raise data_root_error(
+                f"partido '{partido}' does not involve equipo '{equipo}'"
+                + (f" in torneo '{torneo}'" if torneo else "")
+            )
+        if len(matches) > 1 and not torneo:
+            raise ValueError(
+                f"Ambiguous partido '{partido}'. Supply torneo for disambiguation."
+            )
+        return matches[0]
+
+    def load_full_match_events(self, meta: MatchMeta) -> list[CanonicalEvent]:
+        """Load and translate all events for a match in chronological order."""
+        payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
+        events = [self._translator.translate(event) for event in payload.get("events", [])]
+        return sorted(events, key=lambda event: event.seq)
+
+    def team_id_for_match(self, meta: MatchMeta, equipo: str) -> str:
+        """Resolve the Opta ``team_id`` for ``equipo`` in a match file."""
+        payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
+        team_id = self._resolve_team_id(payload, equipo, meta)
+        if team_id is None:
+            raise ValueError(
+                f"Could not resolve team_id for equipo '{equipo}' in match '{meta.match_id}'"
+            )
+        return team_id
+
+    def load_all_match_batches(self) -> list[tuple[list[CanonicalEvent], str]]:
+        """Load full event lists for every match in the configured dataset."""
+        batches: list[tuple[list[CanonicalEvent], str]] = []
+        for meta in self.find_matches():
+            batches.append((self.load_full_match_events(meta), meta.match_id))
+        return batches
+
+    def load_tournament_team_data(
+        self, torneo: str
+    ) -> tuple[dict[str, list[CanonicalEvent]], dict[str, int]]:
+        """
+        Aggregate canonical events and match counts per team for one tournament.
+
+        Returns
+        -------
+        team_events : dict[str, list[CanonicalEvent]]
+            Events keyed by directory team slug.
+        match_counts : dict[str, int]
+            Matches played per team slug.
+
+        """
+        team_events: dict[str, list[CanonicalEvent]] = {}
+        match_counts: dict[str, int] = {}
+
+        for meta in self.find_matches(season_slug=torneo):
+            payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
+            events = self.load_full_match_events(meta)
+
+            for team_slug in sorted(meta.teams):
+                team_id = self._resolve_team_id(payload, team_slug, meta)
+                if team_id is None:
+                    continue
+                team_events.setdefault(team_slug, [])
+                team_events[team_slug].extend(
+                    event for event in events if event.team_id == team_id
+                )
+                match_counts[team_slug] = match_counts.get(team_slug, 0) + 1
+
+        return team_events, match_counts
+
+    def _resolve_team_id(
+        self, payload: dict, equipo_slug: str, meta: MatchMeta
+    ) -> str | None:
+        """
+        Map a directory team slug to the Opta ``team_id`` for one match file.
+
+        The squad files are authoritative because they pair each ``team_id``
+        with the team's display names. Match files carry no such mapping: the
+        order of their team-setup events is *not* home-then-away, so it cannot
+        be used to tell the two sides apart.
+        """
+        team_ids = self._team_ids_in_order(payload)
+
+        registry = TeamRegistry.get_instance()
+        year = self._year_of(meta)
+        if year is not None:
+            resolved = registry.team_id_for_slug(equipo_slug, year)
+            if resolved and resolved in team_ids:
+                return resolved
+
+        if len(team_ids) == 1:
+            return team_ids[0]
+
+        # Fallback for datasets without squad files: trust the payload's
+        # declared home/away names paired with team-setup event order.
+        home_slug = slugify_team_name(str(payload.get("home_team", "")))
+        away_slug = slugify_team_name(str(payload.get("away_team", "")))
+        setups = [
+            str(e["team_id"])
+            for e in payload.get("events", [])
+            if e.get("type_id") == 34 and e.get("team_id")
+        ]
+        if len(setups) >= 2:
+            if equipo_slug == home_slug:
+                return setups[0]
+            if equipo_slug == away_slug:
+                return setups[1]
+
+        return None
+
+    @staticmethod
+    def _team_ids_in_order(payload: dict) -> list[str]:
+        """Unique ``team_id`` values in order of first appearance."""
+        ordered: list[str] = []
+        seen: set[str] = set()
+        for event in payload.get("events", []):
+            tid = event.get("team_id")
+            if tid and str(tid) not in seen:
+                seen.add(str(tid))
+                ordered.append(str(tid))
+        return ordered
+
+    @staticmethod
+    def _year_of(meta: MatchMeta) -> int | None:
+        try:
+            return int(meta.kickoff_date[:4])
+        except (TypeError, ValueError):
+            return None
+
+    def _events_root(self) -> Path:
+        """Return ``events/`` under the resolved data root.
+
+        The root and ``events/`` directory must exist (research.md R6).
+        Whether the tree contains event files is checked by discovery
+        (:meth:`find_matches`, :meth:`list_torneos`).
+        """
+        resolution = get_data_root()
+        root = resolution.path
+        events = events_dir(root)
+        if not root.exists():
+            raise data_root_error("Data root does not exist")
+        if not events.is_dir():
+            raise data_root_error(f"No events directory at {events}")
+        return events
+
+    def _require_populated_events_root(self) -> Path:
+        events = self._events_root()
+        if next(events.rglob("*.events.json"), None) is None:
+            raise data_root_error(f"No event data under {events}")
+        return events
+
+    def _no_data_for_equipo(
+        self,
+        equipo: str,
+        *,
+        torneo: str | None = None,
+        partido: str | None = None,
+    ) -> DataRootError:
+        available = self.list_teams()
+        if equipo not in available:
+            return data_root_error(
+                f"Unknown equipo '{equipo}'. "
+                f"Available teams: {', '.join(available)}"
+            )
+        reason = f"No event data for equipo '{equipo}'"
+        if torneo:
+            reason += f" in torneo '{torneo}'"
+        if partido:
+            reason += f", partido '{partido}'"
+        return data_root_error(reason)
+
+    def _resolve_match_path(
+        self,
+        season_slug: str,
+        team: str,
+        rival: str,
+        kickoff_date: str,
+        match_id: str,
+    ) -> Path:
+        path = (
+            self._events_root()
+            / season_slug
+            / team
+            / rival
+            / kickoff_date
+            / f"{match_id}.events.json"
+        )
+        if path.is_file():
+            return path
+
+        # The mirrored per-team-perspective copy holds the same events.
+        alt_path = (
+            self._events_root()
+            / season_slug
+            / rival
+            / team
+            / kickoff_date
+            / f"{match_id}.events.json"
+        )
+        if alt_path.is_file():
+            return alt_path
+
+        raise FileNotFoundError(f"Match file not found for match_id={match_id}: {path}")
+
+    def _meta_from_path(self, path: Path) -> MatchMeta | None:
+        """Return match metadata for a canonical events path, or skip others.
+
+        Non-canonical layouts (research.md R4) are ignored with a warning
+        instead of failing when unpacking relative parts.
+        """
+        try:
+            rel = path.relative_to(self._events_root())
+        except ValueError:
+            logger.warning("Skipping event file outside events root: %s", path)
+            return None
+
+        parts = rel.parts
+        if not is_canonical_layout(parts):
+            if is_perspective_without_date(parts):
+                reason = "perspective layout without date (4 segments)"
+            elif is_legacy_date_layout(parts):
+                reason = "legacy date layout (3 segments)"
+            else:
+                reason = f"unrecognised layout ({len(parts)} segments)"
+            logger.warning(
+                "Skipping non-canonical event file (%s): %s",
+                reason,
+                path,
+            )
+            return None
+
+        season_slug, team, rival, kickoff_date, filename = parts
+        match_id = filename.replace(".events.json", "")
+        coverage, coverage_reason = self._read_delivery_coverage(path)
+        return MatchMeta(
+            match_id=match_id,
+            season_slug=season_slug,
+            team=team,
+            rival=rival,
+            kickoff_date=kickoff_date,
+            file_path=path,
+            coverage=coverage,
+            coverage_reason=coverage_reason,
+        )
+
+    @staticmethod
+    def _read_delivery_coverage(path: Path) -> tuple[Coverage, str | None]:
+        """Read ``coverage`` / ``coverage_reason`` from a delivery document."""
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            logger.warning("Could not read coverage from %s", path)
+            return Coverage.unknown, None
+        if not isinstance(payload, dict):
+            return Coverage.unknown, None
+        reason = payload.get("coverage_reason")
+        if not isinstance(reason, str) or not reason:
+            reason = None
+        return read_coverage(payload), reason

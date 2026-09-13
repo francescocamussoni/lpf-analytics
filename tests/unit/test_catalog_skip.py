@@ -8,12 +8,12 @@ from unittest.mock import patch
 
 import pytest
 
-from events_scrapper.capture.process import ProcessOutcome, is_match_fully_skippable, process_one_match
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import Coverage, MatchStatus
-from events_scrapper.config import build_settings
-from events_scrapper.logutil import RunLogger
-from events_scrapper.store.json_layout import (
+from lpf.scraping.capture.process import ProcessOutcome, is_match_fully_skippable, process_one_match
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import Coverage, MatchStatus
+from lpf.scraping.logutil import RunLogger
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import (
     legacy_date_relative_artifact_paths,
     relative_artifact_paths,
     write_match_artifacts,
@@ -55,7 +55,7 @@ def logger(settings):
 
 
 def _seed_complete_perspective(catalog, settings, payload: dict) -> None:
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
 
     kickoff = "2025-03-10"
     raw_sha = sha256_json(payload)
@@ -158,7 +158,7 @@ def test_process_one_match_skips_without_capture(catalog, settings, logger) -> N
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
     _seed_complete_perspective(catalog, settings, payload)
 
-    with patch("events_scrapper.capture.process.capture_matchevent_payload") as mock_capture:
+    with patch("lpf.scraping.capture.process.capture_matchevent_payload") as mock_capture:
         result = process_one_match(
             catalog,
             settings,
@@ -176,11 +176,11 @@ def test_process_one_match_skips_without_capture(catalog, settings, logger) -> N
 
 def test_reconcile_imports_orphan_legacy_files(catalog, settings) -> None:
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
 
     kickoff = "2025-03-10"
     raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
+    _events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
         settings, SEASON, kickoff, MATCH_ID
     )
     delivery = build_delivery_document(
@@ -211,7 +211,7 @@ def test_reconcile_imports_orphan_legacy_files(catalog, settings) -> None:
 
 def test_reconcile_opens_gap_when_legacy_files_missing(catalog, settings) -> None:
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    from events_scrapper.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
 
     kickoff = "2025-03-10"
     raw_sha = sha256_json(payload)

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 from playwright.sync_api import Error as PlaywrightError
 
-from events_scrapper.discover.fixtures import _parse_match_list_payload
+from lpf.scraping.discover.fixtures import _parse_match_list_payload
 
 
 def test_parse_match_list_payload_ignores_navigated_away_response() -> None:

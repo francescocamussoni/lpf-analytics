@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from events_scrapper.capture.process import ProcessOutcome, process_one_match
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import Coverage, MatchStatus, RunStatus
-from events_scrapper.config import build_settings
-from events_scrapper.logutil import RunLogger
-from events_scrapper.store.json_layout import perspective_artifacts_exist
+from lpf.scraping.capture.process import ProcessOutcome, process_one_match
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import Coverage, MatchStatus, RunStatus
+from lpf.scraping.logutil import RunLogger
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import perspective_artifacts_exist
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
 MATCH_URL = (

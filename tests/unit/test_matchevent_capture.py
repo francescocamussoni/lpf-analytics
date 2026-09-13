@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from events_scrapper.capture.matchevent import matchevent_page_url
+from lpf.scraping.capture.matchevent import matchevent_page_url
 
 MATCH_SUMMARY = (
     "https://www.scoresway.com/en_GB/soccer/liga-profesional-argentina-2025/"

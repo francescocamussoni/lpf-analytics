@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from events_scrapper.normalize.events import (
+from lpf.scraping.normalize.events import (
     build_delivery_document,
     extract_raw_events,
     metadata_from_payload,

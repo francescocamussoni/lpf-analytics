@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from events_scrapper.config import build_settings
-from events_scrapper.store.json_layout import (
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import (
     is_legacy_date_layout,
     is_perspective_layout,
     is_perspective_layout_without_date,
@@ -69,14 +69,14 @@ def test_relative_artifact_paths_under_data_dir(tmp_path: Path) -> None:
 
 def test_legacy_date_paths_preserved_for_transition(tmp_path: Path) -> None:
     settings = build_settings(data_dir=tmp_path / "data")
-    events_path, raw_path = legacy_date_artifact_paths(
+    events_path, _raw_path = legacy_date_artifact_paths(
         settings,
         "liga-test",
         KICKOFF,
         "xyz",
     )
     assert KICKOFF in str(events_path)
-    events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
+    events_relpath, _raw_relpath = legacy_date_relative_artifact_paths(
         settings,
         "liga-test",
         KICKOFF,

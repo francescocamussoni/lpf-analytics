@@ -1,0 +1,267 @@
+"""Unit tests for Opta translation layer."""
+
+from __future__ import annotations
+
+import logging
+
+import pytest
+
+from lpf.analytics.data.opta.translator import OptaTranslator
+
+
+@pytest.fixture
+def translator() -> OptaTranslator:
+    return OptaTranslator()
+
+
+def test_pass_type_mapping(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "1",
+            "seq": 1,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 50.0,
+            "y": 50.0,
+            "qualifiers": [],
+            "raw": {"outcome": 1},
+        }
+    )
+    assert event.type_name == "pass"
+
+
+def test_goal_shot_mapping(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "2",
+            "seq": 2,
+            "period": 1,
+            "minute": 10,
+            "second": 0,
+            "type_id": 16,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 90.0,
+            "y": 50.0,
+            "qualifiers": [],
+        }
+    )
+    assert event.type_name == "shot"
+    assert event.outcome == "goal"
+
+
+def test_unknown_type_id_warns(translator: OptaTranslator, caplog):
+    caplog.set_level(logging.WARNING)
+    event = translator.translate(
+        {
+            "event_id": "3",
+            "seq": 3,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 9999,
+            "team_id": "t1",
+            "player_id": None,
+            "x": 0.0,
+            "y": 0.0,
+            "qualifiers": [],
+        }
+    )
+    assert event.type_name == "unknown"
+    assert "Unknown Opta type_id=9999" in caplog.text
+
+
+def test_coordinate_normalisation(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "4",
+            "seq": 4,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 50.0,
+            "y": 50.0,
+            "qualifiers": [],
+        }
+    )
+    assert event.x == 60.0
+    assert event.y == 40.0
+
+
+@pytest.mark.parametrize(
+    ("opta_y", "expected_y"),
+    [(0.0, 80.0), (25.0, 60.0), (75.0, 20.0), (100.0, 0.0)],
+)
+def test_y_axis_is_flipped_for_statsbomb(
+    translator: OptaTranslator, opta_y: float, expected_y: float
+):
+    """Opta's origin is bottom-left, StatsBomb's is top-left, so y must invert."""
+    event = translator.translate(
+        {
+            "event_id": "4b",
+            "seq": 4,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 50.0,
+            "y": opta_y,
+            "qualifiers": [],
+        }
+    )
+    assert event.y == expected_y
+
+
+def test_fast_break_flag(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "5",
+            "seq": 5,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 16,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 90.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 23, "value": None}],
+        }
+    )
+    assert event.fast_break is True
+
+
+def test_body_part_head(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "6",
+            "seq": 6,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 15,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 85.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 15, "value": None}],
+        }
+    )
+    assert event.body_part == "head"
+
+
+def test_end_coordinates_from_qualifiers(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "7",
+            "seq": 7,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 45.0,
+            "y": 50.0,
+            "qualifiers": [
+                {"qualifierId": 140, "value": "60.0"},
+                {"qualifierId": 141, "value": "55.0"},
+            ],
+        }
+    )
+    assert event.end_x == 72.0
+    assert event.end_y == 36.0
+
+
+def test_attempt_type_ids_map_to_shot(translator: OptaTranslator):
+    outcomes = {}
+    for type_id in (13, 14, 15, 16):
+        event = translator.translate(
+            {
+                "event_id": f"attempt-{type_id}",
+                "seq": type_id,
+                "period": 1,
+                "minute": 1,
+                "second": 0,
+                "type_id": type_id,
+                "team_id": "t1",
+                "player_id": "p1",
+                "x": 88.0,
+                "y": 50.0,
+                "qualifiers": [],
+            }
+        )
+        assert event.type_name == "shot"
+        outcomes[type_id] = event.outcome
+
+    assert outcomes == {13: "miss", 14: "post", 15: "saved", 16: "goal"}
+
+
+def test_blocked_attempt_is_not_on_target(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "8",
+            "seq": 8,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 15,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 88.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 82, "value": None}],
+        }
+    )
+    assert event.outcome == "blocked"
+    assert event.on_target is False
+
+
+def test_own_goal_is_flagged(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "9",
+            "seq": 9,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 16,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 2.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 28, "value": None}],
+        }
+    )
+    assert event.own_goal is True
+    assert event.outcome == "own_goal"
+    assert event.on_target is False
+
+
+def test_keeper_save_is_not_a_shot(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "10",
+            "seq": 10,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 10,
+            "team_id": "t1",
+            "player_id": "gk1",
+            "x": 3.0,
+            "y": 50.0,
+            "qualifiers": [],
+            "raw": {"outcome": 1},
+        }
+    )
+    assert event.type_name == "keeper_save"

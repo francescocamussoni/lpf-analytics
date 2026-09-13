@@ -8,17 +8,17 @@ from unittest.mock import patch
 
 import pytest
 
-from events_scrapper.capture.process import (
+from lpf.scraping.capture.process import (
     ProcessOutcome,
     match_capture_needs_fetch,
     process_one_match,
 )
-from events_scrapper.catalog.db import open_catalog
-from events_scrapper.catalog.models import Coverage, MatchStatus
-from events_scrapper.config import build_settings
-from events_scrapper.logutil import RunLogger
-from events_scrapper.normalize.events import build_delivery_document, sha256_json
-from events_scrapper.store.json_layout import (
+from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.models import Coverage, MatchStatus
+from lpf.scraping.logutil import RunLogger
+from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+from lpf.scraping.settings import build_settings
+from lpf.scraping.store.json_layout import (
     copy_perspective_artifacts,
     perspective_artifacts_exist,
     relative_artifact_paths,
@@ -219,7 +219,7 @@ def test_partial_mirror_completed_via_copy_without_refetch(
 
     assert match_capture_needs_fetch(catalog, settings, MATCH_ID, season_slug=SEASON) is False
 
-    with patch("events_scrapper.capture.process.capture_matchevent_payload") as mock_capture:
+    with patch("lpf.scraping.capture.process.capture_matchevent_payload") as mock_capture:
         result = process_one_match(
             catalog,
             settings,
@@ -240,7 +240,7 @@ def test_reconcile_imports_orphan_perspective_files(
     settings, catalog, payload
 ) -> None:
     raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = relative_artifact_paths(
+    _events_relpath, raw_relpath = relative_artifact_paths(
         settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
     )
     delivery = build_delivery_document(

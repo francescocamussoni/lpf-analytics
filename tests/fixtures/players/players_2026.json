@@ -1,0 +1,100 @@
+W000000000000000000000000000000000000000000000000000000000000000000({
+    "squad": [
+        {
+            "contestantId": "team-home-001",
+            "contestantName": "Home Team FC",
+            "contestantClubName": "Home Team",
+            "contestantShortName": "Home",
+            "person": [
+                {
+                    "id": "player-home-001",
+                    "firstName": "Juan",
+                    "lastName": "Perez",
+                    "matchName": "J. Perez",
+                    "position": "Midfielder",
+                    "shirtNumber": 8
+                },
+                {
+                    "id": "player-home-002",
+                    "firstName": "Carlos",
+                    "lastName": "Gomez",
+                    "matchName": "C. Gomez",
+                    "position": "Defender",
+                    "shirtNumber": 4
+                },
+                {
+                    "id": "player-home-003",
+                    "firstName": "Luis",
+                    "lastName": "Diaz",
+                    "matchName": "L. Diaz",
+                    "position": "Attacker",
+                    "shirtNumber": 9
+                },
+                {
+                    "id": "player-home-004",
+                    "firstName": "Marcos",
+                    "lastName": "Ruiz",
+                    "matchName": "M. Ruiz",
+                    "position": "Attacker",
+                    "shirtNumber": 11
+                },
+                {
+                    "id": "player-home-005",
+                    "firstName": "Diego",
+                    "lastName": "Sosa",
+                    "matchName": "D. Sosa",
+                    "position": "Goalkeeper",
+                    "shirtNumber": 1
+                }
+            ]
+        },
+        {
+            "contestantId": "team-away-001",
+            "contestantName": "Away Team FC",
+            "contestantClubName": "Away Team",
+            "contestantShortName": "Away",
+            "person": [
+                {
+                    "id": "player-away-001",
+                    "firstName": "Martin",
+                    "lastName": "Lopez",
+                    "matchName": "M. Lopez",
+                    "position": "Midfielder",
+                    "shirtNumber": 10
+                },
+                {
+                    "id": "player-away-002",
+                    "firstName": "Pablo",
+                    "lastName": "Fernandez",
+                    "matchName": "P. Fernandez",
+                    "position": "Defender",
+                    "shirtNumber": 2
+                },
+                {
+                    "id": "player-away-003",
+                    "firstName": "Nicolas",
+                    "lastName": "Torres",
+                    "matchName": "N. Torres",
+                    "position": "Attacker",
+                    "shirtNumber": 7
+                },
+                {
+                    "id": "player-away-004",
+                    "firstName": "Santiago",
+                    "lastName": "Molina",
+                    "matchName": "S. Molina",
+                    "position": "Midfielder",
+                    "shirtNumber": 6
+                },
+                {
+                    "id": "player-away-005",
+                    "firstName": "Facundo",
+                    "lastName": "Acosta",
+                    "matchName": "F. Acosta",
+                    "position": "Goalkeeper",
+                    "shirtNumber": 12
+                }
+            ]
+        }
+    ]
+})

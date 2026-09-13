@@ -1,91 +1,95 @@
-# events-scrapper
+# lpf
 
-Pipeline CLI en Python para recolectar eventos partido a partido desde fichas públicas (hoy: Scoresway, Liga Profesional Argentina y torneos allowlisted). Captura el feed `soccerdata/matchevent` y persiste JSON crudo + normalizado bajo `data/`, con catálogo SQLite incremental por **perspectiva** `{equipo}/{rival}/{fecha}/`.
+Paquete único para **recolectar** eventos de la Liga Profesional Argentina y **analizarlos**
+(mapas de tiros y pases, redes, heatmaps, radar y modelo de xG). Un solo `pip install`, un
+solo comando `lpf`, una sola raíz de datos.
+
+Si venís de una instalación anterior, leé [docs/migracion.md](docs/migracion.md).
 
 ## Requisitos
 
 - Python 3.11+
-- Chromium de Playwright
+- Chromium de Playwright, **solo** si vas a recolectar (`lpf scrape …`)
 
 ## Instalación
 
-Tras clonar, instalá el paquete editable y Chromium:
-
-```bash
+```powershell
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # Linux / macOS
 
-pip install -e ".[dev]"
-playwright install chromium
+pip install -e ".[all]"
+playwright install chromium     # omitir si solo analizás datos ya recolectados
 ```
 
-Invocación equivalente:
+Por dominio, sin el stack del otro:
 
-```bash
-events-scrapper run --help       # entry point instalado
-python -m events_scrapper run --help
+```powershell
+pip install -e ".[analytics]"   # figuras y modelo de xG
+pip install -e ".[scraping]"    # descubrimiento y captura
 ```
 
-## Layout de almacenamiento
+Detalle de extras, Chromium y el extra `dev`: [docs/instalacion.md](docs/instalacion.md).
 
-Artefactos se escriben bajo perspectiva de equipo **y fecha del partido** (un mismo par team/rival puede repetirse en el torneo):
+## Ciclo recolectar → analizar
 
-```text
-data/events/{season}/{team}/{rival}/{fecha}/{match_id}.events.json
-data/raw/{season}/{team}/{rival}/{fecha}/{match_id}.matchevent.json
+La raíz de datos se resuelve en este orden: `--data-dir` (o `lpf.configure`) → variable
+`LPF_DATA_ROOT` → `./data` en el directorio de trabajo.
+
+```powershell
+# Opcional: fijar la raíz para ambos dominios
+$env:LPF_DATA_ROOT = ".\data"
+
+# Recolectar perspectivas de un club
+lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
+
+# Analizar lo recién escrito, sin volver a indicar la ruta
+lpf analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026 --output shots.png
 ```
 
-Ejemplo: `data/events/liga-profesional-argentina-2025/rosario-central/platense/2025-03-10/{id}.events.json`
+Equivalente por API (el análisis no escribe archivos; `savefig` es tuyo):
 
-Detalle completo: [docs/storage-layout.md](docs/storage-layout.md).
+```python
+import lpf.analytics
 
-## Uso rápido
-
-```bash
-# Descubrir partidos de la liga (opcionalmente filtrados por club)
-python -m events_scrapper discover --season liga-profesional-argentina-2025 --team rosario-central -v
-
-# Capturar solo perspectiva de un club / rival
-python -m events_scrapper run --season liga-profesional-argentina-2025 --team rosario-central --workers 1
-
-# Clásico explícito: ambas perspectivas en una captura
-python -m events_scrapper run --season liga-profesional-argentina-2025 \
-  --team rosario-central --team banfield --workers 1
-
-# Liga completa: perspectivas espejo (A/B y B/A) tras una descarga por partido
-python -m events_scrapper run --season liga-profesional-argentina-2025 --workers 2
-
-# Un partido por URL
-python -m events_scrapper run --match-url "https://www.scoresway.com/.../match-summary" --workers 1
-
-# Cobertura por perspectiva y última corrida
-python -m events_scrapper status
-python -m events_scrapper status --team rosario-central
+fig, stats = lpf.analytics.plot_shots(
+    equipo="rosario-central",
+    torneo="liga-profesional-argentina-2026",
+)
+fig.savefig("shots.png", dpi=150)
 ```
 
-Los artefactos de corrida viven en `data/` (catálogo, JSON, logs y reportes). Ese directorio no se versiona; solo se commitea `data/.gitkeep` como marcador.
+La ingesta escribe `events/` y `raw/`. Los planteles en `players/` son un **insumo externo**:
+no los produce el scraper. Ver [docs/storage-layout.md](docs/storage-layout.md).
 
-Referencia de flags y códigos de salida: [docs/cli.md](docs/cli.md).
+## Comando `lpf`
+
+| Grupo | Subcomandos | Extra |
+|-------|-------------|-------|
+| `scrape` | `discover`, `run`, `status` | `scraping` |
+| `analyze` | `shots`, `passes`, `network`, `heatmap`, `radar`, `xg-fit` | `analytics` |
+
+Selectores unificados: `--torneo`, `--equipo`, `--partido`. Flags globales: `--data-dir`,
+`--json`, `-v` / `--verbose`, `--quiet`, `--version`.
+
+Referencia: [docs/cli.md](docs/cli.md). Guías por función: [docs/README.md](docs/README.md).
 
 ## Tests
 
-```bash
-pytest tests/unit
+```powershell
+pip install -e ".[all,dev]"
+python -m pytest tests -q
 ```
 
-Incluye smoke de layout, perspectivas espejo, skip incremental y reportes (`tests/unit/test_quickstart_smoke.py`).
+Una sola invocación cubre núcleo, ingesta y análisis. Sin `LPF_DATA_ROOT`, los casos que
+necesitan un corpus real se omiten; el resto usa fixtures versionadas.
 
-## Comandos principales
+## Documentación
 
-| Comando | Descripción |
-|---------|-------------|
-| `discover` | Enumera torneos allowlisted y partidos en el catálogo |
-| `run` | Captura gaps (`--match-url`, `--season`, `--team`) |
-| `status` | Cobertura por partido y perspectiva; última corrida |
-
-Flags comunes: `--data-dir`, `--season`, `--team` (repetible), `--workers` (1–4), `--delay`, `-v`, `--quiet`.
-
-## Configuración
-
-Torneos permitidos y denegados: `config/competitions.yml`.
+| Guía | Contenido |
+|------|-----------|
+| [docs/instalacion.md](docs/instalacion.md) | Extras y Chromium |
+| [docs/cli.md](docs/cli.md) | Grupos, selectores y códigos de salida |
+| [docs/storage-layout.md](docs/storage-layout.md) | `events/`, `raw/`, `players/` |
+| [docs/migracion.md](docs/migracion.md) | Equivalencias desde los paquetes anteriores |
+| [docs/README.md](docs/README.md) | API de análisis por función |

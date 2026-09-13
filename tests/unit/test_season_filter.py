@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from events_scrapper.config import build_settings
-from events_scrapper.discover.competitions import (
+from lpf.scraping.discover.competitions import (
     TournamentCandidate,
     expand_candidates_with_seasons,
 )
+from lpf.scraping.settings import build_settings
 
 
-def test_expand_candidates_filters_by_edition_slug() -> None:
-    rules = build_settings().load_competition_rules()
+def test_expand_candidates_filters_by_edition_slug(tmp_path: Path) -> None:
+    rules = build_settings(data_dir=tmp_path).load_competition_rules()
     base = TournamentCandidate(
         slug="liga-profesional-argentina",
         source_tournament_id="base-id",
@@ -39,7 +40,7 @@ def test_expand_candidates_filters_by_edition_slug() -> None:
     page = MagicMock()
 
     with patch(
-        "events_scrapper.discover.competitions.discover_season_editions",
+        "lpf.scraping.discover.competitions.discover_season_editions",
         return_value=editions,
     ):
         filtered = expand_candidates_with_seasons(
