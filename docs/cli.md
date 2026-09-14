@@ -70,6 +70,8 @@ lpf scrape run [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [
 - Con dos `--equipo` del mismo partido: ambas perspectivas en una sola captura.
 - Idempotencia: una perspectiva `complete` no vuelve a descargar el feed.
 
+`run` no captura planteles ni escudos. Esas son acciones de apoyo aparte (`squads`, `crests`).
+
 Progreso en stderr: `SKIP`, `FETCH`, `OK`, `COPY` o `FAIL` con `match_id` y `team/rival`.
 
 ### `status`
@@ -79,6 +81,44 @@ Cobertura y última corrida.
 ```powershell
 lpf scrape status [--torneo SLUG] [--equipo SLUG]
 ```
+
+### `squads`
+
+Ingesta de **apoyo** (no event-by-event): abre Player Stats de Liga Profesional, recorre el
+desplegable Season y captura el feed `soccerdata/squads`. Escribe
+`players/players_{año}.json` (JSONP que ya consume el análisis). No escribe `crests/` ni
+`events/`.
+
+```powershell
+lpf scrape squads [--torneo SLUG_O_AÑO] [--delay SEG]
+```
+
+| Opción | Default | Descripción |
+|--------|---------|-------------|
+| `--torneo` | todas las Season del desplegable | Slug (`liga-profesional-argentina-2026`) o año (`2026`) |
+| `--delay` | `2.0` | Pausa entre cambios de temporada |
+
+`--torneo` sin un año de cuatro dígitos sale **2**. Un FAIL de un año no pisa un JSON previo
+bueno. `scrape run` no dispara esta acción.
+
+Progreso stderr: `FETCH` / `OK` / `FAIL squads {año}`.
+
+### `crests`
+
+Ingesta de **apoyo**: mismas Season, imágenes de club tamaño medio (no fotos de jugador, no
+screenshot de página). Escribe `crests/{slug}.{ext}`. No escribe `players/` ni `events/`.
+
+```powershell
+lpf scrape crests [--torneo SLUG_O_AÑO] [--delay SEG] [--refresh]
+```
+
+| Opción | Default | Descripción |
+|--------|---------|-------------|
+| `--torneo` | todas las Season | Igual que `squads` |
+| `--delay` | `2.0` | Pausa entre cambios de temporada |
+| `--refresh` | off | Pisa escudos ya presentes; sin él, `SKIP` si el archivo existe |
+
+Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
 
 ## `lpf analyze`
 
@@ -107,8 +147,8 @@ Alcance por capacidad: [README de la API](README.md).
 | Código | Cuándo |
 |--------|--------|
 | 0 | Operación terminada con éxito (ayuda, versión, scrape o analyze OK) |
-| 1 | Datos o configuración: raíz inexistente, sin eventos para los selectores, error de catálogo |
-| 2 | Uso o alcance: selector obligatorio faltante, combinación inválida |
+| 1 | Datos o configuración: raíz inexistente, sin eventos, cero planteles/escudos útiles, abort |
+| 2 | Uso o alcance: selector obligatorio faltante, `--torneo` de apoyo sin año parseable |
 | 3 | Falla de fuente en scrape (navegador, red, captura) |
 | 4 | Extra no instalado (`scraping`, `analytics` o `cli`) |
 
@@ -119,6 +159,7 @@ El mensaje de error de raíz de datos incluye la ruta resuelta y el origen (`exp
 
 ```powershell
 lpf --json scrape status
+lpf --json scrape squads --torneo 2026
 lpf --json analyze radar --torneo liga-profesional-argentina-2026 --output radar.png
 ```
 
@@ -136,6 +177,10 @@ lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central
 
 # Liga completa (espejos automáticos)
 lpf scrape run --torneo liga-profesional-argentina-2026 --workers 2 --delay 2
+
+# Planteles y escudos (apoyo; no sustituyen scrape run)
+lpf scrape squads
+lpf scrape crests
 
 # Análisis sin repetir la ruta (usa LPF_DATA_ROOT o ./data)
 lpf analyze radar --torneo liga-profesional-argentina-2026 --output radar.png

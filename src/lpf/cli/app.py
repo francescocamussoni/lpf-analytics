@@ -81,6 +81,9 @@ _SOURCE_TYPE_NAMES = frozenset(
         "DiscoveryBrowserError",
         "MatcheventCaptureError",
         "MatcheventNotFoundError",
+        "SupportCaptureError",
+        "SquadsCaptureError",
+        "CrestsCaptureError",
     }
 )
 _SCOPE_FRAGMENTS = (

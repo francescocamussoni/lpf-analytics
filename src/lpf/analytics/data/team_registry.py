@@ -47,6 +47,8 @@ class TeamRegistry:
     def __init__(self) -> None:
         # (data_root, year) -> slug -> team_id
         self._cache: dict[tuple[str, int], dict[str, str]] = {}
+        # (data_root, year) -> slug -> preferred display name
+        self._names: dict[tuple[str, int], dict[str, str]] = {}
 
     @classmethod
     def get_instance(cls) -> TeamRegistry:
@@ -57,6 +59,7 @@ class TeamRegistry:
     def clear_cache(self) -> None:
         """Drop cached squad lookups (useful in tests)."""
         self._cache.clear()
+        self._names.clear()
 
     def load(self, year: int) -> dict[str, str]:
         """
@@ -77,6 +80,7 @@ class TeamRegistry:
             return self._cache[cache_key]
 
         lookup: dict[str, str] = {}
+        names: dict[str, str] = {}
         if path.is_file():
             try:
                 payload = parse_squad_jsonp(path.read_text(encoding="utf-8"))
@@ -87,14 +91,41 @@ class TeamRegistry:
                 team_id = str(squad.get("contestantId", "")).strip()
                 if not team_id:
                     continue
+                preferred = ""
+                for field in ("contestantClubName", "contestantName"):
+                    raw = squad.get(field)
+                    if isinstance(raw, str) and raw.strip():
+                        preferred = raw.strip()
+                        break
                 for field in _NAME_FIELDS:
                     name = squad.get(field)
                     if name:
-                        lookup.setdefault(slugify_team_name(str(name)), team_id)
+                        slug = slugify_team_name(str(name))
+                        lookup.setdefault(slug, team_id)
+                        if preferred:
+                            names.setdefault(slug, preferred)
 
         self._cache[cache_key] = lookup
+        self._names[cache_key] = names
         return lookup
 
     def team_id_for_slug(self, slug: str, year: int) -> str | None:
         """Resolve a directory team slug to its Opta ``team_id``, if known."""
         return self.load(year).get(slug)
+
+    def display_name_for_slug(self, slug: str, year: int | None) -> str:
+        """Return the squad club name for *slug*, or a title-cased slug fallback."""
+        from lpf.analytics.viz.labels import display_name_from_slug
+
+        if year is not None:
+            self.load(year)
+            try:
+                path = squad_path(year)
+                cache_key = (str(path.parent), year)
+            except OSError:
+                cache_key = None
+            if cache_key is not None:
+                name = self._names.get(cache_key, {}).get(slug)
+                if name:
+                    return name
+        return display_name_from_slug(slug)

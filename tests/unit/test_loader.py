@@ -142,3 +142,47 @@ def test_match_meta_unreadable_document_is_unknown(tmp_path: Path):
     assert len(matches) == 1
     assert matches[0].coverage is Coverage.unknown
     assert matches[0].coverage_reason is None
+
+
+def test_find_matches_scans_events_tree_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    original = Path.rglob
+    calls = {"n": 0}
+
+    def wrapped(self: Path, pattern: str):
+        if pattern == "*.events.json":
+            calls["n"] += 1
+        yield from original(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", wrapped)
+    loader.find_matches(season_slug="test-torneo")
+    loader.find_matches(team="home-team")
+    loader.summarize_coverage(equipo="home-team", torneo="test-torneo")
+    assert calls["n"] == 1
+
+
+def test_match_scope_does_not_rglob_all_event_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    original = Path.rglob
+
+    def wrapped(self: Path, pattern: str):
+        if pattern == "*.events.json":
+            raise AssertionError("match scope must not scan every events.json")
+        yield from original(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", wrapped)
+    own, rival, scope = loader.load_events_with_rival(
+        "home-team", torneo="test-torneo", partido="test_match_001"
+    )
+    assert scope == "match"
+    assert own
+    summary = loader.summarize_coverage(
+        equipo="home-team",
+        torneo="test-torneo",
+        partido="test_match_001",
+    )
+    assert summary.total == 1

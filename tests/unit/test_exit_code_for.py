@@ -45,6 +45,19 @@ def test_source_errors_exit_3() -> None:
 
     assert exit_code_for(DiscoveryBrowserError("chromium crashed")) == 3
 
+    class SupportCaptureError(Exception):
+        pass
+
+    class SquadsCaptureError(Exception):
+        pass
+
+    class CrestsCaptureError(Exception):
+        pass
+
+    assert exit_code_for(SupportCaptureError("player-stats unreachable")) == 3
+    assert exit_code_for(SquadsCaptureError("soccerdata/squads missing")) == 3
+    assert exit_code_for(CrestsCaptureError("crest download failed")) == 3
+
 
 def test_unknown_exception_defaults_to_1() -> None:
     assert exit_code_for(RuntimeError("boom")) == 1

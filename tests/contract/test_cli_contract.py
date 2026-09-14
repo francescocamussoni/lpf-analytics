@@ -9,6 +9,8 @@ Coverage
 2. Selector flags are ``--torneo`` / ``--equipo`` / ``--partido`` in both
    groups; legacy ``--season`` / ``--team`` MUST NOT appear.
 3. Process exit codes 0–4 match the contract table.
+4. ``scrape --help`` lists ``squads`` and ``crests``; ``crests --help`` has
+   ``--refresh`` and no ``--season`` (004-squads-and-crests T022).
 """
 
 from __future__ import annotations
@@ -60,8 +62,15 @@ class TestCliGroups:
 
     def test_scrape_help_lists_subcommands(self) -> None:
         text = _help_text("scrape", "--help")
-        for command in ("discover", "run", "status"):
+        for command in ("discover", "run", "status", "squads", "crests"):
             assert command in text, f"scrape subcommand {command} missing from help"
+
+    def test_scrape_crests_help_has_refresh_and_not_season(self) -> None:
+        text = _help_text("scrape", "crests", "--help")
+        assert "--refresh" in text
+        assert "--torneo" in text
+        assert "--delay" in text
+        assert "--season" not in text
 
     def test_analyze_help_lists_subcommands(self) -> None:
         text = _help_text("analyze", "--help")
@@ -91,6 +100,8 @@ class TestSelectorNames:
             ("--help",),
             ("scrape", "--help"),
             ("scrape", "run", "--help"),
+            ("scrape", "squads", "--help"),
+            ("scrape", "crests", "--help"),
             ("analyze", "--help"),
             ("analyze", "shots", "--help"),
         ):

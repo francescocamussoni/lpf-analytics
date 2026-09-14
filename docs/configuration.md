@@ -49,9 +49,14 @@ data/
 │           └── {rival}/
 │               └── {YYYY-MM-DD}/
 │                   └── {partido_id}.events.json
-└── players/                 # opcional — no lo escribe scrape
-    ├── players_2025.json
-    └── players_2026.json
+├── players/                 # `lpf scrape squads` (apoyo; el análisis solo lee)
+│   ├── players_2025.json
+│   └── players_2026.json
+├── crests/                  # `lpf scrape crests` (apoyo; aún no lo usa el análisis)
+│   └── rosario-central.png
+└── raw/
+    └── squads/              # crudo del feed planteles; no lo lee el análisis
+        └── players_2026.json
 ```
 
 Detalle: [storage-layout.md](storage-layout.md).
@@ -76,7 +81,8 @@ partido se cargan una vez por proceso. Para forzar recarga, reiniciá el kernel 
 
 1. `pip install -e ".[analytics]"` (o `".[all]"`)
 2. Tener `events/` bajo la raíz resuelta (recolectar con `lpf scrape run` o copiar un árbol ya
-   capturado)
+   capturado). Nombres de jugador: `lpf scrape squads` (o copiar `players_{año}.json`).
+   Escudos: `lpf scrape crests` (opcional; no hace falta para las figuras actuales).
 3. Opcional: `LPF_DATA_ROOT` o `lpf.configure("data")`
 4. Smoke: `lpf.analytics.plot_shots(equipo="boca-juniors")` o
    `lpf analyze shots --equipo boca-juniors --output shots.png`

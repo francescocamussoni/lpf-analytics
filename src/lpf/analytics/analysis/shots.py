@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -69,6 +70,10 @@ class ShotAnalyzer(BaseAnalyzer):
         jugador_id: str | None = None,
         jugador_name: str | None = None,
         style: PitchStyle | None = None,
+        equipo_label: str | None = None,
+        rival_label: str | None = None,
+        left_crest: Path | None = None,
+        right_crest: Path | None = None,
         **kwargs: Any,
     ) -> AnalysisResult:
         """
@@ -144,13 +149,31 @@ class ShotAnalyzer(BaseAnalyzer):
                     style,
                     mirror=True,
                 )
-            self._add_legend(ax, style, equipo, jugador_name, shots, rival_shots)
+            self._add_legend(
+                ax,
+                style,
+                equipo_label or equipo,
+                jugador_name,
+                shots,
+                rival_shots,
+                rival_label=rival_label,
+            )
 
-        style.apply_title(ax, title, subtitle=subtitle or f"{equipo} · {scope}")
+        style.apply_plot_header(
+            ax,
+            title,
+            subtitle=subtitle or "",
+            left_crest=left_crest,
+            right_crest=right_crest,
+        )
         style.add_datasource_label(fig, coverage=coverage)
         plt.tight_layout()
         # Reserve room for the two legend rows so they clear the source label.
-        fig.subplots_adjust(bottom=0.18)
+        adjust: dict[str, float] = {"bottom": 0.18}
+        if left_crest is not None or right_crest is not None:
+            adjust["top"] = 0.86
+        fig.subplots_adjust(**adjust)
+        style.add_header_crests(fig, left_crest=left_crest, right_crest=right_crest)
 
         stats = self._compute_stats(
             shots,
@@ -212,6 +235,8 @@ class ShotAnalyzer(BaseAnalyzer):
         jugador_name: str | None,
         shots: list[CanonicalEvent],
         rival_shots: list[CanonicalEvent],
+        *,
+        rival_label: str | None = None,
     ) -> None:
         """
         Draw two stacked legend rows: team colours, then shot outcomes.
@@ -234,6 +259,7 @@ class ShotAnalyzer(BaseAnalyzer):
             )
         ]
         if rival_shots:
+            opponent = rival_label or "Rivales"
             team_handles.append(
                 Line2D(
                     [],
@@ -243,7 +269,7 @@ class ShotAnalyzer(BaseAnalyzer):
                     markerfacecolor=style.team_colors["rival"],
                     markeredgecolor="white",
                     markersize=9,
-                    label=f"← rival ({len(rival_shots)})",
+                    label=f"← {opponent} ({len(rival_shots)})",
                 )
             )
 

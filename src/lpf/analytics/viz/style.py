@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from mplsoccer import Pitch
+from matplotlib.image import imread
 
 from lpf.core.coverage import CoverageSummary
 
@@ -101,6 +104,59 @@ class PitchStyle:
             pad=12,
             linespacing=1.6,
         )
+
+    def apply_plot_header(
+        self,
+        ax: Axes,
+        title: str,
+        subtitle: str = "",
+        *,
+        left_crest: Path | None = None,
+        right_crest: Path | None = None,
+    ) -> None:
+        """Title + subtitle. Crests are drawn later so ``tight_layout`` cannot clip them."""
+        has_crests = left_crest is not None or right_crest is not None
+        pad = 28 if has_crests and subtitle else (18 if has_crests else 12)
+        heading = f"{title}\n{subtitle}" if subtitle else title
+        ax.set_title(
+            heading,
+            fontsize=self.title_fontsize,
+            fontfamily=self.font_family,
+            color=self.line_color,
+            pad=pad,
+            linespacing=1.6,
+        )
+
+    def add_header_crests(
+        self,
+        fig: Figure,
+        *,
+        left_crest: Path | None = None,
+        right_crest: Path | None = None,
+    ) -> None:
+        """Place club crests in figure space, beside the title (not clipped by the pitch)."""
+        if left_crest is not None:
+            self._add_crest(fig, left_crest, x=0.16, y=0.935)
+        if right_crest is not None:
+            self._add_crest(fig, right_crest, x=0.84, y=0.935)
+
+    @staticmethod
+    def _add_crest(fig: Figure, path: Path, *, x: float, y: float) -> None:
+        try:
+            image = imread(path)
+        except (OSError, ValueError):
+            return
+        box = OffsetImage(image, zoom=0.18)
+        annotation = AnnotationBbox(
+            box,
+            (x, y),
+            xycoords="figure fraction",
+            frameon=False,
+            box_alignment=(0.5, 0.5),
+            pad=0.0,
+        )
+        annotation.set_clip_on(False)
+        fig.add_artist(annotation)
 
     def apply_background(self, fig: Figure) -> None:
         """Match the figure background to the pitch so light text stays legible."""

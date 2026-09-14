@@ -85,13 +85,15 @@ fig, stats = lpf.analytics.plot_shots(
 ### Figura
 
 - Cancha StatsBomb (120×80) vía `mplsoccer`.
+- **Título**: en un partido, `{equipo} vs {rival}` con nombres de club (plantillas), no slugs. Los escudos de `{data_root}/crests/{slug}.png` se dibujan a los lados cuando existen. Con `jugador`, el título es `Tiros — {nombre}`.
+- **Subtítulo**: competencia legible (`liga-profesional-argentina-2025` → `Liga Profesional Argentina 2025`) y, en un partido, la fecha (`8 feb 2025`). Nunca el `match_id`.
 - **`equipo` siempre ataca hacia la derecha**, en primer y segundo tiempo por igual. Opta ya entrega las coordenadas en el marco de ataque del equipo que ejecuta el evento, así que no hace falta invertir por período.
 - Con `incluir_rival=True`, los remates del rival se espejan hacia el arco izquierdo.
 - **Color = equipo**: azul el equipo analizado, naranja el rival.
 - **Forma = resultado**: estrella (gol), círculo lleno (al arco), rombo (al palo), círculo vacío (desviado), cruz (bloqueado). Los resultados en los que la pelota no llegó al arco se dibujan sin relleno.
 - **Tamaño = xG**.
 - Los marcadores se apilan por resultado, no por orden cronológico: gol > al arco > al palo > desviado > bloqueado. Así un remate bloqueado tardío nunca tapa un gol.
-- La leyenda tiene dos filas. La primera es la clave de color (cuadrados) con el total de tiros por equipo y su dirección de ataque; la segunda lista cada resultado con su cantidad, por ejemplo `Gol (7)  Al arco (7)  Al palo (1)  Desviado (11)  Bloqueado (11)`. Las entradas de resultado se generan desde `shot_markers`, así que toda forma dibujada aparece documentada.
+- La leyenda tiene dos filas. La primera es la clave de color (cuadrados) con el **nombre del club** (o `Rivales` si el scope agrega varios oponentes) y el total de tiros; la segunda lista cada resultado con su cantidad, por ejemplo `Gol (7)  Al arco (7)  Al palo (1)  Desviado (11)  Bloqueado (11)`. Las entradas de resultado se generan desde `shot_markers`, así que toda forma dibujada aparece documentada.
 - Si no hay tiros en el scope, muestra *"No data"* en el centro.
 
 ### `ShotStatsDict`

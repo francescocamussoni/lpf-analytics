@@ -73,3 +73,35 @@ def test_plot_shots_player_scope_by_id():
     assert stats["total_shots"] == 1
     assert stats["goals"] == 1
     plt.close(fig)
+
+
+def _legend_labels(fig) -> list[str]:
+    from matplotlib.legend import Legend
+
+    labels: list[str] = []
+    for ax in fig.axes:
+        for child in ax.get_children():
+            if isinstance(child, Legend):
+                labels.extend(text.get_text() for text in child.get_texts())
+    return labels
+
+
+def test_plot_shots_match_labels_use_names_and_date():
+    fig, stats = lpf.analytics.plot_shots(
+        equipo="home-team",
+        torneo="test-torneo",
+        partido="test_match_001",
+        incluir_rival=True,
+    )
+    assert stats["scope"] == "match"
+    title = fig.axes[0].get_title()
+    assert "test_match_001" not in title
+    assert "partido" not in title.lower()
+    assert "Home Team vs Away Team" in title
+    assert "1 ene 2026" in title
+    assert "Test Torneo" in title
+    labels = _legend_labels(fig)
+    joined = " ".join(labels)
+    assert "← rival" not in joined
+    assert any("Home Team" in label for label in labels)
+    plt.close(fig)

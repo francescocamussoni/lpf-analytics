@@ -12,6 +12,8 @@ import pytest
 
 from lpf.core.paths import (
     catalog_path,
+    crest_file,
+    crests_dir,
     events_dir,
     events_path,
     is_canonical_layout,
@@ -46,6 +48,9 @@ class TestTopLevelDirectories:
 
     def test_players_dir(self, tmp_path: Path) -> None:
         assert players_dir(tmp_path) == tmp_path / "players"
+
+    def test_crests_dir(self, tmp_path: Path) -> None:
+        assert crests_dir(tmp_path) == tmp_path / "crests"
 
     def test_catalog_path(self, tmp_path: Path) -> None:
         assert catalog_path(tmp_path) == tmp_path / "catalog.sqlite"
@@ -101,6 +106,18 @@ class TestCanonicalPathConstruction:
     def test_players_file_str_year(self, tmp_path: Path) -> None:
         p = players_file(tmp_path, "2026")
         assert p == tmp_path / "players" / "players_2026.json"
+
+    def test_crest_file_default_png(self, tmp_path: Path) -> None:
+        p = crest_file(tmp_path, "rosario-central")
+        assert p == tmp_path / "crests" / "rosario-central.png"
+
+    def test_crest_file_custom_ext(self, tmp_path: Path) -> None:
+        p = crest_file(tmp_path, "boca-juniors", ext="webp")
+        assert p == tmp_path / "crests" / "boca-juniors.webp"
+
+    def test_crest_file_strips_leading_dot(self, tmp_path: Path) -> None:
+        p = crest_file(tmp_path, "banfield", ext=".PNG")
+        assert p == tmp_path / "crests" / "banfield.png"
 
     def test_different_data_roots_produce_different_paths(self) -> None:
         p1 = events_path(Path("/data1"), _TORNEO, _TEAM, _RIVAL, _FECHA, _MATCH_ID)

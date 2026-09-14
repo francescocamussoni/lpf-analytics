@@ -1,0 +1,36 @@
+Waaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa({
+    "squad": [
+        {
+            "contestantId": "contestant-gimnasia-mendoza",
+            "contestantName": "CA Gimnasia y Esgrima de Mendoza",
+            "contestantClubName": "Gimnasia Mendoza",
+            "contestantShortName": "GEM",
+            "person": [
+                {
+                    "id": "player-modica",
+                    "firstName": "Agustin",
+                    "lastName": "Modica",
+                    "matchName": "A. Modica",
+                    "position": "Attacker",
+                    "shirtNumber": 9
+                }
+            ]
+        },
+        {
+            "contestantId": "contestant-independiente-rivadavia",
+            "contestantName": "CS Independiente Rivadavia",
+            "contestantClubName": "Independiente Rivadavia",
+            "contestantShortName": "CIR",
+            "person": [
+                {
+                    "id": "player-arce",
+                    "firstName": "Alex",
+                    "lastName": "Arce",
+                    "matchName": "A. Arce",
+                    "position": "Attacker",
+                    "shirtNumber": 7
+                }
+            ]
+        }
+    ]
+})

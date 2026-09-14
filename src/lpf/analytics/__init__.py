@@ -27,14 +27,35 @@ if TYPE_CHECKING:
     from sklearn.base import BaseEstimator
 
 
-def _build_subtitle(scope: str, torneo: str | None, partido: str | None) -> str:
+def _build_subtitle(
+    scope: str,
+    torneo: str | None,
+    partido: str | None,
+    *,
+    kickoff_date: str | None = None,
+) -> str:
     """Compose the secondary heading line describing the analysed scope."""
-    parts = [torneo] if torneo else ["todos los torneos"]
-    if partido:
-        parts.append(f"partido {partido}")
-    else:
-        parts.append(scope)
-    return " · ".join(parts)
+    from lpf.analytics.viz.labels import build_scope_subtitle
+
+    del scope, partido
+    return build_scope_subtitle(torneo=torneo, kickoff_date=kickoff_date)
+
+
+def _year_for_labels(torneo: str | None, kickoff_date: str | None) -> int | None:
+    if kickoff_date:
+        try:
+            return int(kickoff_date[:4])
+        except (TypeError, ValueError):
+            pass
+    from lpf.analytics.viz.labels import year_from_torneo
+
+    return year_from_torneo(torneo)
+
+
+def _club_label(slug: str, year: int | None) -> str:
+    from lpf.analytics.data.team_registry import TeamRegistry
+
+    return TeamRegistry.get_instance().display_name_for_slug(slug, year)
 
 
 def _apply_jugador_filter(
@@ -125,10 +146,31 @@ def plot_shots(
         partido,
     )
 
-    strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
+    match_meta = None
+    if partido:
+        match_meta = loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
+    kickoff = match_meta.kickoff_date if match_meta is not None else None
+    year = _year_for_labels(torneo, kickoff)
+    equipo_label = _club_label(equipo, year)
+    rival_slug = match_meta.opponent_of(equipo) if match_meta is not None else None
+    rival_label = _club_label(rival_slug, year) if rival_slug else None
 
-    title = f"Tiros — {jugador_name} ({equipo})" if jugador_name else f"Tiros — {equipo}"
+    from lpf.analytics.viz.labels import crest_path_for_slug
+
+    left_crest = crest_path_for_slug(equipo)
+    right_crest = crest_path_for_slug(rival_slug) if rival_slug else None
+    if jugador_name:
+        title = f"Tiros — {jugador_name}"
+        right_crest = None
+    elif rival_label:
+        title = f"{equipo_label} vs {rival_label}"
+    else:
+        title = f"Tiros — {equipo_label}"
+        right_crest = None
+
+    strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
+    legend_rival = rival_label if match_meta is not None else None
 
     analyzer = ShotAnalyzer()
     fig, stats = analyzer.run(
@@ -138,10 +180,14 @@ def plot_shots(
         title=title,
         xg_strategy=strategy,
         coverage=coverage,
-        subtitle=_build_subtitle(scope, torneo, partido),
+        subtitle=_build_subtitle(scope, torneo, partido, kickoff_date=kickoff),
         rival_events=rival_events if incluir_rival else None,
         jugador_id=jugador_id,
         jugador_name=jugador_name,
+        equipo_label=equipo_label,
+        rival_label=legend_rival,
+        left_crest=left_crest,
+        right_crest=right_crest,
     )
     return fig, cast(ShotStatsDict, stats)
 
@@ -205,7 +251,10 @@ def plot_passes(
         partido,
     )
 
-    title = f"Pases — {jugador_name} ({equipo})" if jugador_name else f"Pases — {equipo}"
+    match_meta = loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
+    year = _year_for_labels(torneo, match_meta.kickoff_date)
+    equipo_label = _club_label(equipo, year)
+    title = f"Pases — {jugador_name}" if jugador_name else f"Pases — {equipo_label}"
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
 
     analyzer = PassAnalyzer()
@@ -215,7 +264,9 @@ def plot_passes(
         partido=partido,
         title=title,
         coverage=coverage,
-        subtitle=_build_subtitle(scope, torneo, partido),
+        subtitle=_build_subtitle(
+            scope, torneo, partido, kickoff_date=match_meta.kickoff_date
+        ),
         jugador_id=jugador_id,
         jugador_name=jugador_name,
     )

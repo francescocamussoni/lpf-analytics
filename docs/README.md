@@ -8,7 +8,7 @@ Guías del paquete único `lpf`. Instalación y CLI primero; después la API de 
 |------|-----------|
 | [Instalación](instalacion.md) | Extras, Chromium, extra faltante |
 | [CLI](cli.md) | Grupos `scrape` / `analyze`, selectores, códigos de salida |
-| [Layout de datos](storage-layout.md) | `events/`, `raw/`, `players/` (insumo externo) |
+| [Layout de datos](storage-layout.md) | `events/`, `raw/`, `players/`, `crests/` |
 | [Migración](migracion.md) | Tabla de equivalencias desde los paquetes anteriores |
 | [Configuración](configuration.md) | Cascada de la raíz de datos y `configure()` |
 

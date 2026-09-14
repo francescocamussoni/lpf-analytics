@@ -55,6 +55,51 @@ def test_status_on_empty_catalog_exits_0(
     assert "status: ok" in out
 
 
+def test_scrape_run_does_not_call_squads_or_crests_capture() -> None:
+    """``scrape run`` stays matchevent-only (US3 / FR-010)."""
+    tree = ast.parse(_SCRAPING_CLI.read_text(encoding="utf-8"))
+    forbidden_modules = {
+        "lpf.scraping.capture.squads",
+        "lpf.scraping.capture.crests",
+        "lpf.scraping.store.players_layout",
+        "lpf.scraping.store.crests_layout",
+    }
+    forbidden_names = {
+        "run_squads_ingest",
+        "run_crests_ingest",
+        "capture_squads_from_page",
+        "capture_crests_from_page",
+        "persist_squads_year",
+        "persist_crest",
+    }
+    inspected = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef) or node.name not in {
+            "run",
+            "_run_full_pipeline",
+        }:
+            continue
+        inspected += 1
+        hits: list[str] = []
+        for child in ast.walk(node):
+            if isinstance(child, ast.ImportFrom) and child.module:
+                if child.module in forbidden_modules:
+                    hits.append(f"from {child.module}")
+                for alias in child.names:
+                    if alias.name in forbidden_names:
+                        hits.append(f"import {alias.name}")
+            elif isinstance(child, ast.Call):
+                func = child.func
+                name = getattr(func, "id", None) or getattr(func, "attr", None)
+                if name in forbidden_names:
+                    hits.append(f"call {name}")
+        assert not hits, (
+            f"scrape {node.name} must not invoke squads/crests capture:\n"
+            + "\n".join(hits)
+        )
+    assert inspected >= 2, "expected to inspect run and _run_full_pipeline"
+
+
 def test_status_json_is_parseable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     import json
 

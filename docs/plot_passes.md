@@ -42,6 +42,8 @@ Con `jugador`, solo se grafican los pases **de ese jugador** en el partido.
 
 ### Figura
 
+- **Título**: `Pases — {club}` (nombre de plantilla) o `Pases — {jugador}`.
+- **Subtítulo**: competencia legible y fecha del partido (`8 feb 2025`). No incluye el `match_id`.
 - **Verde**: pase completado.
 - **Rojo**: pase fallido.
 - Origen: `(x, y)` del evento; destino: qualifiers Opta 72/73 (`end_x`, `end_y`) traducidos a StatsBomb.

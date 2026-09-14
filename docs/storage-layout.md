@@ -6,25 +6,29 @@ Raíz por defecto: `data/` en el directorio de trabajo. Se cambia con `--data-di
 ```text
 data/
 ├── events/            # JSON normalizado (lo lee el análisis)
-├── raw/               # snapshot crudo del feed (privado de la ingesta)
-├── players/           # planteles — insumo externo, ver abajo
-├── catalog.sqlite     # catálogo incremental (privado de la ingesta)
+├── raw/               # snapshot crudo (matchevent por partido; squads/ por año)
+├── players/           # planteles JSONP — los escribe `lpf scrape squads`
+├── crests/            # escudos por slug — los escribe `lpf scrape crests`
+├── catalog.sqlite     # catálogo incremental de partidos (privado de la ingesta)
 ├── logs/              # JSONL por corrida
 └── reports/           # Markdown de resumen por corrida
 ```
 
 El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador). No abre
-`catalog.sqlite` ni `raw/`.
+`catalog.sqlite`, `raw/` ni `crests/` en esta versión.
 
 ## Lo que escribe la ingesta
 
-| Ruta | Contenido |
-|------|-----------|
-| `events/` | Entrega `{match_id}.events.json` |
-| `raw/` | Snapshot `{match_id}.matchevent.json` |
-| `catalog.sqlite` | Partidos, perspectivas y corridas |
-| `logs/` | Trazas estructuradas `{run_id}.jsonl` |
-| `reports/` | Resumen Markdown `{run_id}.md` |
+| Ruta | Contenido | Productor |
+|------|-----------|-----------|
+| `events/` | Entrega `{match_id}.events.json` | `lpf scrape run` |
+| `raw/{torneo}/…` | Snapshot `{match_id}.matchevent.json` | `lpf scrape run` |
+| `raw/squads/` | Cuerpo crudo `players_{año}.json` del feed squads | `lpf scrape squads` |
+| `players/` | JSONP `players_{año}.json` para `PlayerRegistry` | `lpf scrape squads` |
+| `crests/` | `{slug}.{ext}` (marca del club, con transparencia si la fuente la trae) | `lpf scrape crests` |
+| `catalog.sqlite` | Partidos, perspectivas y corridas de **eventos** | `lpf scrape run` / `discover` |
+| `logs/` | Trazas estructuradas `{run_id}.jsonl` | scrape |
+| `reports/` | Resumen Markdown `{run_id}.md` | scrape (incl. squads/crests) |
 
 ### Patrón canónico
 
@@ -71,17 +75,22 @@ array `events`, `provenance` (URL, hash del raw, ruta relativa), `coverage` /
 Árboles escritos por versiones anteriores siguen siendo legibles. Layouts no canónicos se
 omitirán con un aviso al cargar.
 
-## `players/` — insumo externo
+## `players/` — planteles (apoyo)
 
-**La ingesta no produce esta capa.** No hay captura de planteles en `lpf scrape`. Los archivos
-se obtienen por fuera del pipeline y se colocan a mano bajo la misma raíz de datos:
+Los escribe **`lpf scrape squads`**, no `scrape run`. Son dimensión de club/jugador, no la
+serie de eventos del partido. El análisis solo **lee** estos archivos (nombres / ids); no los
+escribe.
 
 ```text
 players/players_{año}.json
+raw/squads/players_{año}.json    # crudo del feed; privado de ingesta
 ```
 
-Formato: JSONP con envoltorio `W<hex>(…)`. `PlayerRegistry` extrae el JSON interior y resuelve
-`matchName` / `player_id` (Opta).
+El año es el del desplegable Season en Player Stats (cuatro dígitos), no el slug completo del
+torneo. Formato de entrega: JSONP `W<hex>(…)`. `PlayerRegistry` extrae el JSON interior
+(`squad` con `contestantId` y `person[]`).
+
+Un FAIL de captura **no pisa** un `players_{año}.json` que ya estaba bien. Un éxito sí reemplaza.
 
 | Capacidad | Sin `players/` |
 |-----------|----------------|
@@ -89,11 +98,21 @@ Formato: JSONP con envoltorio `W<hex>(…)`. `PlayerRegistry` extrae el JSON int
 | Filtro `jugador=` (tiros y pases) | No puede resolver nombres; hace falta el archivo del año |
 | Red de pases | Los nodos caen al `player_id` y se registra un aviso |
 
-Colocar, por ejemplo:
-
 ```text
 data/players/players_2025.json
 data/players/players_2026.json
 ```
 
-No versionar el corpus: `data/` está en `.gitignore` (salvo `data/.gitkeep`).
+## `crests/` — escudos (apoyo)
+
+Los escribe **`lpf scrape crests`**. Un archivo por club (`slugify_team`; colisión →
+`-{id}` de fuente). Extensión según `Content-Type` (`.png` preferido). Sin `--refresh`, si el
+archivo existe se omite la descarga (`SKIP`). El análisis **no** dibuja escudos todavía; la
+capa queda en disco para más adelante.
+
+```text
+crests/{slug}.png
+```
+
+`scrape run` no escribe `players/` ni `crests/`. No versionar el corpus: `data/` está en
+`.gitignore` (salvo `data/.gitkeep`).
