@@ -19,7 +19,7 @@ import lpf.analytics
 TORNEO = "liga-profesional-argentina-2026"
 EQUIPO = "rosario-central"
 _HERE = Path(__file__).resolve().parent
-OUTPUT_DIR = _HERE.parent / "output" / TORNEO / "jugadores"
+OUTPUT_DIR = _HERE.parent / "output" / TORNEO / "shot_maps" / "jugadores"
 
 # (etiqueta en consola, selector para plot_shot_map_player, stem del PNG)
 JUGADORES: tuple[tuple[str, str, str], ...] = (

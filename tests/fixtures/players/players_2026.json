@@ -95,6 +95,38 @@ W000000000000000000000000000000000000000000000000000000000000000000({
                     "shirtNumber": 12
                 }
             ]
+        },
+        {
+            "contestantId": "team-home-fc",
+            "contestantName": "Home FC",
+            "contestantClubName": "Home FC",
+            "contestantShortName": "HFC",
+            "person": [
+                {
+                    "id": "player-pass-map-001",
+                    "firstName": "Pablo",
+                    "lastName": "Mapper",
+                    "matchName": "P. Mapper",
+                    "position": "Midfielder",
+                    "shirtNumber": 8
+                }
+            ]
+        },
+        {
+            "contestantId": "team-away-fc",
+            "contestantName": "Away FC",
+            "contestantClubName": "Away FC",
+            "contestantShortName": "AFC",
+            "person": [
+                {
+                    "id": "player-pass-map-away",
+                    "firstName": "Away",
+                    "lastName": "Passer",
+                    "matchName": "A. Passer",
+                    "position": "Midfielder",
+                    "shirtNumber": 10
+                }
+            ]
         }
     ]
 })

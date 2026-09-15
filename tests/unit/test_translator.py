@@ -265,3 +265,46 @@ def test_keeper_save_is_not_a_shot(translator: OptaTranslator):
         }
     )
     assert event.type_name == "keeper_save"
+
+
+def _pass_payload(*, event_id: str, qualifiers: list[dict]) -> dict:
+    return {
+        "event_id": event_id,
+        "seq": 1,
+        "period": 1,
+        "minute": 1,
+        "second": 0,
+        "type_id": 1,
+        "team_id": "t1",
+        "player_id": "p1",
+        "x": 50.0,
+        "y": 50.0,
+        "qualifiers": qualifiers,
+        "raw": {"outcome": 1},
+    }
+
+
+@pytest.mark.parametrize(
+    ("qualifier_id", "label"),
+    [
+        (107, "throw_in"),
+        (26, "direct_free_kick"),
+        (5, "free_kick_taken"),
+        (6, "corner_taken"),
+    ],
+)
+def test_restart_qualifiers_set_from_set_piece(
+    translator: OptaTranslator, qualifier_id: int, label: str
+):
+    event = translator.translate(
+        _pass_payload(
+            event_id=label,
+            qualifiers=[{"qualifierId": qualifier_id, "value": None}],
+        )
+    )
+    assert event.from_set_piece is True
+
+
+def test_open_play_pass_is_not_from_set_piece(translator: OptaTranslator):
+    event = translator.translate(_pass_payload(event_id="open", qualifiers=[]))
+    assert event.from_set_piece is False

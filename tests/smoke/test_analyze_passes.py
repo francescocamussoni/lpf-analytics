@@ -55,3 +55,15 @@ def test_analyze_passes_player_scope_by_id():
     )
     assert stats["total_passes"] == 1
     assert stats["jugador_id"] == "player-home-001"
+
+
+def test_analyze_passes_counts_set_piece_restarts():
+    """Pass-map viz excludes restarts; stats still count every pass (T008)."""
+    stats = lpf.analytics.analyze_passes(
+        equipo="home-fc",
+        partido="pm_complete",
+        torneo="pass-map-torneo",
+    )
+    assert stats["total_passes"] == 7
+    assert stats["completed"] >= 1
+    assert stats["jugador_id"] is None

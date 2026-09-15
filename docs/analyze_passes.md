@@ -1,6 +1,8 @@
 # `analyze_passes`
 
 Estadísticas de pases de un **único partido**.
+**No dibuja** cancha ni PNG. Para el mapa de un jugador en un partido usar
+[`plot_pass_map_player`](analyze_pass_map.md) o `lpf analyze pass-map`.
 
 ```python
 stats = lpf.analytics.analyze_passes(

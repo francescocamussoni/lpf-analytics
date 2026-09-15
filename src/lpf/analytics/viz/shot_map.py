@@ -26,6 +26,7 @@ from lpf.analytics.viz.style import (
     SHOT_MARKER_SIZE,
     SHOT_MARKERS,
     SIDELINE_SIZE,
+    STAMP_COLOR,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_legend_count,
@@ -105,6 +106,36 @@ def _league_line(torneo: str) -> str:
     if year is not None:
         return f"{LEAGUE_NAME} — {year}"
     return display_name_from_slug(torneo)
+
+
+def _stamp_incomplete_coverage(ax_head: Any) -> None:
+    """Header stamp shared by shot maps and pass maps."""
+    ax_head.text(
+        0.5,
+        0.02,
+        COVERAGE_INCOMPLETE_LABEL,
+        ha="center",
+        va="bottom",
+        color=STAMP_COLOR,
+        fontsize=FOOTER_SIZE,
+        fontfamily=FONT_FAMILY,
+    )
+
+
+def _stamp_unlocated(ax_foot: Any, count: int) -> None:
+    """Footer notice shared by shot maps and pass maps."""
+    if not count:
+        return
+    ax_foot.text(
+        0.5,
+        0.08,
+        format_unlocated(count),
+        ha="center",
+        va="center",
+        color=STAMP_COLOR,
+        fontsize=FOOTER_SIZE,
+        fontfamily=FONT_FAMILY,
+    )
 
 
 def _scatter_shots(
@@ -295,16 +326,7 @@ def _draw_vs_rival(
         fontfamily=FONT_FAMILY,
     )
     if cobertura_incompleta:
-        ax_head.text(
-            0.5,
-            0.02,
-            COVERAGE_INCOMPLETE_LABEL,
-            ha="center",
-            va="bottom",
-            color="#f0c14b",
-            fontsize=FOOTER_SIZE,
-            fontfamily=FONT_FAMILY,
-        )
+        _stamp_incomplete_coverage(ax_head)
 
     ax_foot.text(
         0.5,
@@ -317,17 +339,7 @@ def _draw_vs_rival(
         fontfamily=FONT_FAMILY,
     )
     _draw_split_outcome_legend(ax_foot, legend, venue_colors)
-    if sin_ubicacion:
-        ax_foot.text(
-            0.5,
-            0.08,
-            format_unlocated(sin_ubicacion),
-            ha="center",
-            va="center",
-            color="#f0c14b",
-            fontsize=FOOTER_SIZE,
-            fontfamily=FONT_FAMILY,
-        )
+    _stamp_unlocated(ax_foot, sin_ubicacion)
     return fig
 
 
@@ -390,16 +402,7 @@ def _draw_player(
         fontfamily=FONT_FAMILY,
     )
     if cobertura_incompleta:
-        ax_head.text(
-            0.5,
-            0.02,
-            COVERAGE_INCOMPLETE_LABEL,
-            ha="center",
-            va="bottom",
-            color="#f0c14b",
-            fontsize=FOOTER_SIZE,
-            fontfamily=FONT_FAMILY,
-        )
+        _stamp_incomplete_coverage(ax_head)
 
     ax_foot.text(
         0.5,
@@ -412,17 +415,7 @@ def _draw_player(
         fontfamily=FONT_FAMILY,
     )
     _draw_split_outcome_legend(ax_foot, legend, venue_colors)
-    if sin_ubicacion:
-        ax_foot.text(
-            0.5,
-            0.08,
-            format_unlocated(sin_ubicacion),
-            ha="center",
-            va="center",
-            color="#f0c14b",
-            fontsize=FOOTER_SIZE,
-            fontfamily=FONT_FAMILY,
-        )
+    _stamp_unlocated(ax_foot, sin_ubicacion)
     draw_crest(ax_head, slug=equipo, x=0.3, y=0.45, zoom=0.4)
     return fig
 

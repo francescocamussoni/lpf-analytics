@@ -1,7 +1,8 @@
 """Public API for ``lpf.analytics``.
 
 Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
-TypedDicts. Shot maps (``plot_shot_map_*``) return a figure plus counts.
+TypedDicts. Shot maps (``plot_shot_map_*``) and the player pass map
+(``plot_pass_map_player``) return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -15,6 +16,7 @@ from lpf.analytics.config import configure
 from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
+    PassMapResultDict,
     PassStatsDict,
     RadarStatsDict,
     ShotMapResultDict,
@@ -438,9 +440,30 @@ def plot_shot_map_player(
     return ShotMap().player(torneo=torneo, equipo=equipo, jugador=jugador)
 
 
+def plot_pass_map_player(
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str,
+    fecha: str,
+    jugador: str,
+) -> PassMapResultDict:
+    """Draw one player's open-play passes in one fixture. Does not write files."""
+    from lpf.analytics.viz.pass_map import PassMap
+
+    return PassMap().player(
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+    )
+
+
 __all__ = [
     "HeatmapStatsDict",
     "NetworkStatsDict",
+    "PassMapResultDict",
     "PassStatsDict",
     "RadarStatsDict",
     "ShotMapResultDict",
@@ -453,6 +476,7 @@ __all__ = [
     "analyze_shots",
     "configure",
     "fit_xg_model",
+    "plot_pass_map_player",
     "plot_shot_map_player",
     "plot_shot_map_vs_rival",
 ]

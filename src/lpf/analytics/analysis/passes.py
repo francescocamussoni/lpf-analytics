@@ -71,6 +71,23 @@ class PassAnalyzer(BaseAnalyzer):
             return True
         return outcome == "success"
 
+    @classmethod
+    def is_drawable_pass(cls, event: CanonicalEvent) -> bool:
+        """Open-play pass with origin and destination on the pitch.
+
+        Set-piece restarts are excluded. Stats totals in ``run`` still count
+        every ``type_name == "pass"`` event, including those restarts.
+        """
+        if event.type_name != "pass":
+            return False
+        if event.from_set_piece:
+            return False
+        if not event.located:
+            return False
+        if event.end_x is None or event.end_y is None:
+            return False
+        return True
+
     @staticmethod
     def _pass_length(pass_event: CanonicalEvent) -> float | None:
         if pass_event.end_x is None or pass_event.end_y is None:

@@ -1,0 +1,147 @@
+"""CLI contract for ``lpf analyze pass-map`` (T010)."""
+
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+from lpf.cli.app import main
+
+_ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
+
+
+def _run(args: list[str]) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(args)
+    if excinfo.value.code not in (0, None):
+        raise SystemExit(excinfo.value.code)
+
+
+def test_analyze_help_lists_pass_map(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["analyze", "--help"])
+    assert excinfo.value.code == 0
+    text = capsys.readouterr().out
+    assert "pass-map" in text
+
+
+def test_pass_map_help_lists_required_flags(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["analyze", "pass-map", "--help"])
+    assert excinfo.value.code == 0
+    text = capsys.readouterr().out
+    for flag in ("--torneo", "--equipo", "--rival", "--fecha", "--jugador", "--output"):
+        assert flag in text, flag
+    assert "--partido" not in text
+
+
+def test_pass_map_json_envelope_without_output(
+    fixture_data_root: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    before = {path.resolve() for path in tmp_path.rglob("*") if path.is_file()}
+    before |= {path.resolve() for path in fixture_data_root.rglob("*.png")}
+
+    _run(
+        [
+            "--json",
+            "--data-dir",
+            str(fixture_data_root),
+            "analyze",
+            "pass-map",
+            "--torneo",
+            "pass-map-torneo",
+            "--equipo",
+            "home-fc",
+            "--rival",
+            "away-fc",
+            "--fecha",
+            "2026-06-10",
+            "--jugador",
+            "player-pass-map-001",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "analyze pass-map"
+    assert payload["status"] == "ok"
+    result = payload["result"]
+    assert result["figure_built"] is True
+    assert "figure" not in result
+    assert result["scope"] == "player-match"
+    assert result["legend"]["completados"] == 1
+    assert result["legend"]["fallidos"] == 1
+    assert result["total_passes"] == 2
+    assert result["sin_ubicacion"] == 2
+    assert "output_path" not in payload
+
+    after = {path.resolve() for path in tmp_path.rglob("*") if path.is_file()}
+    after |= {path.resolve() for path in fixture_data_root.rglob("*.png")}
+    assert after == before
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_pass_map_missing_jugador_exit_nonzero(
+    fixture_data_root: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            [
+                "--data-dir",
+                str(fixture_data_root),
+                "analyze",
+                "pass-map",
+                "--torneo",
+                "pass-map-torneo",
+                "--equipo",
+                "home-fc",
+                "--rival",
+                "away-fc",
+                "--fecha",
+                "2026-06-10",
+            ]
+        )
+    assert excinfo.value.code not in (0, None)
+    captured = capsys.readouterr()
+    text = f"{captured.out}\n{captured.err}".lower()
+    assert "no such command" not in text
+    assert "jugador" in text
+
+
+def test_pass_map_cli_does_not_import_analytics_at_module_level() -> None:
+    tree = ast.parse(_ANALYTICS_CLI.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "analyze_pass_map":
+            return
+    pytest.fail("expected analyze_pass_map command in lpf/cli/analytics.py")
+
+
+def test_analyze_passes_remains_stats_only(
+    fixture_data_root: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _run(
+        [
+            "--json",
+            "--data-dir",
+            str(fixture_data_root),
+            "analyze",
+            "passes",
+            "--equipo",
+            "home-team",
+            "--partido",
+            "test_match_001",
+            "--torneo",
+            "test-torneo",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "analyze passes"
+    assert "total_passes" in payload["result"]
+    assert "figure_built" not in payload["result"]

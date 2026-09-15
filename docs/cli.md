@@ -32,9 +32,9 @@ Los mismos nombres en ambos grupos (no existen `--season` ni `--team`):
 | `--torneo` | Slug de edición | `liga-profesional-argentina-2026` |
 | `--equipo` | Slug de club; **repetible** en scrape | `rosario-central` |
 | `--partido` | `source_match_id`; repetible en `analyze network` | `1cozui22l093mgdx7d0il5bf8` |
-| `--rival` | Slug del rival (`analyze shot-map` vs rival) | `away-fc` |
-| `--fecha` | Día del cruce `YYYY-MM-DD` (`analyze shot-map` vs rival) | `2026-04-10` |
-| `--jugador` | Opta id o nombre (`shots`, `passes`, `shot-map` jugador) | `Di María` |
+| `--rival` | Slug del rival (`analyze shot-map` vs rival; `analyze pass-map`) | `away-fc` |
+| `--fecha` | Día del cruce `YYYY-MM-DD` (`analyze shot-map` vs rival; `analyze pass-map`) | `2026-04-10` |
+| `--jugador` | Opta id o nombre (`shots`, `passes`, `shot-map` jugador, `pass-map`) | `Di María` |
 
 ## `lpf scrape`
 
@@ -127,13 +127,14 @@ Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
 ## `lpf analyze`
 
 Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output` en
-`xg-fit` persiste el modelo; en `shot-map` es la **única** escritura (PNG). Sin `--output`,
-`shot-map` no crea archivos.
+`xg-fit` persiste el modelo; en `shot-map` y `pass-map` es la **única** escritura (PNG).
+Sin `--output`, esos comandos no crean archivos.
 
 | Subcomando | API | Selectores |
 |------------|-----|------------|
 | `shots` | `analyze_shots` | Stats únicamente (no dibuja). `--equipo` obligatorio; `--torneo` / `--partido` / `--jugador` opcionales |
 | `shot-map` | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `--torneo` y `--equipo`. XOR: `--rival` + `--fecha`, o `--jugador`. `--output` opcional (PNG) |
+| `pass-map` | `plot_pass_map_player` | `--torneo --equipo --rival --fecha --jugador` obligatorios. Sin `--partido`. `--output` opcional (PNG) |
 | `passes` | `analyze_passes` | `--equipo` y `--partido` obligatorios; `--torneo` / `--jugador` opcionales |
 | `network` | `analyze_pass_network` | `--equipo` y `--partido` (repetible); `--torneo` opcional |
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
@@ -144,12 +145,14 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 lpf --json analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026
 lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
 lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Di María"
+lpf --json analyze pass-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14 --jugador "Di María"
 lpf --json analyze passes --equipo rosario-central --partido 1cozui22l093mgdx7d0il5bf8
 lpf analyze xg-fit --output xg_model.joblib
 ```
 
-Mezclar `--jugador` con `--rival` o `--fecha` sale ≠ 0 (alcance inválido). Detalle de
-mapas: [analyze_shot_map.md](analyze_shot_map.md).
+Mezclar `--jugador` con `--rival` o `--fecha` en `shot-map` sale ≠ 0 (alcance inválido).
+`pass-map` exige los cinco flags a la vez. Detalle de mapas: [analyze_shot_map.md](analyze_shot_map.md),
+[analyze_pass_map.md](analyze_pass_map.md).
 
 Alcance por capacidad: [README de la API](README.md).
 
@@ -175,10 +178,10 @@ lpf --json analyze radar --torneo liga-profesional-argentina-2026
 ```
 
 El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `selectors` y
-`result`. Con `--output` en `xg-fit` o `shot-map`, también la ruta de salida.
+`result`. Con `--output` en `xg-fit`, `shot-map` o `pass-map`, también la ruta de salida.
 
-`analyze shot-map` con `--json`: `result` lleva `figure_built: true`, leyenda, totales,
-`sin_ubicacion` y scores; **no** serializa la figura.
+`analyze shot-map` y `analyze pass-map` con `--json`: `result` lleva `figure_built: true`,
+leyenda, totales y `sin_ubicacion`; **no** serializa la figura.
 
 ## Ejemplos
 
@@ -201,4 +204,7 @@ lpf --json analyze radar --torneo liga-profesional-argentina-2026
 
 # Mapa vs rival (sin PNG salvo --output)
 lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival river-plate --fecha 2026-02-01
+
+# Mapa de pases de un jugador en un partido (sin PNG salvo --output)
+lpf --json analyze pass-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival river-plate --fecha 2026-02-01 --jugador "Di María"
 ```

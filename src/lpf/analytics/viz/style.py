@@ -1,4 +1,4 @@
-"""Shared visual grammar for shot maps (home/away palette, ES legend)."""
+"""Shared visual grammar: shot maps (home/away) and pass maps (outcome)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,10 @@ from typing import Final
 # Home attacks left; away attacks right. Stable across vs-rival and player maps.
 HOME_COLOR: Final[str] = "#1f77b4"
 AWAY_COLOR: Final[str] = "#d62728"
+
+# Pass-map arrows: outcome only (must not reuse HOME/AWAY).
+PASS_COMPLETED_COLOR: Final[str] = "#2ca02c"
+PASS_FAILED_COLOR: Final[str] = "#ff7f0e"
 
 FONT_FAMILY: Final[str] = "sans-serif"
 TITLE_SIZE: Final[int] = 24
@@ -32,6 +36,16 @@ LEGEND_LABELS_ES: Final[dict[str, str]] = {
     "desviados": "Desviados",
 }
 
+PASS_LEGEND_CATEGORIES: Final[tuple[str, ...]] = (
+    "completados",
+    "fallidos",
+)
+
+PASS_LEGEND_LABELS_ES: Final[dict[str, str]] = {
+    "completados": "Completados",
+    "fallidos": "Fallidos",
+}
+
 SHOT_MARKERS: Final[dict[str, str]] = {
     "goles": "*",
     "al_arco": "o",
@@ -54,8 +68,11 @@ MARKER_ZORDER: Final[dict[str, int]] = {
 
 COVERAGE_INCOMPLETE_LABEL: Final[str] = "cobertura incompleta"
 UNLOCATED_LABEL: Final[str] = "sin ubicación"
+STAMP_COLOR: Final[str] = "#f0c14b"
 SCORE_UNAVAILABLE: Final[str] = "s/d"
 TIROS_WORD: Final[str] = "tiros"
+PASES_WORD: Final[str] = "pases"
+ATTACK_LABEL: Final[str] = "ataque"
 LEAGUE_NAME: Final[str] = "Liga Profesional"
 EN_DASH: Final[str] = "\u2013"
 CREST_HOLE_EDGE: Final[str] = "#888888"
@@ -83,6 +100,21 @@ def format_legend_count(category: str, count: int) -> str:
     return f"{legend_label(category)} ({count})"
 
 
+def pass_outcome_color(*, completed: bool) -> str:
+    """Return the stable pass-map colour for a completed or failed pass."""
+    return PASS_COMPLETED_COLOR if completed else PASS_FAILED_COLOR
+
+
+def pass_legend_label(category: str) -> str:
+    """Spanish legend caption for a pass-outcome key."""
+    return PASS_LEGEND_LABELS_ES.get(category, category)
+
+
+def format_pass_legend_count(category: str, count: int) -> str:
+    """``Completados (3)`` for the player pass map."""
+    return f"{pass_legend_label(category)} ({count})"
+
+
 def format_official_score(score_home: int | None, score_away: int | None) -> str:
     """Official header: ``2–1`` or ``s/d`` if either side is missing."""
     if score_home is None or score_away is None:
@@ -105,6 +137,16 @@ def format_shots_total(count: int) -> str:
     return f"{count} {TIROS_WORD}"
 
 
+def format_passes_total(count: int) -> str:
+    """``7 pases`` under the player pass map."""
+    return f"{count} {PASES_WORD}"
+
+
+def format_fixture_line(equipo_name: str, rival_name: str, fecha: str) -> str:
+    """``Home FC – Away FC  2026-06-10`` under the league line."""
+    return f"{equipo_name} {EN_DASH} {rival_name}  {fecha}"
+
+
 def legend_line_pairs(legend: dict[str, tuple[int, int]]) -> str:
     """All vs-rival legend items in display order."""
     return "   ".join(
@@ -116,4 +158,12 @@ def legend_line_counts(legend: dict[str, int]) -> str:
     """All player-map legend items in display order."""
     return "   ".join(
         format_legend_count(category, legend[category]) for category in LEGEND_CATEGORIES
+    )
+
+
+def legend_line_pass_counts(legend: dict[str, int]) -> str:
+    """Pass-map legend items in display order."""
+    return "   ".join(
+        format_pass_legend_count(category, legend[category])
+        for category in PASS_LEGEND_CATEGORIES
     )

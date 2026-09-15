@@ -20,7 +20,7 @@ from lpf.analytics.data.loader import DataLoader
 TORNEO = "liga-profesional-argentina-2026"
 EQUIPO = "rosario-central"
 _HERE = Path(__file__).resolve().parent
-OUTPUT_DIR = _HERE.parent / "output" / TORNEO / "vs-rivales"
+OUTPUT_DIR = _HERE.parent / "output" / TORNEO / "shot_maps" / "vs-rivales"
 
 
 def main() -> None:

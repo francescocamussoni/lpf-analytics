@@ -100,3 +100,17 @@ class ShotMapResultDict(TypedDict):
     cobertura_incompleta: NotRequired[bool]
     jugador_id: NotRequired[str]
     jugador_name: NotRequired[str]
+
+
+class PassMapResultDict(TypedDict):
+    """Return value of ``PassMap.player`` / ``plot_pass_map_player``."""
+
+    figure: Figure
+    scope: str
+    legend: dict[str, int]
+    total_passes: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+    jugador_id: str
+    jugador_name: str

@@ -21,7 +21,8 @@ Importación: `import lpf.analytics`.
 |---------|------|
 | `analyze_shots` | [analyze_shots.md](analyze_shots.md) (stats; no dibuja) |
 | `plot_shot_map_vs_rival` / `plot_shot_map_player` | [analyze_shot_map.md](analyze_shot_map.md) |
-| `analyze_passes` | [analyze_passes.md](analyze_passes.md) |
+| `analyze_passes` | [analyze_passes.md](analyze_passes.md) (stats; no dibuja) |
+| `plot_pass_map_player` | [analyze_pass_map.md](analyze_pass_map.md) |
 | `analyze_pass_network` | [analyze_pass_network.md](analyze_pass_network.md) |
 | `analyze_pass_heatmap` | [analyze_pass_heatmap.md](analyze_pass_heatmap.md) |
 | `fit_xg_model` | [fit_xg_model.md](fit_xg_model.md) |
@@ -29,7 +30,7 @@ Importación: `import lpf.analytics`.
 
 | Guía | Contenido |
 |------|-----------|
-| [Tipos de retorno](types.md) | `ShotStatsDict`, `ShotMapResultDict`, etc. |
+| [Tipos de retorno](types.md) | `ShotStatsDict`, `ShotMapResultDict`, `PassMapResultDict`, etc. |
 
 ## Flujo típico
 
@@ -64,5 +65,6 @@ shot_stats = lpf.analytics.analyze_shots(
 | `ValueError: partido is required` | `analyze_passes` sin `partido` | Pasar siempre un `source_match_id` |
 | `ValueError: requires either torneo or partido` | `analyze_pass_heatmap` sin alcance | Indicar torneo o partido |
 | `ValueError` de combinación / fecha | `plot_shot_map_*` o `analyze shot-map` con selectores mezclados | Vs rival: `--rival` + `--fecha`; jugador: `--jugador` solo |
+| `ValueError` / Typer (flag faltante) | `analyze pass-map` sin `--torneo` / `--equipo` / `--rival` / `--fecha` / `--jugador` | Los cinco son obligatorios; no hay `--partido` |
 | `FileNotFoundError` / equipo o torneo desconocido | Slug que no existe bajo `events/` | Revisar carpetas |
 | `RuntimeError: fewer than 100 shot events` | Dataset muy chico para xG | Verificar que `events/` tenga partidos |

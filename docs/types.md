@@ -5,7 +5,7 @@ Todas las clases están en `lpf.analytics.types` y se re-exportan desde `lpf.ana
 ```python
 from lpf.analytics import ShotStatsDict, PassStatsDict, NetworkStatsDict
 from lpf.analytics import HeatmapStatsDict, XGModelMetricsDict, RadarStatsDict
-from lpf.analytics import ShotMapResultDict
+from lpf.analytics import ShotMapResultDict, PassMapResultDict
 ```
 
 Sirven para type hints en tu código y documentación de IDE. En runtime son `dict` normales.
@@ -146,6 +146,29 @@ Claves de leyenda: `goles`, `al_arco`, `palos`, `bloqueados`, `desviados`.
 
 ---
 
+## `PassMapResultDict`
+
+Retorno de [`plot_pass_map_player`](analyze_pass_map.md).
+`figure` es un objeto matplotlib: no entra al envelope JSON de la CLI (`figure_built` sí).
+
+```python
+class PassMapResultDict(TypedDict):
+    figure: Figure
+    scope: str  # "player-match"
+    legend: dict[str, int]  # completados, fallidos (solo dibujados)
+    total_passes: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+    jugador_id: str
+    jugador_name: str
+```
+
+`total_passes` es la suma de la leyenda (juego abierto con origen y destino).
+`sin_ubicacion` y el balón parado quedan fuera de esos totales.
+
+---
+
 ## Patrón de uso
 
 ```python
@@ -167,7 +190,7 @@ json.dumps(stats)  # shots_by_body_part es dict anidado — compatible
 | Excepción | Funciones | Condición |
 |-----------|-----------|-----------|
 | `FileNotFoundError` | Todas | Raíz inexistente, vacía o sin datos para los selectores (el mensaje incluye ruta y origen) |
-| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases sin `partido`; shot-map con `--jugador` y `--rival`) |
+| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases stats sin `partido`; shot-map con `--jugador` y `--rival`; pass-map sin `--jugador`) |
 | `TypeError` | `fit_xg_model` | Argumentos no permitidos |
 | `RuntimeError` | `fit_xg_model` | < 100 tiros en dataset |
 

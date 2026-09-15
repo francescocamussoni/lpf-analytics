@@ -99,6 +99,8 @@ class OptaTranslator:
                 or decoded.get("corner_taken", False)
                 or decoded.get("set_piece", False)
                 or decoded.get("from_corner", False)
+                or decoded.get("throw_in", False)
+                or decoded.get("direct_free_kick", False)
             ),
             own_goal=own_goal,
             blocked=blocked,
