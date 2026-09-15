@@ -90,7 +90,7 @@ _SCOPE_FRAGMENTS = (
     "partido is required",
     "partidos must",
     "requires either torneo or partido",
-    "plot_pass_heatmap requires",
+    "analyze_pass_heatmap requires",
     "unsupported",
     "invalid combination",
     "scope",

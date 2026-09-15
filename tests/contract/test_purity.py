@@ -1,18 +1,18 @@
 """Contract test: purity of the ``lpf.analytics`` public API (SC-009, principle VII).
 
-The six public analysis functions and their implementations MUST:
+The public ``analyze_*`` / ``fit_xg_model`` functions and their implementations MUST:
 
 1. Never reference raw Opta ``type_id`` or ``qualifierId`` (SC-009).
    Those codes belong in ``lpf.analytics.data.opta`` only.
 2. Never write files, open network connections, or import ``lpf.scraping``
-   (principle VII, FR-019, contracts/python-api.md). Persistence of figures
-   and xG models lives in ``lpf.cli``.
+   (principle VII, FR-019, contracts/python-api.md). Persistence of xG models
+   lives in ``lpf.cli``.
 
 Strategy
 --------
 * Static source scans (regex + AST) cover the whole ``lpf.analytics``
   package, work without the ``analytics`` extra, and catch unreachable code.
-* Runtime spies (T072) exercise the six public functions against fixtures
+* Runtime spies (T072) exercise the stats functions against fixtures
   and fail if they write into the data root / analysis artefacts or open
   a network connection.  Those cases skip when the extra is absent.
 """
@@ -90,7 +90,7 @@ def _opta_scan_files() -> list[Path]:
 
 
 def _side_effect_scan_files() -> list[Path]:
-    """Entire analytics package (FR-019), including loader and viz."""
+    """Entire analytics package (FR-019), including loader and models."""
     if not _ANALYTICS_ROOT.is_dir():
         return []
     return sorted(path for path in _ANALYTICS_ROOT.rglob("*.py") if path.is_file())
@@ -208,7 +208,7 @@ class TestSideEffectPurity:
         )
 
     def test_entire_analytics_package_has_no_writes_or_network(self) -> None:
-        """FR-019: loader, viz and models also stay offline and non-persisting."""
+        """FR-019: loader and models also stay offline and non-persisting."""
         violations: list[str] = []
         for path in _side_effect_scan_files():
             violations.extend(_side_effect_violations(path))
@@ -322,18 +322,6 @@ def _install_runtime_spies(
     monkeypatch.setattr(Path, "write_bytes", write_bytes)
     monkeypatch.setattr(builtins, "open", tracking_open)
 
-    pytest.importorskip("matplotlib.figure")
-    from matplotlib.figure import Figure
-
-    original_savefig = Figure.savefig
-
-    def savefig(self: Figure, fname: Any = None, *args: Any, **kwargs: Any) -> Any:
-        if fname is not None and _is_forbidden_write_target(fname, data_root):
-            hits.append(f"savefig({fname!r})")
-        return original_savefig(self, fname, *args, **kwargs)
-
-    monkeypatch.setattr(Figure, "savefig", savefig)
-
     def blocked_network(*args: object, **kwargs: object) -> None:
         hits.append("network")
         raise AssertionError("FR-019: analysis opened a network connection")
@@ -350,15 +338,14 @@ def _install_runtime_spies(
 
 
 class TestRuntimePurity:
-    """T072 / FR-019: the six public functions neither persist nor fetch."""
+    """T072 / FR-019: stats functions neither persist nor fetch."""
 
-    def test_five_visualizations_do_not_write_or_network(
+    def test_five_analyses_do_not_write_or_network(
         self,
         fixture_data_root: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        pytest.importorskip("matplotlib")
-        import matplotlib.pyplot as plt
+        pytest.importorskip("pandas")
 
         import lpf.analytics
         from lpf.analytics.data.loader import DataLoader
@@ -366,34 +353,23 @@ class TestRuntimePurity:
         lpf.analytics.configure(data_root=fixture_data_root)
         DataLoader.get_instance().clear_cache()
         hits = _install_runtime_spies(monkeypatch, fixture_data_root)
-        figures = []
         try:
-            figures.append(
-                lpf.analytics.plot_shots(equipo="home-team", torneo="test-torneo")[0]
+            lpf.analytics.analyze_shots(equipo="home-team", torneo="test-torneo")
+            lpf.analytics.analyze_passes(
+                equipo="home-team",
+                partido="test_match_001",
+                torneo="test-torneo",
             )
-            figures.append(
-                lpf.analytics.plot_passes(
-                    equipo="home-team",
-                    partido="test_match_001",
-                    torneo="test-torneo",
-                )[0]
+            lpf.analytics.analyze_pass_network(
+                equipo="home-team",
+                partidos=["test_match_001"],
+                torneo="test-torneo",
             )
-            figures.append(
-                lpf.analytics.plot_pass_network(
-                    equipo="home-team",
-                    partidos=["test_match_001"],
-                    torneo="test-torneo",
-                )[0]
+            lpf.analytics.analyze_pass_heatmap(
+                equipo="home-team", torneo="test-torneo"
             )
-            figures.append(
-                lpf.analytics.plot_pass_heatmap(
-                    equipo="home-team", torneo="test-torneo"
-                )[0]
-            )
-            figures.append(lpf.analytics.plot_radar(torneo="test-torneo")[0])
+            lpf.analytics.analyze_radar(torneo="test-torneo")
         finally:
-            for fig in figures:
-                plt.close(fig)
             DataLoader.get_instance().clear_cache()
 
         assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)

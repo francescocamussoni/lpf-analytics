@@ -6,7 +6,6 @@ import json
 import logging
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pytest
 
 import lpf.analytics
@@ -38,7 +37,6 @@ def setup_real_data(real_data_root: Path):
     DataLoader.get_instance().clear_cache()
     yield
     DataLoader.get_instance().clear_cache()
-    plt.close("all")
 
 
 def test_scenario_0_configure_from_env(
@@ -55,15 +53,14 @@ def test_scenario_0_configure_from_env(
 
 
 def test_scenario_1_shots_team_scope():
-    fig, stats = lpf.analytics.plot_shots(equipo="boca-juniors")
-    assert fig is not None
+    stats = lpf.analytics.analyze_shots(equipo="boca-juniors")
     assert stats["total_shots"] > 0
     assert "xg_sum" in stats
     assert stats["scope"] == "team"
 
 
 def test_scenario_2_shots_tournament_scope():
-    _, stats = lpf.analytics.plot_shots(
+    stats = lpf.analytics.analyze_shots(
         equipo="boca-juniors",
         torneo=TORNEO_2026,
     )
@@ -75,7 +72,7 @@ def test_scenario_3_shots_match_with_xg_model():
     model, metrics = lpf.analytics.fit_xg_model(random_state=42)
     assert metrics["auc_roc"] >= 0.70
 
-    _, stats = lpf.analytics.plot_shots(
+    stats = lpf.analytics.analyze_shots(
         equipo="boca-juniors",
         torneo=TORNEO_2026,
         partido=MATCH_ID,
@@ -86,7 +83,7 @@ def test_scenario_3_shots_match_with_xg_model():
 
 
 def test_scenario_4_pass_map_single_match():
-    _, stats = lpf.analytics.plot_passes(
+    stats = lpf.analytics.analyze_passes(
         equipo="boca-juniors",
         partido=MATCH_ID,
         torneo=TORNEO_2026,
@@ -96,7 +93,7 @@ def test_scenario_4_pass_map_single_match():
 
 
 def test_scenario_5_pass_network_single_match():
-    _, stats = lpf.analytics.plot_pass_network(
+    stats = lpf.analytics.analyze_pass_network(
         equipo="boca-juniors",
         partidos=[MATCH_ID],
         torneo=TORNEO_2026,
@@ -107,7 +104,7 @@ def test_scenario_5_pass_network_single_match():
 
 
 def test_scenario_6_pass_heatmap_tournament():
-    _, stats = lpf.analytics.plot_pass_heatmap(
+    stats = lpf.analytics.analyze_pass_heatmap(
         equipo="belgrano",
         torneo=TORNEO_2026,
     )
@@ -119,14 +116,14 @@ def test_scenario_6_pass_heatmap_tournament():
 
 def test_scenario_7_scope_violations():
     with pytest.raises(ValueError, match="partido"):
-        lpf.analytics.plot_passes(equipo="river-plate")
+        lpf.analytics.analyze_passes(equipo="river-plate")
 
     with pytest.raises(TypeError):
         lpf.analytics.fit_xg_model(equipo="racing")  # type: ignore[call-arg]
 
 
-def test_scenario_8_radar_plot():
-    _, stats = lpf.analytics.plot_radar(
+def test_scenario_8_radar_metrics():
+    stats = lpf.analytics.analyze_radar(
         torneo=TORNEO_2026,
         equipo="river-plate",
     )

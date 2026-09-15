@@ -1,4 +1,4 @@
-"""Unit tests for ``lpf analyze`` visualization and xg-fit commands (T039–T040)."""
+"""Unit tests for ``lpf analyze`` commands (T039–T040)."""
 
 from __future__ import annotations
 
@@ -281,68 +281,6 @@ def test_analyze_xg_fit_without_output_does_not_write(
     assert "output_path" not in payload
     assert "auc_roc" in payload["result"]
     assert list(tmp_path.rglob("*.joblib")) == []
-
-
-@pytest.mark.parametrize(
-    ("command", "extra_args", "filename"),
-    [
-        ("shots", ["--equipo", "home-team", "--torneo", "test-torneo"], "shots.png"),
-        (
-            "passes",
-            [
-                "--equipo",
-                "home-team",
-                "--partido",
-                "test_match_001",
-                "--torneo",
-                "test-torneo",
-            ],
-            "passes.png",
-        ),
-        (
-            "network",
-            [
-                "--equipo",
-                "home-team",
-                "--partido",
-                "test_match_001",
-                "--torneo",
-                "test-torneo",
-            ],
-            "network.png",
-        ),
-        ("heatmap", ["--equipo", "home-team", "--torneo", "test-torneo"], "heatmap.png"),
-        ("radar", ["--torneo", "test-torneo", "--equipo", "home-team"], "radar.png"),
-    ],
-)
-def test_analyze_output_writes_figure(
-    fixture_data_root: Path,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    command: str,
-    extra_args: list[str],
-    filename: str,
-) -> None:
-    dest = tmp_path / "figures" / filename
-    with pytest.raises(SystemExit) as excinfo:
-        main(
-            [
-                "--json",
-                "--data-dir",
-                str(fixture_data_root),
-                "analyze",
-                command,
-                *extra_args,
-                "--output",
-                str(dest),
-            ]
-        )
-    assert excinfo.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["command"] == f"analyze {command}"
-    assert payload["output_path"] == str(dest)
-    assert dest.is_file()
-    assert dest.stat().st_size > 0
 
 
 def test_analyze_shots_json_mixed_coverage_on_fixtures(

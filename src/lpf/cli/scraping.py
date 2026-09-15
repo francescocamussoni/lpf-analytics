@@ -193,7 +193,8 @@ def _run_full_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any, l
     logger.info(
         f"Reconcile: {reconcile_stats.imported_from_disk} importados, "
         f"{reconcile_stats.gaps_opened} gaps, "
-        f"{reconcile_stats.backfilled_perspectives} perspectivas backfill",
+        f"{reconcile_stats.backfilled_perspectives} perspectivas backfill, "
+        f"{reconcile_stats.backfilled_scores} marcadores oficiales",
         phase="reconcile",
     )
 

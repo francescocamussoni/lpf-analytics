@@ -12,6 +12,7 @@ from lpf.scraping.domain.names import TeamSlugRegistry, slugify_team
 from lpf.scraping.store.crests_layout import (
     extension_from_content_type,
     persist_crest,
+    promote_prefixed_crest,
 )
 
 _PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
@@ -144,3 +145,99 @@ def test_persist_failed_empty_bytes_creates_nothing(tmp_path: Path) -> None:
     )
     assert status == "failed"
     assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+
+
+def test_promote_prefixed_crest_renames_official_name_file(tmp_path: Path) -> None:
+    legacy = crest_file(tmp_path, "ca-rosario-central", ext="png")
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(_PNG)
+    promoted = promote_prefixed_crest(tmp_path, "rosario-central")
+    canonical = crest_file(tmp_path, "rosario-central", ext="png")
+    assert promoted == canonical
+    assert canonical.is_file()
+    assert canonical.read_bytes() == _PNG
+    assert not legacy.exists()
+
+
+def test_persist_promotes_prefixed_then_skips_without_refresh(tmp_path: Path) -> None:
+    legacy = crest_file(tmp_path, "ca-aldosivi", ext="png")
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(_PNG)
+    status = persist_crest(
+        tmp_path,
+        display_name="Aldosivi",
+        image_bytes=_PNG + b"NEW",
+        content_type="image/png",
+        refresh=False,
+    )
+    assert status == "skipped"
+    assert crest_file(tmp_path, "aldosivi", ext="png").read_bytes() == _PNG
+    assert not legacy.exists()
+
+
+def test_persist_rejects_placeholder_bytes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "lpf.scraping.store.crests_layout.is_placeholder_crest",
+        lambda data: bool(data),
+    )
+    status = persist_crest(
+        tmp_path,
+        display_name="Banfield",
+        image_bytes=_PNG,
+        content_type="image/png",
+    )
+    assert status == "failed"
+    assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+
+
+def test_persist_overwrites_existing_placeholder(tmp_path: Path, monkeypatch) -> None:
+    path = crest_file(tmp_path, "banfield", ext="png")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"PLACEHOLDER")
+    monkeypatch.setattr(
+        "lpf.scraping.store.crests_layout.is_placeholder_crest_file",
+        lambda existing: existing == path,
+    )
+    monkeypatch.setattr(
+        "lpf.scraping.store.crests_layout.is_placeholder_crest",
+        lambda data: False,
+    )
+    updated = _PNG + b"REAL"
+    status = persist_crest(
+        tmp_path,
+        display_name="Banfield",
+        image_bytes=updated,
+        content_type="image/png",
+        refresh=False,
+    )
+    assert status == "written"
+    assert path.read_bytes() == updated
+
+
+def test_persist_rejects_low_res_png(tmp_path: Path) -> None:
+    import struct
+    import zlib
+
+    def png(width: int, height: int) -> bytes:
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        raw = b"".join(b"\x00" + (b"\xff\x00\x00" * width) for _ in range(height))
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b"")
+        )
+
+    status = persist_crest(
+        tmp_path,
+        display_name="Banfield",
+        image_bytes=png(20, 20),
+        content_type="image/png",
+    )
+    assert status == "failed"
+    assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+

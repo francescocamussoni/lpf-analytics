@@ -5,6 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from lpf.core.media import (
+    is_low_res_crest,
+    is_low_res_crest_file,
+    is_placeholder_crest,
+    is_placeholder_crest_file,
+)
 from lpf.core.paths import crest_file, crests_dir
 from lpf.scraping.domain.names import TeamSlugRegistry
 
@@ -51,6 +57,35 @@ def existing_crest_path(data_root: Path, slug: str) -> Path | None:
     return sorted(matches)[0]
 
 
+def promote_prefixed_crest(data_root: Path, slug: str) -> Path | None:
+    """Rename ``crests/*-{slug}.ext`` to ``crests/{slug}.ext`` when canonical is missing.
+
+    Aligns files written from official names (``ca-rosario-central.png``) with
+    event-folder slugs (``rosario-central``).
+    """
+    if not slug:
+        return None
+    existing = existing_crest_path(data_root, slug)
+    if existing is not None:
+        return existing
+    folder = crests_dir(data_root)
+    if not folder.is_dir():
+        return None
+    suffix = f"-{slug}"
+    matches = [
+        path
+        for path in folder.iterdir()
+        if path.is_file() and path.stem.endswith(suffix)
+    ]
+    if len(matches) != 1:
+        return None
+    source = matches[0]
+    ext = source.suffix.lstrip(".") or "png"
+    target = crest_file(data_root, slug, ext=ext)
+    source.replace(target)
+    return target
+
+
 def _atomic_write_bytes(path: Path, payload: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -75,10 +110,24 @@ def persist_crest(
     """
     slug_registry = registry or TeamSlugRegistry()
     slug = slug_registry.slug_for(display_name, contestant_id)
+    promote_prefixed_crest(data_root, slug)
     existing = existing_crest_path(data_root, slug)
-    if existing is not None and not refresh:
+    if (
+        existing is not None
+        and not refresh
+        and not is_placeholder_crest_file(existing)
+        and not is_low_res_crest_file(existing)
+    ):
         return "skipped"
-    if not image_bytes:
+    if not image_bytes or is_placeholder_crest(image_bytes):
+        return "failed"
+    if is_low_res_crest(image_bytes):
+        if (
+            existing is not None
+            and not is_placeholder_crest_file(existing)
+            and not is_low_res_crest_file(existing)
+        ):
+            return "skipped"
         return "failed"
 
     ext = extension_from_content_type(content_type, image_url)

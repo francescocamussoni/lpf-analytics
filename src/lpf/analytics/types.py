@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 from lpf.core.coverage import CoverageSummary
 
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
+
 
 class ShotStatsDict(TypedDict):
-    """Statistics returned by ``plot_shots``."""
+    """Statistics returned by ``analyze_shots``."""
 
     total_shots: int
     on_target: int
@@ -23,7 +26,7 @@ class ShotStatsDict(TypedDict):
 
 
 class PassStatsDict(TypedDict):
-    """Statistics returned by ``plot_passes``."""
+    """Statistics returned by ``analyze_passes``."""
 
     total_passes: int
     completed: int
@@ -36,7 +39,7 @@ class PassStatsDict(TypedDict):
 
 
 class NetworkStatsDict(TypedDict):
-    """Statistics returned by ``plot_pass_network``."""
+    """Statistics returned by ``analyze_pass_network``."""
 
     nodes: list[str]
     top_connections: list[tuple[str, str, int]]
@@ -46,7 +49,7 @@ class NetworkStatsDict(TypedDict):
 
 
 class HeatmapStatsDict(TypedDict):
-    """Statistics returned by ``plot_pass_heatmap``."""
+    """Statistics returned by ``analyze_pass_heatmap``."""
 
     total_passes: int
     peak_zone_x: float
@@ -67,9 +70,33 @@ class XGModelMetricsDict(TypedDict):
 
 
 class RadarStatsDict(TypedDict):
-    """Statistics returned by ``plot_radar``."""
+    """Statistics returned by ``analyze_radar``."""
 
     metrics: dict[str, dict[str, float]]
     metric_names: list[str]
     torneo: str
     coverage: CoverageSummary
+
+
+class ShotMapScoresDict(TypedDict):
+    """Official match score from the delivery document (``s/d`` when missing)."""
+
+    score_home: int | None
+    score_away: int | None
+
+
+class ShotMapResultDict(TypedDict):
+    """Return value of ``ShotMap.vs_rival`` / ``ShotMap.player``."""
+
+    figure: Figure
+    scope: str
+    legend: dict[str, tuple[int, int] | int]
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    scores: ShotMapScoresDict
+    total_shots: NotRequired[int]
+    total_shots_home: NotRequired[int]
+    total_shots_away: NotRequired[int]
+    cobertura_incompleta: NotRequired[bool]
+    jugador_id: NotRequired[str]
+    jugador_name: NotRequired[str]

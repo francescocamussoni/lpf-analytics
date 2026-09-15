@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-AnalysisResult = tuple[Any, Any]
+AnalysisResult = Any
 
 
 class BaseAnalyzer(ABC):
@@ -13,4 +13,4 @@ class BaseAnalyzer(ABC):
 
     @abstractmethod
     def run(self, *args: Any, **kwargs: Any) -> AnalysisResult:
-        """Execute the analysis and return ``(Figure, stats_dict)``."""
+        """Execute the analysis and return a stats dict."""

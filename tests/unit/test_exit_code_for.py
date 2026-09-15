@@ -8,14 +8,17 @@ from lpf.cli.app import exit_code_for
 def test_scope_value_error_exits_2() -> None:
     assert (
         exit_code_for(
-            ValueError("partido is required for plot_passes — pass maps are restricted")
+            ValueError(
+                "partido is required for analyze_passes — pass statistics are "
+                "restricted to a single match"
+            )
         )
         == 2
     )
     assert exit_code_for(ValueError("partidos must be a non-empty list of match IDs")) == 2
     assert (
         exit_code_for(
-            ValueError("plot_pass_heatmap requires either torneo or partido")
+            ValueError("analyze_pass_heatmap requires either torneo or partido")
         )
         == 2
     )

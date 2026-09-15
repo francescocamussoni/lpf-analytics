@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,7 @@ from lpf.core.paths import (
 )
 
 _slugify_name = slugify_team_name
+_DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 logger = logging.getLogger(__name__)
 
 
@@ -123,7 +125,7 @@ class DataLoader:
     def __init__(self) -> None:
         self._translator = OptaTranslator()
         self._cache: dict[tuple[str, str, str, str, str], list[CanonicalEvent]] = {}
-        self._index: _EventsIndex | None = None
+        self._indexes: dict[Path, _EventsIndex] = {}
 
     @classmethod
     def get_instance(cls) -> DataLoader:
@@ -134,7 +136,7 @@ class DataLoader:
     def clear_cache(self) -> None:
         """Clear event and discovery caches (useful in tests)."""
         self._cache.clear()
-        self._index = None
+        self._indexes.clear()
 
     def load_match(
         self,
@@ -164,19 +166,44 @@ class DataLoader:
         self,
         season_slug: str | None = None,
         team: str | None = None,
+        *,
+        rival: str | None = None,
+        kickoff_date: str | None = None,
     ) -> list[MatchMeta]:
         """
         Discover match files, optionally filtered by tournament or team slug.
+
+        ``rival`` and ``kickoff_date`` resolve a single fixture folder when
+        ``team`` is also set, without walking the rest of ``events/``.
 
         Every match is written once per team perspective, so the same
         ``match_id`` appears under both ``{a}/{b}/`` and ``{b}/{a}/`` with
         identical events. Results are deduplicated per season and match so that
         callers never aggregate a match twice.
         """
-        index = self._get_index()
-        if not index.has_files:
+        if team and rival and kickoff_date:
+            matches = self._locate_fixture(
+                season_slug=season_slug,
+                team=team,
+                rival=rival,
+                kickoff_date=kickoff_date,
+            )
+            if matches or season_slug or team:
+                return matches
+        index = self._index_for_selectors(season_slug, team)
+        if (
+            season_slug is None
+            and team is None
+            and not index.has_files
+        ):
             raise data_root_error(f"No event data under {index.root}")
-        return self._filter_canonical(index, season_slug=season_slug, team=team)
+        return self._filter_canonical(
+            index,
+            season_slug=season_slug,
+            team=team,
+            rival=rival,
+            kickoff_date=kickoff_date,
+        )
 
     def summarize_coverage(
         self,
@@ -200,14 +227,7 @@ class DataLoader:
         elif partido:
             match_ids = {partido}
 
-        events_root = self._events_root()
-        cached = self._index
-        if cached is not None and cached.root == events_root:
-            return self._coverage_from_index(
-                cached, equipo=equipo, torneo=torneo, match_ids=match_ids
-            )
-
-        if match_ids is not None and torneo:
+        if match_ids is not None:
             scoped = self._coverage_from_located_ids(
                 match_ids, torneo=torneo, equipo=equipo
             )
@@ -215,7 +235,7 @@ class DataLoader:
                 return scoped
 
         return self._coverage_from_index(
-            self._get_index(),
+            self._index_for_selectors(torneo, equipo),
             equipo=equipo,
             torneo=torneo,
             match_ids=match_ids,
@@ -260,10 +280,28 @@ class DataLoader:
         return available
 
     def list_teams(self, torneo: str | None = None) -> list[str]:
-        """Return unique team slugs, optionally scoped to one tournament."""
+        """Return unique team slugs, optionally scoped to one tournament.
+
+        Slugs come from directory names under ``events/``, not from parsing
+        every ``*.events.json``.
+        """
+        events_root = self._events_root()
+        season_dirs: list[Path]
+        if torneo:
+            season_dir = events_root / torneo
+            season_dirs = [season_dir] if season_dir.is_dir() else []
+        else:
+            season_dirs = [path for path in events_root.iterdir() if path.is_dir()]
+
         teams: set[str] = set()
-        for meta in self.find_matches(season_slug=torneo):
-            teams.update(meta.teams)
+        for season_dir in season_dirs:
+            for child in season_dir.iterdir():
+                if not child.is_dir() or _DATE_DIR.match(child.name):
+                    continue
+                teams.add(child.name)
+                for rival_dir in child.iterdir():
+                    if rival_dir.is_dir() and not _DATE_DIR.match(rival_dir.name):
+                        teams.add(rival_dir.name)
         return sorted(teams)
 
     def load_events_for_equipo(
@@ -365,9 +403,16 @@ class DataLoader:
         partido: str | None = None,
     ) -> set[int]:
         """Return calendar years for matches in an equipo scope."""
-        matches = self.find_matches(season_slug=torneo, team=equipo)
         if partido:
-            matches = [meta for meta in matches if meta.match_id == partido]
+            matches = self._locate_partido(partido, torneo=torneo, equipo=equipo)
+            if not matches:
+                matches = [
+                    meta
+                    for meta in self.find_matches(season_slug=torneo, team=equipo)
+                    if meta.match_id == partido
+                ]
+        else:
+            matches = self.find_matches(season_slug=torneo, team=equipo)
         return {int(meta.kickoff_date[:4]) for meta in matches}
 
     def resolve_match_for_equipo(
@@ -377,11 +422,13 @@ class DataLoader:
         torneo: str | None = None,
     ) -> MatchMeta:
         """Return match metadata, validating that ``equipo`` is involved."""
-        matches = [
-            meta
-            for meta in self.find_matches(season_slug=torneo, team=equipo)
-            if meta.match_id == partido
-        ]
+        matches = self._locate_partido(partido, torneo=torneo, equipo=equipo)
+        if not matches:
+            matches = [
+                meta
+                for meta in self.find_matches(season_slug=torneo, team=equipo)
+                if meta.match_id == partido
+            ]
         if not matches:
             available = self.list_teams()
             if equipo not in available:
@@ -395,6 +442,22 @@ class DataLoader:
                 f"Ambiguous partido '{partido}'. Supply torneo for disambiguation."
             )
         return matches[0]
+
+    def venue_slugs(self, meta: MatchMeta) -> tuple[str, str] | None:
+        """Return ``(home_slug, away_slug)`` from the match payload, if present."""
+        path = self._resolve_match_path(
+            meta.season_slug,
+            meta.team,
+            meta.rival,
+            meta.kickoff_date,
+            meta.match_id,
+        )
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        home = slugify_team_name(str(payload.get("home_team") or ""))
+        away = slugify_team_name(str(payload.get("away_team") or ""))
+        if not home or not away:
+            return None
+        return home, away
 
     def load_full_match_events(self, meta: MatchMeta) -> list[CanonicalEvent]:
         """Load and translate all events for a match in chronological order."""
@@ -551,6 +614,10 @@ class DataLoader:
             season_dir = events_root / torneo
             if season_dir.is_dir():
                 paths = sorted(season_dir.glob(f"*/*/*/{filename}"))
+        elif equipo:
+            paths = sorted(events_root.glob(f"*/{equipo}/*/*/{filename}"))
+        else:
+            paths = sorted(events_root.glob(f"*/*/*/*/{filename}"))
         if not paths:
             return []
 
@@ -573,7 +640,7 @@ class DataLoader:
         self,
         match_ids: set[str],
         *,
-        torneo: str,
+        torneo: str | None,
         equipo: str | None,
     ) -> CoverageSummary | None:
         """Coverage for known match ids via directory glob, or ``None`` to scan."""
@@ -663,6 +730,8 @@ class DataLoader:
         *,
         season_slug: str | None,
         team: str | None,
+        rival: str | None = None,
+        kickoff_date: str | None = None,
     ) -> list[MatchMeta]:
         seen: set[tuple[str, str]] = set()
         matches: list[MatchMeta] = []
@@ -671,6 +740,10 @@ class DataLoader:
                 continue
             if team and team not in meta.teams:
                 continue
+            if rival and rival not in meta.teams:
+                continue
+            if kickoff_date and meta.kickoff_date != kickoff_date:
+                continue
             key = (meta.season_slug, meta.match_id)
             if key in seen:
                 continue
@@ -678,16 +751,96 @@ class DataLoader:
             matches.append(meta)
         return matches
 
-    def _get_index(self) -> _EventsIndex:
+    def _scan_roots(
+        self, season_slug: str | None, team: str | None
+    ) -> list[Path]:
         events_root = self._events_root()
-        cached = self._index
-        if cached is not None and cached.root == events_root:
-            return cached
-        self._index = self._build_index(events_root)
-        return self._index
+        if season_slug and team:
+            path = events_root / season_slug / team
+            return [path] if path.is_dir() else []
+        if season_slug:
+            path = events_root / season_slug
+            return [path] if path.is_dir() else []
+        if team:
+            return sorted(
+                season / team
+                for season in events_root.iterdir()
+                if season.is_dir() and (season / team).is_dir()
+            )
+        return [events_root]
 
-    def _build_index(self, events_root: Path) -> _EventsIndex:
-        paths = sorted(events_root.rglob("*.events.json"))
+    def _index_for_selectors(
+        self, season_slug: str | None, team: str | None
+    ) -> _EventsIndex:
+        roots = self._scan_roots(season_slug, team)
+        if not roots:
+            return _EventsIndex(
+                root=self._events_root(), canonical=[], others=[]
+            )
+        if len(roots) == 1:
+            return self._get_index(roots[0])
+        canonical: list[MatchMeta] = []
+        others: list[_OtherEventFile] = []
+        for root in roots:
+            index = self._get_index(root)
+            canonical.extend(index.canonical)
+            others.extend(index.others)
+        return _EventsIndex(root=roots[0], canonical=canonical, others=others)
+
+    def _locate_fixture(
+        self,
+        *,
+        season_slug: str | None,
+        team: str,
+        rival: str,
+        kickoff_date: str,
+    ) -> list[MatchMeta]:
+        """Resolve a fixture folder without walking the rest of ``events/``."""
+        events_root = self._events_root()
+        if season_slug:
+            season_dirs = [events_root / season_slug]
+        else:
+            season_dirs = [path for path in events_root.iterdir() if path.is_dir()]
+
+        paths: list[Path] = []
+        for season_dir in season_dirs:
+            if not season_dir.is_dir():
+                continue
+            for left, right in ((team, rival), (rival, team)):
+                folder = season_dir / left / right / kickoff_date
+                if folder.is_dir():
+                    paths.extend(sorted(folder.glob("*.events.json")))
+
+        seen: set[tuple[str, str]] = set()
+        matches: list[MatchMeta] = []
+        for path in paths:
+            meta = self._meta_from_path(path)
+            if meta is None:
+                continue
+            if team not in meta.teams or rival not in meta.teams:
+                continue
+            key = (meta.season_slug, meta.match_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            matches.append(meta)
+        return matches
+
+    def _get_index(self, scan_root: Path | None = None) -> _EventsIndex:
+        events_root = self._events_root()
+        root = events_root if scan_root is None else scan_root
+        cached = self._indexes.get(root)
+        if cached is not None:
+            return cached
+        index = self._build_index(root)
+        self._indexes[root] = index
+        return index
+
+    def _build_index(self, scan_root: Path) -> _EventsIndex:
+        events_root = self._events_root()
+        if not scan_root.is_dir():
+            return _EventsIndex(root=scan_root, canonical=[], others=[])
+        paths = sorted(scan_root.rglob("*.events.json"))
         canonical: list[MatchMeta] = []
         others: list[_OtherEventFile] = []
         for path in paths:
@@ -717,7 +870,7 @@ class DataLoader:
                     teams=teams,
                 )
             )
-        return _EventsIndex(root=events_root, canonical=canonical, others=others)
+        return _EventsIndex(root=scan_root, canonical=canonical, others=others)
 
     def _events_root(self) -> Path:
         """Return ``events/`` under the resolved data root.

@@ -115,7 +115,7 @@ class TeamRegistry:
 
     def display_name_for_slug(self, slug: str, year: int | None) -> str:
         """Return the squad club name for *slug*, or a title-cased slug fallback."""
-        from lpf.analytics.viz.labels import display_name_from_slug
+        from lpf.analytics.naming import display_name_from_slug
 
         if year is not None:
             self.load(year)

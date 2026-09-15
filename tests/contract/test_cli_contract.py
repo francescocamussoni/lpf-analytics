@@ -74,7 +74,15 @@ class TestCliGroups:
 
     def test_analyze_help_lists_subcommands(self) -> None:
         text = _help_text("analyze", "--help")
-        for command in ("shots", "passes", "network", "heatmap", "radar", "xg-fit"):
+        for command in (
+            "shots",
+            "shot-map",
+            "passes",
+            "network",
+            "heatmap",
+            "radar",
+            "xg-fit",
+        ):
             assert command in text, f"analyze subcommand {command} missing from help"
 
 

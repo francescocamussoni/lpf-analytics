@@ -98,7 +98,7 @@ def build_envelope(
 
     Commands that aggregate matches declare ``coverage`` at the envelope
     level (FR-015a, contracts/cli.md).  If *coverage* is omitted but the
-    ``result`` mapping still has a ``coverage`` key (the six analysis
+    ``result`` mapping still has a ``coverage`` key (the ``analyze_*``
     TypedDicts), that value is promoted and stripped from ``result``.
     ``output_path`` is omitted when no artefact was written.
     """

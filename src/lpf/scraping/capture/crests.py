@@ -1,10 +1,9 @@
 """Capture club crest images for every squad contestant.
 
-The Player Stats ranking HTML only lists clubs that appear in the visible
-table (~10–16 badges). The squads feed has the full Liga Profesional roster
-(~30). Prefer contestant ids from ``players_{year}.json`` (or a live
-``soccerdata/squads`` intercept) and download Opta team PNGs. HTML parsing
-is a fallback when no squads payload is available.
+The squads feed has the full Liga Profesional roster (~30). Crest bytes come
+from Opta OMO (the same ``image.php`` URLs the Scoresway Teams tab uses).
+The public ``optasports.com`` CDN is a placeholder for almost every LPF club
+and MUST NOT be persisted.
 
 Support ingest: does not write ``players/`` or ``events/``. Images are badge
 bytes, never a page screenshot.
@@ -19,8 +18,15 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import parse_qsl, parse_qs, urlencode, urljoin, urlparse, urlunparse
 
+from lpf.core.media import (
+    is_low_res_crest,
+    is_low_res_crest_file,
+    is_placeholder_crest,
+    is_placeholder_crest_file,
+    png_dimensions,
+)
 from lpf.core.paths import players_file
 from lpf.scraping.capture.player_stats import (
     CrestsCaptureError,
@@ -46,20 +52,81 @@ from lpf.scraping.settings import CompetitionRules
 from lpf.scraping.store.crests_layout import (
     existing_crest_path,
     persist_crest,
+    promote_prefixed_crest,
 )
 from lpf.scraping.store.players_layout import parse_squads_payload
 
 ProgressFn = Callable[[str], None]
 SquadsFn = Callable[[SeasonOption], dict[str, Any] | None]
 
+# Scoresway Teams tab serves licensed badges through Opta OMO, not the
+# public ``secure.cache.images.core.optasports.com`` CDN (that one is
+# almost always the ``OFFICIAL LOGO SOON`` placeholder for LPF clubs).
 OPTA_TEAM_CREST_URL = (
-    "https://secure.cache.images.core.optasports.com/soccer/teams/150x150/{contestant_id}.png"
+    "https://omo.akamai.opta.net/image.php"
+    "?h=www.scoresway.com&sport=football&entity=team"
+    "&description=badges&dimensions=300&id={contestant_id}"
 )
 
+_IMAGE_ACCEPT = (
+    "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+)
+_OMO_DIMENSION_TRIES = (300, 150, 500)
+CrestImageCache = dict[str, tuple[bytes, str | None]]
 _TEAM_IMG_SELECTOR = (
-    "img.Opta-Image-Team, img.Opta-Image-Team-Medium, img[class*='Opta-Image-Team']"
+    "img.Opta-Image-Team, img.Opta-Image-Team-Medium, "
+    "img[class*='Opta-Image-Team'], img[src*='omo.akamai.opta.net']"
 )
 _CLUBS_PATH_ID = re.compile(r"/clubs/([^/]+)/", re.I)
+_OPTA_TEAM_FILE_ID = re.compile(r"/soccer/teams/\d+x\d+/([^/.]+)", re.I)
+
+_LIVE_CREST_JS = """() => {
+  const isOmoTeamBadge = (src) => {
+    const url = (src || '').toLowerCase();
+    return url.includes('omo.akamai.opta.net')
+      && url.includes('entity=team')
+      && url.includes('badges');
+  };
+  const isTeamImg = (cls, src) => {
+    if (isOmoTeamBadge(src)) return true;
+    const tokens = new Set((cls || '').split(/\\s+/).filter(Boolean));
+    if (tokens.has('Opta-Image-Player') && !tokens.has('Opta-Image-Team')
+        && !tokens.has('Opta-Image-Team-Medium')) {
+      return false;
+    }
+    if (tokens.has('Opta-Image-Team-Medium')) return true;
+    return tokens.has('Opta-Image-Team');
+  };
+  const teamNameNear = (img) => {
+    let el = img.nextElementSibling;
+    for (let i = 0; i < 8 && el; i += 1) {
+      if (el.matches && el.matches('span.Opta-Team')) {
+        return (el.textContent || '').trim();
+      }
+      const inner = el.querySelector && el.querySelector('span.Opta-Team');
+      if (inner) return (inner.textContent || '').trim();
+      el = el.nextElementSibling;
+    }
+    const row = img.closest('tr, li, div');
+    const nested = row && row.querySelector('span.Opta-Team');
+    return nested ? (nested.textContent || '').trim() : '';
+  };
+  const rows = [];
+  for (const img of document.querySelectorAll('img')) {
+    const src = img.currentSrc || img.getAttribute('src')
+      || img.getAttribute('data-src') || '';
+    if (!isTeamImg(img.getAttribute('class') || '', src)) continue;
+    if (!src) continue;
+    const name = (img.alt || '').trim() || teamNameNear(img);
+    rows.push({
+      display_name: name,
+      image_url: src,
+      contestant_id: img.getAttribute('data-contestant-id')
+        || img.getAttribute('data-contestantid') || '',
+    });
+  }
+  return rows;
+}"""
 
 
 def _wait_for_crest_dom(page: Any) -> None:
@@ -97,7 +164,19 @@ def _class_tokens(class_attr: str) -> set[str]:
     return {token for token in class_attr.split() if token}
 
 
-def is_team_crest_img(class_attr: str) -> bool:
+def is_scoresway_team_badge_url(url: str) -> bool:
+    """True for Opta OMO team badge URLs used on the Scoresway Teams tab."""
+    lowered = url.lower()
+    return (
+        "omo.akamai.opta.net" in lowered
+        and "entity=team" in lowered
+        and "badges" in lowered
+    )
+
+
+def is_team_crest_img(class_attr: str, src: str = "") -> bool:
+    if is_scoresway_team_badge_url(src):
+        return True
     tokens = _class_tokens(class_attr)
     if "Opta-Image-Player" in tokens and "Opta-Image-Team" not in tokens:
         if "Opta-Image-Team-Medium" not in tokens:
@@ -110,16 +189,87 @@ def is_team_crest_img(class_attr: str) -> bool:
 
 
 def opta_crest_url(contestant_id: str) -> str:
-    """Public Opta CDN badge for a Scoresway / Opta contestant id."""
+    """Scoresway / Opta OMO badge URL for a contestant id."""
     return OPTA_TEAM_CREST_URL.format(contestant_id=contestant_id.strip())
 
 
-def _squad_display_name(squad: dict[str, Any]) -> str:
+def with_omo_dimensions(url: str, dimensions: int) -> str:
+    """Set ``dimensions=`` on an Opta OMO badge URL."""
+    parsed = urlparse(url)
+    if "omo.akamai.opta.net" not in parsed.netloc.lower():
+        return url
+    pairs = [
+        (key, str(dimensions) if key.lower() == "dimensions" else value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+    ]
+    if not any(key.lower() == "dimensions" for key, _ in pairs):
+        pairs.append(("dimensions", str(dimensions)))
+    return urlunparse(parsed._replace(query=urlencode(pairs)))
+
+
+def _png_side(data: bytes) -> int:
+    size = png_dimensions(data)
+    return max(size) if size else 0
+
+
+def remember_omo_image(
+    cache: CrestImageCache,
+    url: str,
+    payload: bytes,
+    content_type: str | None,
+) -> None:
+    """Keep the largest intercepted badge per URL and contestant id."""
+    if not payload:
+        return
+    previous = cache.get(url)
+    if previous is None or _png_side(payload) >= _png_side(previous[0]):
+        cache[url] = (payload, content_type)
+    contestant_id = contestant_id_from_attrs({}, url)
+    if not contestant_id:
+        return
+    key = f"id:{contestant_id}"
+    previous = cache.get(key)
+    if previous is None or _png_side(payload) >= _png_side(previous[0]):
+        cache[key] = (payload, content_type)
+
+
+def attach_omo_response_cache(page: Any, cache: CrestImageCache) -> None:
+    """Record team-badge bodies as the Teams tab ``<img>`` tags load them."""
+    on = getattr(page, "on", None)
+    if not callable(on):
+        return
+
+    def _on_response(response: Any) -> None:
+        url = str(getattr(response, "url", "") or "")
+        if not is_scoresway_team_badge_url(url):
+            return
+        status = getattr(response, "status", 200)
+        if status not in (200, None):
+            return
+        getter = getattr(response, "body", None)
+        try:
+            payload = getter() if callable(getter) else None
+        except Exception:  # noqa: BLE001 — body may already be released
+            return
+        if not isinstance(payload, bytes) or not payload:
+            return
+        remember_omo_image(cache, url, payload, _response_content_type(response))
+
+    on("response", _on_response)
+
+
+def _squad_slug_name(squad: dict[str, Any]) -> str:
+    """Name used for ``crests/{slug}`` — same family as event folder slugs.
+
+    Fixtures slugify matchInfo contestant ``name`` (``Rosario Central``), not
+    the official ``contestantName`` (``CA Rosario Central``).
+    """
     for key in (
-        "contestantName",
         "contestantClubName",
-        "contestantOptaOfficialName",
         "contestantShortName",
+        "contestantOptaShortName",
+        "contestantName",
+        "contestantOptaOfficialName",
     ):
         value = squad.get(key)
         if isinstance(value, str) and value.strip():
@@ -142,7 +292,7 @@ def candidates_from_squads_payload(
         if not isinstance(row, dict):
             continue
         contestant_id = str(row.get("contestantId") or "").strip()
-        name = _squad_display_name(row)
+        name = _squad_slug_name(row)
         if not contestant_id or not name or contestant_id in seen:
             continue
         seen.add(contestant_id)
@@ -177,7 +327,15 @@ def contestant_id_from_attrs(attrs: dict[str, str], src: str) -> str | None:
     for key, value in attrs.items():
         if key.lower() in {"data-contestant-id", "data-contestantid"} and value.strip():
             return value.strip()
+    parsed = urlparse(src)
+    if "omo.akamai.opta.net" in parsed.netloc.lower():
+        values = parse_qs(parsed.query).get("id") or []
+        if values and values[0].strip():
+            return values[0].strip()
     match = _CLUBS_PATH_ID.search(src)
+    if match:
+        return match.group(1)
+    match = _OPTA_TEAM_FILE_ID.search(src)
     if match:
         return match.group(1)
     return None
@@ -196,9 +354,9 @@ class _CrestHtmlParser(HTMLParser):
         mapping = {key: (value or "") for key, value in attrs}
         if tag == "img":
             self._flush_pending()
-            if not is_team_crest_img(mapping.get("class", "")):
+            src = mapping.get("src", "").strip() or mapping.get("data-src", "").strip()
+            if not is_team_crest_img(mapping.get("class", ""), src):
                 return
-            src = mapping.get("src", "").strip()
             if not src:
                 return
             alt = mapping.get("alt", "").strip()
@@ -284,15 +442,82 @@ def _response_content_type(response: Any) -> str | None:
     return None
 
 
-def fetch_crest_bytes(page: Any, url: str) -> tuple[bytes, str | None]:
-    """Download image bytes (browser request session). Not a screenshot."""
+def fetch_crest_bytes(
+    page: Any,
+    url: str,
+    cache: CrestImageCache | None = None,
+) -> tuple[bytes, str | None]:
+    """Prefer intercepted ``<img>`` bytes; fall back to an image-like request.
+
+    ``page.request.get`` without image ``Accept`` headers often returns a
+    20×20 thumbnail from OMO. The Teams tab load is the high-quality source.
+    """
+    best: tuple[bytes, str | None] = (b"", None)
+    for candidate_url in _fetch_url_candidates(url):
+        cached = _cache_lookup(cache, candidate_url)
+        if cached is not None and _is_usable_crest(cached[0]):
+            return cached
+        fetched = _fetch_via_request(page, candidate_url)
+        if _is_usable_crest(fetched[0]) and _png_side(fetched[0]) >= _png_side(best[0]):
+            best = fetched
+        elif fetched[0] and _png_side(fetched[0]) > _png_side(best[0]):
+            best = fetched
+        if _is_usable_crest(best[0]):
+            return best
+    if cache:
+        cached = _cache_lookup(cache, url)
+        if cached is not None and _png_side(cached[0]) > _png_side(best[0]):
+            best = cached
+    return best
+
+
+def _fetch_url_candidates(url: str) -> list[str]:
+    urls = [url]
+    for dimension in _OMO_DIMENSION_TRIES:
+        variant = with_omo_dimensions(url, dimension)
+        if variant not in urls:
+            urls.append(variant)
+    return urls
+
+
+def _cache_lookup(
+    cache: CrestImageCache | None,
+    url: str,
+) -> tuple[bytes, str | None] | None:
+    if not cache:
+        return None
+    if url in cache:
+        return cache[url]
+    contestant_id = contestant_id_from_attrs({}, url)
+    if contestant_id:
+        return cache.get(f"id:{contestant_id}")
+    return None
+
+
+def _is_usable_crest(data: bytes) -> bool:
+    return bool(data) and not is_placeholder_crest(data) and not is_low_res_crest(data)
+
+
+def _fetch_via_request(page: Any, url: str) -> tuple[bytes, str | None]:
     request = getattr(page, "request", None)
     if request is None:
         return b"", None
     getter = getattr(request, "get", None)
     if not callable(getter):
         return b"", None
-    response = getter(url)
+    headers = {
+        "Referer": "https://www.scoresway.com/",
+        "Accept": _IMAGE_ACCEPT,
+    }
+    try:
+        response = getter(url, headers=headers)
+    except TypeError:
+        try:
+            response = getter(url)
+        except Exception:  # noqa: BLE001
+            return b"", None
+    except Exception:  # noqa: BLE001
+        return b"", None
     return _response_bytes(response), _response_content_type(response)
 
 
@@ -310,6 +535,84 @@ def _absolute_url(page: Any, src: str) -> str:
     if base:
         return urljoin(base, src)
     return src
+
+
+def _is_opta_team_cdn(url: str) -> bool:
+    lowered = url.lower()
+    return "optasports.com" in lowered and "/soccer/teams/" in lowered
+
+
+def _overlay_html_image_urls(
+    candidates: list[CrestCandidate],
+    html_rows: list[CrestCandidate],
+) -> None:
+    """Prefer widget ``img`` src over the public Opta CDN placeholder URL."""
+    by_id: dict[str, str] = {}
+    by_name: dict[str, str] = {}
+    for row in html_rows:
+        if not row.image_url:
+            continue
+        if row.contestant_id:
+            by_id[row.contestant_id] = row.image_url
+        key = row.display_name.strip().casefold()
+        if key:
+            by_name[key] = row.image_url
+    for candidate in candidates:
+        incoming = None
+        if candidate.contestant_id and candidate.contestant_id in by_id:
+            incoming = by_id[candidate.contestant_id]
+        if incoming is None:
+            incoming = by_name.get(candidate.display_name.strip().casefold())
+        if not incoming:
+            continue
+        if (
+            not candidate.image_url
+            or _is_opta_team_cdn(candidate.image_url)
+            or not _is_opta_team_cdn(incoming)
+        ):
+            candidate.image_url = incoming
+
+
+def extract_live_crest_candidates(
+    page: Any,
+    *,
+    season_year: int | None = None,
+) -> list[CrestCandidate]:
+    """Read rendered team ``img.currentSrc`` from the live widget DOM."""
+    evaluate = getattr(page, "evaluate", None)
+    if not callable(evaluate):
+        return []
+    try:
+        raw = evaluate(_LIVE_CREST_JS)
+    except Exception:  # noqa: BLE001 — duck-typed pages / widget timing
+        return []
+    if not isinstance(raw, list):
+        return []
+    unique: list[CrestCandidate] = []
+    seen: set[tuple[str, str]] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("display_name") or "").strip()
+        url = str(item.get("image_url") or "").strip()
+        if not name or not url or url.startswith("blob:"):
+            continue
+        cid = str(item.get("contestant_id") or "").strip() or None
+        if cid is None:
+            cid = contestant_id_from_attrs({}, url)
+        key = (url, name)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(
+            CrestCandidate(
+                display_name=name,
+                image_url=url,
+                contestant_id=cid,
+                season_year=season_year,
+            )
+        )
+    return unique
 
 
 def persist_candidate(
@@ -365,9 +668,18 @@ def run_crests_year_loop(
                 payload, season_year=option.year
             )
             emit(f"crests {option.year}: {len(candidates)} clubs from squads")
-        if not candidates:
-            html = html_for_option(option)
-            candidates = extract_crest_candidates(html, season_year=option.year)
+        html = html_for_option(option)
+        html_rows = extract_crest_candidates(html, season_year=option.year)
+        live_rows = (
+            extract_live_crest_candidates(page, season_year=option.year)
+            if page is not None
+            else []
+        )
+        if candidates:
+            _overlay_html_image_urls(candidates, html_rows)
+            _overlay_html_image_urls(candidates, live_rows)
+        else:
+            candidates = live_rows or html_rows
             emit(f"crests {option.year}: {len(candidates)} clubs from HTML")
         for candidate in candidates:
             if page is not None:
@@ -375,8 +687,14 @@ def run_crests_year_loop(
             slug = registry.slug_for(candidate.display_name, candidate.contestant_id)
             if slug in handled:
                 continue
+            promote_prefixed_crest(data_root, slug)
             existing = existing_crest_path(data_root, slug)
-            if existing is not None and not refresh:
+            if (
+                existing is not None
+                and not refresh
+                and not is_placeholder_crest_file(existing)
+                and not is_low_res_crest_file(existing)
+            ):
                 emit(f"SKIP crest {slug}")
                 result.skipped += 1
                 handled.add(slug)
@@ -415,7 +733,12 @@ def run_crests_year_loop(
                 emit(f"SKIP crest {slug}")
             else:
                 result.failed += 1
-                emit(f"FAIL crest {slug}: empty image")
+                reason = "empty image"
+                if not image_bytes or is_placeholder_crest(image_bytes):
+                    reason = "placeholder or empty image"
+                elif is_low_res_crest(image_bytes):
+                    reason = "low-resolution thumbnail"
+                emit(f"FAIL crest {slug}: {reason}")
         if delay > 0 and index < len(options) - 1:
             time.sleep(delay)
     return result
@@ -431,6 +754,8 @@ def capture_crests_from_page(
     progress: ProgressFn | None = None,
 ) -> CrestsRunResult:
     options = filter_season_options(read_season_options(page), year_filter)
+    image_cache: CrestImageCache = {}
+    attach_omo_response_cache(page, image_cache)
 
     def html_for_option(option: SeasonOption) -> str:
         """Fallback when no squads roster is available."""
@@ -455,7 +780,7 @@ def capture_crests_from_page(
         return fetch_squads_for_option(page, option)
 
     def fetch_bytes(url: str) -> tuple[bytes, str | None]:
-        return fetch_crest_bytes(page, url)
+        return fetch_crest_bytes(page, url, image_cache)
 
     return run_crests_year_loop(
         data_root,

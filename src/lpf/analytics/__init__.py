@@ -1,10 +1,9 @@
 """Public API for ``lpf.analytics``.
 
-The six analysis functions keep the same signatures as before unification
-(FR-009, contracts/python-api.md).  Only the import path changed.
-
-Analyzers and the data layer are imported inside each function so that
-``import lpf.analytics`` does not pull pandas, matplotlib or sklearn
+Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
+TypedDicts. Shot maps (``plot_shot_map_*``) return a figure plus counts.
+Analyzers and the viz stack are imported inside each function so that
+``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
 """
 
@@ -18,44 +17,13 @@ from lpf.analytics.types import (
     NetworkStatsDict,
     PassStatsDict,
     RadarStatsDict,
+    ShotMapResultDict,
     ShotStatsDict,
     XGModelMetricsDict,
 )
 
 if TYPE_CHECKING:
-    from matplotlib.figure import Figure
     from sklearn.base import BaseEstimator
-
-
-def _build_subtitle(
-    scope: str,
-    torneo: str | None,
-    partido: str | None,
-    *,
-    kickoff_date: str | None = None,
-) -> str:
-    """Compose the secondary heading line describing the analysed scope."""
-    from lpf.analytics.viz.labels import build_scope_subtitle
-
-    del scope, partido
-    return build_scope_subtitle(torneo=torneo, kickoff_date=kickoff_date)
-
-
-def _year_for_labels(torneo: str | None, kickoff_date: str | None) -> int | None:
-    if kickoff_date:
-        try:
-            return int(kickoff_date[:4])
-        except (TypeError, ValueError):
-            pass
-    from lpf.analytics.viz.labels import year_from_torneo
-
-    return year_from_torneo(torneo)
-
-
-def _club_label(slug: str, year: int | None) -> str:
-    from lpf.analytics.data.team_registry import TeamRegistry
-
-    return TeamRegistry.get_instance().display_name_for_slug(slug, year)
 
 
 def _apply_jugador_filter(
@@ -80,17 +48,16 @@ def _apply_jugador_filter(
     return filtered, f"player-{scope}", jugador_id, jugador_name
 
 
-def plot_shots(
+def analyze_shots(
     equipo: str,
     *,
     torneo: str | None = None,
     partido: str | None = None,
     jugador: str | None = None,
-    incluir_rival: bool = False,
     xg_model: BaseEstimator | None = None,
-) -> tuple[Figure, ShotStatsDict]:
+) -> ShotStatsDict:
     """
-    Plot shot locations and return shot statistics for a given scope.
+    Return shot statistics for a given scope.
 
     Parameters
     ----------
@@ -104,18 +71,13 @@ def plot_shots(
     jugador : str | None, optional
         Opta ``player_id`` or ``matchName`` / apellido. Filters to that player's
         events within the selected team scope.
-    incluir_rival : bool, optional
-        Also plot the opponents' attempts, mirrored onto the left-hand goal and
-        drawn in a contrasting colour. Statistics still describe ``equipo`` only.
     xg_model : BaseEstimator | None, optional
         Pre-fitted sklearn estimator from ``fit_xg_model()``. When ``None``, uses
         a distance+angle fallback formula.
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
-        Pitch figure with shots plotted. ``equipo`` always attacks to the right.
-    stats : ShotStatsDict
+    ShotStatsDict
         Aggregated shot statistics.
 
     Raises
@@ -133,7 +95,7 @@ def plot_shots(
     from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
 
     loader = DataLoader.get_instance()
-    events, rival_events, scope = loader.load_events_with_rival(
+    events, scope = loader.load_events_for_equipo(
         equipo, torneo=torneo, partido=partido
     )
     events, scope, jugador_id, jugador_name = _apply_jugador_filter(
@@ -146,68 +108,37 @@ def plot_shots(
         partido,
     )
 
-    match_meta = None
-    if partido:
-        match_meta = loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
-    kickoff = match_meta.kickoff_date if match_meta is not None else None
-    year = _year_for_labels(torneo, kickoff)
-    equipo_label = _club_label(equipo, year)
-    rival_slug = match_meta.opponent_of(equipo) if match_meta is not None else None
-    rival_label = _club_label(rival_slug, year) if rival_slug else None
-
-    from lpf.analytics.viz.labels import crest_path_for_slug
-
-    left_crest = crest_path_for_slug(equipo)
-    right_crest = crest_path_for_slug(rival_slug) if rival_slug else None
-    if jugador_name:
-        title = f"Tiros — {jugador_name}"
-        right_crest = None
-    elif rival_label:
-        title = f"{equipo_label} vs {rival_label}"
-    else:
-        title = f"Tiros — {equipo_label}"
-        right_crest = None
-
     strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
-    legend_rival = rival_label if match_meta is not None else None
 
     analyzer = ShotAnalyzer()
-    fig, stats = analyzer.run(
+    stats = analyzer.run(
         events,
-        equipo=equipo,
         scope=scope,
-        title=title,
         xg_strategy=strategy,
         coverage=coverage,
-        subtitle=_build_subtitle(scope, torneo, partido, kickoff_date=kickoff),
-        rival_events=rival_events if incluir_rival else None,
         jugador_id=jugador_id,
         jugador_name=jugador_name,
-        equipo_label=equipo_label,
-        rival_label=legend_rival,
-        left_crest=left_crest,
-        right_crest=right_crest,
     )
-    return fig, cast(ShotStatsDict, stats)
+    return cast(ShotStatsDict, stats)
 
 
-def plot_passes(
+def analyze_passes(
     equipo: str,
     partido: str | None = None,
     *,
     torneo: str | None = None,
     jugador: str | None = None,
-) -> tuple[Figure, PassStatsDict]:
+) -> PassStatsDict:
     """
-    Plot pass map for a single match.
+    Return pass statistics for a single match.
 
     Parameters
     ----------
     equipo : str
         Team slug (e.g. ``"boca-juniors"``).
     partido : str | None
-        Match ID (``source_match_id``). Required — pass maps are single-match only.
+        Match ID (``source_match_id``). Required — pass stats are single-match only.
     torneo : str | None, optional
         Season slug for match disambiguation.
     jugador : str | None, optional
@@ -216,9 +147,7 @@ def plot_passes(
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
-        Pitch figure with pass arrows (green = success, red = fail).
-    stats : PassStatsDict
+    PassStatsDict
         Aggregated pass statistics.
 
     Raises
@@ -232,8 +161,8 @@ def plot_passes(
     """
     if not partido:
         raise ValueError(
-            "partido is required for plot_passes — pass maps are restricted "
-            "to single-match scope"
+            "partido is required for analyze_passes — pass statistics are "
+            "restricted to a single match"
         )
 
     from lpf.analytics.analysis.passes import PassAnalyzer
@@ -241,7 +170,7 @@ def plot_passes(
 
     loader = DataLoader.get_instance()
     events, _ = loader.load_events_for_equipo(equipo, torneo=torneo, partido=partido)
-    events, scope, jugador_id, jugador_name = _apply_jugador_filter(
+    events, _scope, jugador_id, jugador_name = _apply_jugador_filter(
         events,
         "match",
         jugador,
@@ -250,37 +179,26 @@ def plot_passes(
         torneo,
         partido,
     )
-
-    match_meta = loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
-    year = _year_for_labels(torneo, match_meta.kickoff_date)
-    equipo_label = _club_label(equipo, year)
-    title = f"Pases — {jugador_name}" if jugador_name else f"Pases — {equipo_label}"
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
 
     analyzer = PassAnalyzer()
-    fig, stats = analyzer.run(
+    stats = analyzer.run(
         events,
-        equipo=equipo,
-        partido=partido,
-        title=title,
         coverage=coverage,
-        subtitle=_build_subtitle(
-            scope, torneo, partido, kickoff_date=match_meta.kickoff_date
-        ),
         jugador_id=jugador_id,
         jugador_name=jugador_name,
     )
-    return fig, cast(PassStatsDict, stats)
+    return cast(PassStatsDict, stats)
 
 
-def plot_pass_network(
+def analyze_pass_network(
     equipo: str,
     partidos: list[str],
     *,
     torneo: str | None = None,
-) -> tuple[Figure, NetworkStatsDict]:
+) -> NetworkStatsDict:
     """
-    Plot passing network for one or more matches.
+    Return passing-network statistics for one or more matches.
 
     Parameters
     ----------
@@ -293,9 +211,7 @@ def plot_pass_network(
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
-        Pitch figure with player nodes and directed pass edges.
-    stats : NetworkStatsDict
+    NetworkStatsDict
         Network statistics including centrality and top connections.
 
     Raises
@@ -327,38 +243,30 @@ def plot_pass_network(
         team_ids.append(loader.team_id_for_match(meta, equipo))
         years.append(int(meta.kickoff_date[:4]))
 
-    title = f"Passing network — {equipo}"
-    if torneo:
-        title += f" ({torneo})"
-    if len(partidos) > 1:
-        title += f" · {len(partidos)} matches"
-
     coverage = loader.summarize_coverage(
         equipo=equipo, torneo=torneo, partidos=partidos
     )
 
     analyzer = NetworkAnalyzer()
-    fig, stats = analyzer.run(
+    stats = analyzer.run(
         match_events,
         team_ids=team_ids,
-        equipo=equipo,
-        title=title,
         registry=registry,
         years=years,
         matches_aggregated=len(partidos),
         coverage=coverage,
     )
-    return fig, cast(NetworkStatsDict, stats)
+    return cast(NetworkStatsDict, stats)
 
 
-def plot_pass_heatmap(
+def analyze_pass_heatmap(
     equipo: str,
     *,
     torneo: str | None = None,
     partido: str | None = None,
-) -> tuple[Figure, HeatmapStatsDict]:
+) -> HeatmapStatsDict:
     """
-    Plot a KDE heat map of pass origins.
+    Return pass-origin heat-map statistics (count and KDE peak zone).
 
     Parameters
     ----------
@@ -371,9 +279,7 @@ def plot_pass_heatmap(
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
-        Pitch figure with KDE heat map overlay.
-    stats : HeatmapStatsDict
+    HeatmapStatsDict
         Pass count, peak zone coordinates, and scope.
 
     Raises
@@ -388,7 +294,7 @@ def plot_pass_heatmap(
     """
     if not torneo and not partido:
         raise ValueError(
-            "plot_pass_heatmap requires either torneo or partido — "
+            "analyze_pass_heatmap requires either torneo or partido — "
             "provide one scope selector"
         )
 
@@ -406,23 +312,15 @@ def plot_pass_heatmap(
     else:
         events, scope = loader.load_events_for_equipo(equipo, torneo=torneo)
 
-    title = f"Pass heat map — {equipo}"
-    if torneo:
-        title += f" ({torneo})"
-    if partido:
-        title += f" · match {partido}"
-
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
 
     analyzer = HeatmapAnalyzer()
-    fig, stats = analyzer.run(
+    stats = analyzer.run(
         events,
-        equipo=equipo,
         scope=scope,
-        title=title,
         coverage=coverage,
     )
-    return fig, cast(HeatmapStatsDict, stats)
+    return cast(HeatmapStatsDict, stats)
 
 
 def fit_xg_model(
@@ -440,7 +338,7 @@ def fit_xg_model(
     Returns
     -------
     model : sklearn.base.BaseEstimator
-        Fitted ``LogisticRegression`` estimator. Pass to ``plot_shots(xg_model=model)``.
+        Fitted ``LogisticRegression`` estimator. Pass to ``analyze_shots(xg_model=model)``.
     metrics : XGModelMetricsDict
         Hold-out AUC-ROC, Brier score, feature importances, and sample sizes.
 
@@ -463,26 +361,25 @@ def fit_xg_model(
     return analyzer.fit(match_batches, coverage=coverage, random_state=random_state)
 
 
-def plot_radar(
+def analyze_radar(
     torneo: str,
     *,
     equipo: str | None = None,
-) -> tuple[Figure, RadarStatsDict]:
+) -> RadarStatsDict:
     """
-    Plot a pizza/radar chart of team metrics for a tournament.
+    Return per-90 team metrics for a tournament.
 
     Parameters
     ----------
     torneo : str
         Season slug (e.g. ``"liga-profesional-argentina-2026"``).
     equipo : str | None, optional
-        Team slug to highlight. Other teams are shown as grey outlines.
+        Unused for stats. Accepted so CLI selectors stay aligned; metrics
+        include every team in the tournament.
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
-        ``mplsoccer.PyPizza`` figure.
-    stats : RadarStatsDict
+    RadarStatsDict
         Per-team per-90 metric values and axis names.
 
     Raises
@@ -492,6 +389,7 @@ def plot_radar(
         or empty.  The message includes the path and cascade origin.
 
     """
+    del equipo
     from lpf.analytics.analysis.radar import RadarAnalyzer
     from lpf.analytics.data.loader import DataLoader
 
@@ -501,14 +399,43 @@ def plot_radar(
     team_events, match_counts = loader.load_tournament_team_data(torneo)
     coverage = loader.summarize_coverage(torneo=torneo)
     analyzer = RadarAnalyzer()
-    fig, stats = analyzer.run(
+    stats = analyzer.run(
         team_events,
         match_counts,
         torneo=torneo,
         coverage=coverage,
-        equipo=equipo,
     )
-    return fig, cast(RadarStatsDict, stats)
+    return cast(RadarStatsDict, stats)
+
+
+def plot_shot_map_vs_rival(
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str,
+    fecha: str,
+) -> ShotMapResultDict:
+    """Draw both clubs' shots for one fixture. Does not write files."""
+    from lpf.analytics.viz.shot_map import ShotMap
+
+    return ShotMap().vs_rival(
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+    )
+
+
+def plot_shot_map_player(
+    equipo: str,
+    *,
+    torneo: str,
+    jugador: str,
+) -> ShotMapResultDict:
+    """Draw one player's shots in a tournament. Does not write files."""
+    from lpf.analytics.viz.shot_map import ShotMap
+
+    return ShotMap().player(torneo=torneo, equipo=equipo, jugador=jugador)
 
 
 __all__ = [
@@ -516,13 +443,16 @@ __all__ = [
     "NetworkStatsDict",
     "PassStatsDict",
     "RadarStatsDict",
+    "ShotMapResultDict",
     "ShotStatsDict",
     "XGModelMetricsDict",
+    "analyze_pass_heatmap",
+    "analyze_pass_network",
+    "analyze_passes",
+    "analyze_radar",
+    "analyze_shots",
     "configure",
     "fit_xg_model",
-    "plot_pass_heatmap",
-    "plot_pass_network",
-    "plot_passes",
-    "plot_radar",
-    "plot_shots",
+    "plot_shot_map_player",
+    "plot_shot_map_vs_rival",
 ]

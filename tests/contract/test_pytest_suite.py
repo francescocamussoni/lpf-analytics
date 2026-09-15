@@ -36,7 +36,7 @@ _SCRAPING_MARKERS = (
 )
 _ANALYTICS_MARKERS = (
     "tests/unit/test_loader.py",
-    "tests/smoke/test_plot_shots.py",
+    "tests/smoke/test_analyze_shots.py",
 )
 
 
@@ -83,10 +83,8 @@ def test_only_root_pyproject_declares_pytest_ini_options() -> None:
     )
 
 
-def test_shared_conftest_sets_agg_and_resets_singletons() -> None:
+def test_shared_conftest_resets_singletons() -> None:
     text = (_REPO_ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
-    assert "matplotlib.use" in text
-    assert "Agg" in text
     assert "DataLoader" in text
     assert "PlayerRegistry" in text
     assert "TeamRegistry" in text

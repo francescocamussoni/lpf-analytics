@@ -1,1 +1,1 @@
-"""Shared visualisation style configuration."""
+"""Shot-map visualisation (matplotlib / mplsoccer). Imported lazily."""

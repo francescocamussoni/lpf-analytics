@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -92,6 +93,156 @@ def normalize_event(raw: dict[str, Any], seq: int) -> dict[str, Any]:
     }
 
 
+def _int_or_none(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _scores_from_payload(payload: dict[str, Any]) -> tuple[int | None, int | None]:
+    """Read official FT scores from the matchevent feed, if present."""
+    live_data = payload.get("liveData")
+    if not isinstance(live_data, dict):
+        live_data = {}
+    details = live_data.get("matchDetails")
+    if not isinstance(details, dict):
+        details = {}
+    scores = details.get("scores")
+    if not isinstance(scores, dict):
+        scores = {}
+    total = scores.get("total") or scores.get("ft") or {}
+    if not isinstance(total, dict):
+        total = {}
+    return _int_or_none(total.get("home")), _int_or_none(total.get("away"))
+
+
+def resolve_official_scores(
+    feed_home: int | None,
+    feed_away: int | None,
+    catalog_home: int | None = None,
+    catalog_away: int | None = None,
+) -> tuple[int | None, int | None]:
+    """Pick the official full-time score.
+
+    A complete feed pair wins. Otherwise a complete catalog pair (fixtures /
+    calendar) is used. Never reconstructed from shot or goal events, so own
+    goals stay in the score even when they are absent from a shot map.
+    """
+    if feed_home is not None and feed_away is not None:
+        return feed_home, feed_away
+    if catalog_home is not None and catalog_away is not None:
+        return catalog_home, catalog_away
+    return feed_home, feed_away
+
+
+_AFTER_KICKOFF = re.compile(r'("kickoff_date"\s*:\s*"[^"]*"\s*,)', re.MULTILINE)
+_AFTER_MATCH_ID = re.compile(r'("source_match_id"\s*:\s*"[^"]*"\s*,)', re.MULTILINE)
+
+
+def _score_field_in_text(text: str, key: str) -> tuple[bool, int | None]:
+    match = re.search(rf'"{key}"\s*:\s*(null|-?\d+)', text)
+    if not match:
+        return False, None
+    token = match.group(1)
+    if token == "null":
+        return True, None
+    return True, int(token)
+
+
+def _replace_score_field(text: str, key: str, value: int) -> str:
+    return re.sub(
+        rf'("{key}"\s*:\s*)(null|-?\d+)',
+        rf"\g<1>{value}",
+        text,
+        count=1,
+    )
+
+
+def _insert_score_fields(text: str, home: int, away: int) -> str:
+    block = f'\n  "score_home": {home},\n  "score_away": {away},'
+    if _AFTER_KICKOFF.search(text):
+        return _AFTER_KICKOFF.sub(rf"\1{block}", text, count=1)
+    if _AFTER_MATCH_ID.search(text):
+        return _AFTER_MATCH_ID.sub(rf"\1{block}", text, count=1)
+    compact = re.search(r'("source_match_id"\s*:\s*"[^"]*")(\s*})', text)
+    if compact:
+        return (
+            text[: compact.end(1)]
+            + f', "score_home": {home}, "score_away": {away}'
+            + compact.group(2)
+        )
+    return text.replace("{", "{\n  " + f'"score_home": {home},\n  "score_away": {away},', 1)
+
+
+def patch_delivery_official_scores(
+    events_path: Path,
+    catalog_home: int | None,
+    catalog_away: int | None,
+) -> bool:
+    """Write catalog FT scores onto a delivery when it lacks a complete pair.
+
+    Edits the JSON text in place so large event arrays are not re-serialized.
+    Returns True when the file was updated.
+    """
+    if catalog_home is None or catalog_away is None or not events_path.is_file():
+        return False
+    try:
+        text = events_path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    _, feed_home = _score_field_in_text(text, "score_home")
+    _, feed_away = _score_field_in_text(text, "score_away")
+    has_home, _ = _score_field_in_text(text, "score_home")
+    has_away, _ = _score_field_in_text(text, "score_away")
+    resolved_home, resolved_away = resolve_official_scores(
+        feed_home,
+        feed_away,
+        catalog_home,
+        catalog_away,
+    )
+    if resolved_home is None or resolved_away is None:
+        return False
+    if has_home and has_away and feed_home == resolved_home and feed_away == resolved_away:
+        return False
+    if has_home and has_away:
+        updated = _replace_score_field(text, "score_home", resolved_home)
+        updated = _replace_score_field(updated, "score_away", resolved_away)
+    else:
+        updated = _insert_score_fields(text, resolved_home, resolved_away)
+    if updated == text:
+        return False
+    events_path.write_text(updated, encoding="utf-8")
+    return True
+
+
+def _match_id_from_events_path(path: Path) -> str:
+    name = path.name
+    suffix = ".events.json"
+    if name.endswith(suffix):
+        return name[: -len(suffix)]
+    return path.stem
+
+
+def backfill_events_official_scores(
+    events_dir: Path,
+    scores_by_match_id: dict[str, tuple[int, int]],
+) -> int:
+    """Patch ``score_home`` / ``score_away`` on existing ``*.events.json`` files."""
+    updated = 0
+    if not events_dir.is_dir() or not scores_by_match_id:
+        return 0
+    for path in events_dir.rglob("*.events.json"):
+        pair = scores_by_match_id.get(_match_id_from_events_path(path))
+        if pair is None:
+            continue
+        if patch_delivery_official_scores(path, pair[0], pair[1]):
+            updated += 1
+    return updated
+
+
 def build_delivery_document(
     payload: dict[str, Any],
     *,
@@ -103,6 +254,8 @@ def build_delivery_document(
     source_match_id: str,
     coverage: str = "complete",
     coverage_reason: str | None = None,
+    score_home: int | None = None,
+    score_away: int | None = None,
 ) -> dict[str, Any]:
     match_info = payload.get("matchInfo") or {}
     contestants = match_info.get("contestant") or []
@@ -125,6 +278,13 @@ def build_delivery_document(
 
     raw_events = extract_raw_events(payload)
     events = [normalize_event(item, idx) for idx, item in enumerate(raw_events)]
+    feed_home, feed_away = _scores_from_payload(payload)
+    score_home, score_away = resolve_official_scores(
+        feed_home,
+        feed_away,
+        score_home,
+        score_away,
+    )
 
     if coverage == "complete" and not events:
         coverage = "partial"
@@ -138,6 +298,8 @@ def build_delivery_document(
         "kickoff_date": kickoff_date,
         "home_team": home_team,
         "away_team": away_team,
+        "score_home": score_home,
+        "score_away": score_away,
         "venue_role": venue_role,
         "coverage": coverage,
         "coverage_reason": coverage_reason,

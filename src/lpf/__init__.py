@@ -4,13 +4,13 @@ This module is intentionally **lightweight**: it imports only ``lpf.core``
 (standard-library only) and exposes ``__version__`` plus a top-level
 ``configure()`` shortcut.  It does **not** import ``lpf.scraping`` or
 ``lpf.analytics`` at package load time — that would drag in Playwright,
-pandas and matplotlib for *every* use of the package, defeating the purpose
+pandas and sklearn for *every* use of the package, defeating the purpose
 of optional extras (research.md R7, constitution §VI).
 
 The public API of the analysis domain lives in ``lpf.analytics``; access it
 as::
 
-    from lpf.analytics import plot_shots, fit_xg_model   # etc.
+    from lpf.analytics import analyze_shots, fit_xg_model   # etc.
 
 Usage
 -----

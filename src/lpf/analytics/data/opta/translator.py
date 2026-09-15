@@ -55,8 +55,11 @@ class OptaTranslator:
         type_id = int(raw["type_id"])
         type_name, default_outcome = EventTypeRegistry.lookup(type_id)
 
-        raw_x = float(raw.get("x", 0.0))
-        raw_y = float(raw.get("y", 0.0))
+        raw_x_val = raw.get("x")
+        raw_y_val = raw.get("y")
+        located = raw_x_val is not None and raw_y_val is not None
+        raw_x = float(raw_x_val) if raw_x_val is not None else 0.0
+        raw_y = float(raw_y_val) if raw_y_val is not None else 0.0
         x, y = self._normalise_coords(raw_x, raw_y, raw.get("event_id"))
 
         decoded: dict[str, Any] = {}
@@ -100,6 +103,7 @@ class OptaTranslator:
             own_goal=own_goal,
             blocked=blocked,
             is_penalty=bool(decoded.get("penalty", False)),
+            located=located,
         )
 
     def _normalise_coords(

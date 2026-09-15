@@ -14,6 +14,8 @@ class CanonicalEvent:
     raw Opta ``type_id`` or ``qualifierId`` values.
 
     Coordinates ``x`` and ``y`` are in StatsBomb pitch space (0–120 × 0–80).
+    ``located`` is False when the source omitted ``x`` or ``y`` (do not treat
+    a converted origin as a real pitch location).
     """
 
     event_id: str
@@ -38,3 +40,4 @@ class CanonicalEvent:
     own_goal: bool = False
     blocked: bool = False
     is_penalty: bool = False
+    located: bool = True

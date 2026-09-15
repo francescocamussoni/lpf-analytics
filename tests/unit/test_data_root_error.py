@@ -123,7 +123,7 @@ def test_public_api_missing_root_raises_data_root_error(tmp_path: Path) -> None:
     lpf.analytics.configure(data_root=missing)
 
     with pytest.raises(DataRootError) as excinfo:
-        lpf.analytics.plot_shots(equipo="home-team")
+        lpf.analytics.analyze_shots(equipo="home-team")
 
     assert type(excinfo.value) is DataRootError
     assert "origin: explicit" in str(excinfo.value)

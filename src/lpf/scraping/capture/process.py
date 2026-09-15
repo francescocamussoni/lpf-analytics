@@ -29,6 +29,7 @@ from lpf.scraping.normalize.events import (
     build_delivery_document,
     extract_raw_events,
     metadata_from_payload,
+    patch_delivery_official_scores,
     sha256_json,
 )
 from lpf.scraping.normalize.quality import compute_quality_flags
@@ -36,6 +37,7 @@ from lpf.scraping.settings import Settings
 from lpf.scraping.store.json_layout import (
     CompleteFileExistsError,
     copy_perspective_artifacts,
+    match_artifact_paths,
     perspective_artifacts_exist,
     relative_artifact_paths,
     write_perspective_artifacts,
@@ -46,6 +48,15 @@ class ProcessOutcome(StrEnum):
     SKIP = "SKIP"
     OK = "OK"
     FAIL = "FAIL"
+
+
+def _optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 @dataclass
@@ -372,6 +383,8 @@ def _materialize_perspectives(
     quality_flags: list[str],
     coverage: Coverage,
     coverage_reason: str | None,
+    score_home: int | None = None,
+    score_away: int | None = None,
 ) -> tuple[int, str | None, str | None, list[tuple[str, str]], list[tuple[str, str]]]:
     sources = _available_perspective_sources(
         catalog,
@@ -456,6 +469,8 @@ def _materialize_perspectives(
                 source_match_id=source_match_id,
                 coverage=coverage.value,
                 coverage_reason=coverage_reason,
+                score_home=score_home,
+                score_away=score_away,
             )
             delivery["quality_flags"] = quality_flags
             delivery["storage_perspective"] = {
@@ -502,6 +517,16 @@ def _materialize_perspectives(
         ):
             failures.append((team_slug, rival_slug))
             continue
+
+        events_abs, _ = match_artifact_paths(
+            settings,
+            season_slug,
+            team_slug,
+            rival_slug,
+            kickoff_date,
+            source_match_id,
+        )
+        patch_delivery_official_scores(events_abs, score_home, score_away)
 
         catalog.upsert_perspective_stub(
             source_match_id=source_match_id,
@@ -836,6 +861,8 @@ def process_one_match(
             quality_flags=quality_flags,
             coverage=Coverage.COMPLETE,
             coverage_reason=None,
+            score_home=_optional_int(row.get("score_home")),
+            score_away=_optional_int(row.get("score_away")),
             )
         )
         skipped_at_start = _skipped_perspectives_in_scope(
@@ -1040,6 +1067,8 @@ def process_one_match(
         quality_flags=quality_flags,
         coverage=coverage,
         coverage_reason=coverage_reason,
+        score_home=score_home,
+        score_away=score_away,
         )
     )
     ok_stats = _build_perspective_stats(

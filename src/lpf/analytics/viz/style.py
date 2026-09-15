@@ -1,185 +1,119 @@
-"""Shared matplotlib / mplsoccer visual style."""
+"""Shared visual grammar for shot maps (home/away palette, ES legend)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
+from typing import Final
 
-from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.offsetbox import AnnotationBbox, OffsetImage
-from mplsoccer import Pitch
-from matplotlib.image import imread
+# Home attacks left; away attacks right. Stable across vs-rival and player maps.
+HOME_COLOR: Final[str] = "#1f77b4"
+AWAY_COLOR: Final[str] = "#d62728"
 
-from lpf.core.coverage import CoverageSummary
+FONT_FAMILY: Final[str] = "sans-serif"
+TITLE_SIZE: Final[int] = 24
+SUBTITLE_SIZE: Final[int] = 11
+SIDELINE_SIZE: Final[int] = 30
+LEGEND_SIZE: Final[int] = 12
+FOOTER_SIZE: Final[int] = 14
+
+# Display order in the footer legend (left to right).
+LEGEND_CATEGORIES: Final[tuple[str, ...]] = (
+    "goles",
+    "al_arco",
+    "palos",
+    "bloqueados",
+    "desviados",
+)
+
+LEGEND_LABELS_ES: Final[dict[str, str]] = {
+    "goles": "Goles",
+    "al_arco": "Al arco",
+    "palos": "Palos",
+    "bloqueados": "Bloqueados",
+    "desviados": "Desviados",
+}
+
+SHOT_MARKERS: Final[dict[str, str]] = {
+    "goles": "*",
+    "al_arco": "o",
+    "palos": "^",
+    "bloqueados": "s",
+    "desviados": "X",
+}
+
+SHOT_MARKER_SIZE: Final[float] = 140.0
+GOAL_MARKER_SIZE: Final[float] = 350.0
+
+# Higher draws on top. Goals sit above on-target, posts, deflections, blocks.
+MARKER_ZORDER: Final[dict[str, int]] = {
+    "goles": 9,
+    "al_arco": 8,
+    "palos": 7,
+    "desviados": 6,
+    "bloqueados": 5,
+}
+
+COVERAGE_INCOMPLETE_LABEL: Final[str] = "cobertura incompleta"
+UNLOCATED_LABEL: Final[str] = "sin ubicación"
+SCORE_UNAVAILABLE: Final[str] = "s/d"
+TIROS_WORD: Final[str] = "tiros"
+LEAGUE_NAME: Final[str] = "Liga Profesional"
+EN_DASH: Final[str] = "\u2013"
+CREST_HOLE_EDGE: Final[str] = "#888888"
 
 
-def format_coverage_footer(coverage: CoverageSummary) -> str:
-    """Return the figure-footer line for a coverage summary (FR-015a)."""
-    return (
-        f"Coverage: {coverage.complete} complete, {coverage.partial} partial, "
-        f"{coverage.missing} missing, {coverage.unknown} unknown "
-        f"({coverage.total} total)"
+def venue_color(venue: str) -> str:
+    """Return the home or away colour for ``venue`` in ``{\"home\", \"away\"}``."""
+    if venue == "away":
+        return AWAY_COLOR
+    return HOME_COLOR
+
+
+def legend_label(category: str) -> str:
+    """Spanish legend caption for a category key."""
+    return LEGEND_LABELS_ES.get(category, category)
+
+
+def format_legend_pair(category: str, home: int, away: int) -> str:
+    """``Goles (2–1)`` — home count first, away second."""
+    return f"{legend_label(category)} ({home}{EN_DASH}{away})"
+
+
+def format_legend_count(category: str, count: int) -> str:
+    """``Goles (3)`` for the player-tournament map."""
+    return f"{legend_label(category)} ({count})"
+
+
+def format_official_score(score_home: int | None, score_away: int | None) -> str:
+    """Official header: ``2–1`` or ``s/d`` if either side is missing."""
+    if score_home is None or score_away is None:
+        return SCORE_UNAVAILABLE
+    return f"{score_home}{EN_DASH}{score_away}"
+
+
+def format_unlocated(count: int) -> str:
+    """``2 sin ubicación``."""
+    return f"{count} {UNLOCATED_LABEL}"
+
+
+def format_shots_pair(home: int, away: int) -> str:
+    """``3–4 tiros`` under the vs-rival pitch."""
+    return f"{home}{EN_DASH}{away} {TIROS_WORD}"
+
+
+def format_shots_total(count: int) -> str:
+    """``7 tiros`` under the player pitch."""
+    return f"{count} {TIROS_WORD}"
+
+
+def legend_line_pairs(legend: dict[str, tuple[int, int]]) -> str:
+    """All vs-rival legend items in display order."""
+    return "   ".join(
+        format_legend_pair(category, *legend[category]) for category in LEGEND_CATEGORIES
     )
 
 
-def add_coverage_footer(
-    fig: Figure,
-    coverage: CoverageSummary,
-    *,
-    color: str = "#aaaaaa",
-    fontsize: int = 8,
-) -> None:
-    """Draw the coverage summary at the bottom-left of *fig*."""
-    fig.text(
-        0.01,
-        0.01,
-        format_coverage_footer(coverage),
-        ha="left",
-        va="bottom",
-        fontsize=fontsize,
-        color=color,
+def legend_line_counts(legend: dict[str, int]) -> str:
+    """All player-map legend items in display order."""
+    return "   ".join(
+        format_legend_count(category, legend[category]) for category in LEGEND_CATEGORIES
     )
-
-
-@dataclass
-class PitchStyle:
-    """Consistent pitch and colour configuration for all visualisations."""
-
-    pitch_type: str = "statsbomb"
-    pitch_color: str = "#22312b"
-    line_color: str = "#c7d5cc"
-    background_color: str = "#22312b"
-    shot_colors: dict[str, str] = field(
-        default_factory=lambda: {
-            "goal": "#ffd700",
-            "saved": "#2ecc71",
-            "miss": "#e74c3c",
-            "post": "#f39c12",
-            "blocked": "#95a5a6",
-        }
-    )
-    #: Fill colours that separate the analysed team from its opponents.
-    team_colors: dict[str, str] = field(
-        default_factory=lambda: {
-            "equipo": "#4ea8ff",
-            "rival": "#ff7043",
-        }
-    )
-    #: Marker shape per shot outcome. Off-target attempts are drawn unfilled.
-    shot_markers: dict[str, str] = field(
-        default_factory=lambda: {
-            "goal": "*",
-            "saved": "o",
-            "post": "D",
-            "blocked": "X",
-            "miss": "o",
-        }
-    )
-    pass_colors: dict[str, str] = field(
-        default_factory=lambda: {
-            "success": "#2ecc71",
-            "fail": "#e74c3c",
-        }
-    )
-    font_family: str = "DejaVu Sans"
-    title_fontsize: int = 14
-
-    def make_pitch(self) -> Pitch:
-        """Create an ``mplsoccer.Pitch`` with this style."""
-        return Pitch(
-            pitch_type=self.pitch_type,
-            pitch_color=self.pitch_color,
-            line_color=self.line_color,
-        )
-
-    def apply_title(self, ax: Axes, title: str, subtitle: str = "") -> None:
-        """Apply a consistent title with the subtitle stacked underneath it."""
-        heading = f"{title}\n{subtitle}" if subtitle else title
-        ax.set_title(
-            heading,
-            fontsize=self.title_fontsize,
-            fontfamily=self.font_family,
-            color=self.line_color,
-            pad=12,
-            linespacing=1.6,
-        )
-
-    def apply_plot_header(
-        self,
-        ax: Axes,
-        title: str,
-        subtitle: str = "",
-        *,
-        left_crest: Path | None = None,
-        right_crest: Path | None = None,
-    ) -> None:
-        """Title + subtitle. Crests are drawn later so ``tight_layout`` cannot clip them."""
-        has_crests = left_crest is not None or right_crest is not None
-        pad = 28 if has_crests and subtitle else (18 if has_crests else 12)
-        heading = f"{title}\n{subtitle}" if subtitle else title
-        ax.set_title(
-            heading,
-            fontsize=self.title_fontsize,
-            fontfamily=self.font_family,
-            color=self.line_color,
-            pad=pad,
-            linespacing=1.6,
-        )
-
-    def add_header_crests(
-        self,
-        fig: Figure,
-        *,
-        left_crest: Path | None = None,
-        right_crest: Path | None = None,
-    ) -> None:
-        """Place club crests in figure space, beside the title (not clipped by the pitch)."""
-        if left_crest is not None:
-            self._add_crest(fig, left_crest, x=0.16, y=0.935)
-        if right_crest is not None:
-            self._add_crest(fig, right_crest, x=0.84, y=0.935)
-
-    @staticmethod
-    def _add_crest(fig: Figure, path: Path, *, x: float, y: float) -> None:
-        try:
-            image = imread(path)
-        except (OSError, ValueError):
-            return
-        box = OffsetImage(image, zoom=0.18)
-        annotation = AnnotationBbox(
-            box,
-            (x, y),
-            xycoords="figure fraction",
-            frameon=False,
-            box_alignment=(0.5, 0.5),
-            pad=0.0,
-        )
-        annotation.set_clip_on(False)
-        fig.add_artist(annotation)
-
-    def apply_background(self, fig: Figure) -> None:
-        """Match the figure background to the pitch so light text stays legible."""
-        fig.patch.set_facecolor(self.background_color)
-
-    def add_datasource_label(
-        self,
-        fig: Figure,
-        coverage: CoverageSummary | None = None,
-    ) -> None:
-        """Add the data-source label and, when given, the coverage footer."""
-        self.apply_background(fig)
-        fig.text(
-            0.99,
-            0.01,
-            "Source: Opta / Liga Profesional Argentina",
-            ha="right",
-            va="bottom",
-            fontsize=8,
-            color="#aaaaaa",
-        )
-        if coverage is not None:
-            add_coverage_footer(fig, coverage)
-
-
-DEFAULT_STYLE = PitchStyle()

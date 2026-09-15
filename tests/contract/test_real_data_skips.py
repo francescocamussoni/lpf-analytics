@@ -16,7 +16,7 @@ _REAL_NODE_IDS = (
 )
 _FIXTURE_NODE_IDS = (
     "tests/integration/test_quickstart_us1.py::test_scenario_1_single_distribution_is_lpf",
-    "tests/integration/test_quickstart_us2.py::test_scenario_2_shots_writes_figure_on_fixtures",
+    "tests/integration/test_quickstart_us2.py::test_scenario_2_shots_json_on_fixtures",
     "tests/integration/test_scrape_then_analyze.py::test_fixture_cycle_status_then_shots_without_repeating_path",
 )
 

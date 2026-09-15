@@ -25,12 +25,12 @@ model, metrics = lpf.analytics.fit_xg_model(
 
 ### `model`
 
-`sklearn.linear_model.LogisticRegression` ajustado. Pasarlo a `plot_shots`:
+`sklearn.linear_model.LogisticRegression` ajustado. Pasarlo a `analyze_shots`:
 
 ```python
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)
 
-fig, stats = lpf.analytics.plot_shots(
+stats = lpf.analytics.analyze_shots(
     equipo="boca-juniors",
     partido="1cozui22l093mgdx7d0il5bf8",
     xg_model=model,
@@ -118,5 +118,5 @@ assert metrics["auc_roc"] >= 0.70  # gate de calidad del spec
 ## Notas
 
 - Opta no trae xG pre-calculado (a diferencia de StatsBomb `statsbomb_xg`).
-- Sin modelo, `plot_shots` usa `FallbackXGStrategy` (heurística distancia+ángulo).
+- Sin modelo, `analyze_shots` usa `FallbackXGStrategy` (heurística distancia+ángulo).
 - Referencia Soccermatics: `2_fitting_xg_model/plot_xGModelFit.ipynb`.

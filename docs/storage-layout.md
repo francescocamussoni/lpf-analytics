@@ -94,7 +94,7 @@ Un FAIL de captura **no pisa** un `players_{año}.json` que ya estaba bien. Un �
 
 | Capacidad | Sin `players/` |
 |-----------|----------------|
-| Mapas de tiros y pases, heatmap, radar, xG | Siguen funcionando |
+| Mapa de tiros, heatmap/radar/xG (stats) | Siguen funcionando |
 | Filtro `jugador=` (tiros y pases) | No puede resolver nombres; hace falta el archivo del año |
 | Red de pases | Los nodos caen al `player_id` y se registra un aviso |
 
@@ -105,13 +105,15 @@ data/players/players_2026.json
 
 ## `crests/` — escudos (apoyo)
 
-Los escribe **`lpf scrape crests`**. Un archivo por club (`slugify_team`; colisión →
-`-{id}` de fuente). Extensión según `Content-Type` (`.png` preferido). Sin `--refresh`, si el
-archivo existe se omite la descarga (`SKIP`). El análisis **no** dibuja escudos todavía; la
-capa queda en disco para más adelante.
+Los escribe **`lpf scrape crests`**. El `{slug}` es el **mismo** que las carpetas de
+`events/` (`slugify_team` del nombre corto / `contestantClubName`, no el oficial
+`CA …`). Colisión → `-{id}` de fuente. Extensión según `Content-Type` (`.png` preferido).
+Sin `--refresh`, si el archivo canónico existe se omite la descarga (`SKIP`). Un archivo
+legado `ca-rosario-central.png` se **renombra** a `rosario-central.png` cuando falta el
+canónico. Analytics lee `crests/{slug}.png` para los mapas.
 
 ```text
-crests/{slug}.png
+crests/{slug}.png   # ej. rosario-central.png  (igual que events/.../rosario-central/)
 ```
 
 `scrape run` no escribe `players/` ni `crests/`. No versionar el corpus: `data/` está en

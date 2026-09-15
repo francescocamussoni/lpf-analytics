@@ -5,6 +5,7 @@ Todas las clases están en `lpf.analytics.types` y se re-exportan desde `lpf.ana
 ```python
 from lpf.analytics import ShotStatsDict, PassStatsDict, NetworkStatsDict
 from lpf.analytics import HeatmapStatsDict, XGModelMetricsDict, RadarStatsDict
+from lpf.analytics import ShotMapResultDict
 ```
 
 Sirven para type hints en tu código y documentación de IDE. En runtime son `dict` normales.
@@ -13,7 +14,7 @@ Sirven para type hints en tu código y documentación de IDE. En runtime son `di
 
 ## `ShotStatsDict`
 
-Retorno de [`plot_shots`](plot_shots.md).
+Retorno de [`analyze_shots`](analyze_shots.md).
 
 ```python
 class ShotStatsDict(TypedDict):
@@ -32,7 +33,7 @@ class ShotStatsDict(TypedDict):
 
 ## `PassStatsDict`
 
-Retorno de [`plot_passes`](plot_passes.md).
+Retorno de [`analyze_passes`](analyze_passes.md).
 
 ```python
 class PassStatsDict(TypedDict):
@@ -49,7 +50,7 @@ class PassStatsDict(TypedDict):
 
 ## `NetworkStatsDict`
 
-Retorno de [`plot_pass_network`](plot_pass_network.md).
+Retorno de [`analyze_pass_network`](analyze_pass_network.md).
 
 ```python
 class NetworkStatsDict(TypedDict):
@@ -63,7 +64,7 @@ class NetworkStatsDict(TypedDict):
 
 ## `HeatmapStatsDict`
 
-Retorno de [`plot_pass_heatmap`](plot_pass_heatmap.md).
+Retorno de [`analyze_pass_heatmap`](analyze_pass_heatmap.md).
 
 ```python
 class HeatmapStatsDict(TypedDict):
@@ -92,7 +93,7 @@ class XGModelMetricsDict(TypedDict):
 
 ## `RadarStatsDict`
 
-Retorno de [`plot_radar`](plot_radar.md).
+Retorno de [`analyze_radar`](analyze_radar.md).
 
 ```python
 class RadarStatsDict(TypedDict):
@@ -103,10 +104,52 @@ class RadarStatsDict(TypedDict):
 
 ---
 
+## `ShotMapScoresDict`
+
+Marcador oficial del `*.events.json` (no del catálogo). Anidado en `ShotMapResultDict["scores"]`.
+Definido en `lpf.analytics.types` (no está en `__all__` de `lpf.analytics`).
+
+```python
+class ShotMapScoresDict(TypedDict):
+    score_home: int | None
+    score_away: int | None
+```
+
+Si falta cualquiera de los dos, el encabezado del mapa muestra `s/d`.
+
+---
+
+## `ShotMapResultDict`
+
+Retorno de [`plot_shot_map_vs_rival` / `plot_shot_map_player`](analyze_shot_map.md).
+`figure` es un objeto matplotlib: no entra al envelope JSON de la CLI (`figure_built` sí).
+
+```python
+class ShotMapResultDict(TypedDict):
+    figure: Figure
+    scope: str  # "match-vs-rival" | "player-tournament"
+    legend: dict[str, tuple[int, int] | int]
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    scores: ShotMapScoresDict
+    total_shots: NotRequired[int]                 # jugador
+    total_shots_home: NotRequired[int]            # vs rival
+    total_shots_away: NotRequired[int]            # vs rival
+    cobertura_incompleta: NotRequired[bool]
+    jugador_id: NotRequired[str]
+    jugador_name: NotRequired[str]
+```
+
+Vs rival: `legend[categoría]` es `(local, visitante)`. Jugador: un `int` por categoría.
+Claves de leyenda: `goles`, `al_arco`, `palos`, `bloqueados`, `desviados`.
+`sin_ubicacion` queda fuera de esos totales.
+
+---
+
 ## Patrón de uso
 
 ```python
-fig, stats = lpf.analytics.plot_shots(equipo="boca-juniors")
+stats = lpf.analytics.analyze_shots(equipo="boca-juniors")
 
 # Acceso tipado (IDE autocompleta keys)
 shots: int = stats["total_shots"]
@@ -124,7 +167,7 @@ json.dumps(stats)  # shots_by_body_part es dict anidado — compatible
 | Excepción | Funciones | Condición |
 |-----------|-----------|-----------|
 | `FileNotFoundError` | Todas | Raíz inexistente, vacía o sin datos para los selectores (el mensaje incluye ruta y origen) |
-| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases sin `partido`) |
+| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases sin `partido`; shot-map con `--jugador` y `--rival`) |
 | `TypeError` | `fit_xg_model` | Argumentos no permitidos |
 | `RuntimeError` | `fit_xg_model` | < 100 tiros en dataset |
 

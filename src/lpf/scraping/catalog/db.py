@@ -145,6 +145,7 @@ class ReconcileStats:
     imported_from_disk: int = 0
     gaps_opened: int = 0
     backfilled_perspectives: int = 0
+    backfilled_scores: int = 0
 
 
 def _is_legacy_relative_artifact_path(relpath: str | None) -> bool:
@@ -583,6 +584,12 @@ class Catalog:
                 )
 
         stats.backfilled_perspectives = self.backfill_legacy_match_perspectives(logger)
+        from lpf.scraping.normalize.events import backfill_events_official_scores
+
+        stats.backfilled_scores = backfill_events_official_scores(
+            self.settings.events_dir,
+            self.list_official_scores(),
+        )
         return stats
 
     @_locked_db
@@ -1191,6 +1198,21 @@ class Catalog:
             ),
         )
         self._conn.commit()
+
+    @_locked_db
+    def list_official_scores(self) -> dict[str, tuple[int, int]]:
+        """Return ``source_match_id → (home, away)`` for complete official scores."""
+        rows = self._conn.execute(
+            """
+            SELECT source_match_id, score_home, score_away
+            FROM matches
+            WHERE score_home IS NOT NULL AND score_away IS NOT NULL
+            """
+        ).fetchall()
+        return {
+            str(row["source_match_id"]): (int(row["score_home"]), int(row["score_away"]))
+            for row in rows
+        }
 
     @_locked_db
     def update_match_scores(

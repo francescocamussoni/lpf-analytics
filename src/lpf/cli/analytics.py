@@ -1,11 +1,11 @@
-"""``lpf analyze`` commands: shots, passes, network, heatmap, radar, xg-fit.
+"""``lpf analyze`` commands: shots, shot-map, passes, network, heatmap, radar, xg-fit.
 
 Domain imports (``lpf.analytics``) happen inside each command so that
-``import lpf.cli.analytics`` does not pull pandas or matplotlib.
-Selector flags are ``--torneo`` / ``--equipo`` / ``--partido`` (FR-008).
+``import lpf.cli.analytics`` does not pull pandas, sklearn or matplotlib.
+Selector flags are ``--torneo`` / ``--equipo`` / ``--partido``; ``shot-map``
+also uses ``--rival`` / ``--fecha`` or ``--jugador``.
 
-``xg-fit`` persists the trained model here (FR-011b).  ``--output`` on the
-five visualizations writes the figure in this layer (principle VII).
+``xg-fit --output`` persists the trained model; ``shot-map --output`` writes a PNG.
 """
 
 from pathlib import Path
@@ -28,18 +28,6 @@ def _emit(ctx: typer.Context, payload: dict[str, Any]) -> None:
     render(payload, json_mode=_json_mode(ctx))
 
 
-def _use_agg_backend() -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-
-
-def _close_figure(fig: Any) -> None:
-    import matplotlib.pyplot as plt
-
-    plt.close(fig)
-
-
 def _result(stats: Any) -> dict[str, Any]:
     return dict(stats)
 
@@ -54,14 +42,6 @@ def _persist_xg_model(model: Any, path: Path) -> Path:
     return destination
 
 
-def _save_figure(fig: Any, path: Path) -> Path:
-    """Write a matplotlib figure to *path* (CLI-only; API never touches disk)."""
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(destination, dpi=150, bbox_inches="tight")
-    return destination
-
-
 def _require_data_root() -> None:
     """Fail fast when the resolved data root is missing (FR-016, exit 1)."""
     from lpf.analytics.data.loader import data_root_error
@@ -73,7 +53,7 @@ def _require_data_root() -> None:
 
 
 def register_analyze_commands(analyze_app: typer.Typer) -> None:
-    """Attach visualization (and stub) commands to the ``analyze`` group."""
+    """Attach analysis commands to the ``analyze`` group."""
 
     @analyze_app.command("shots")
     def analyze_shots(
@@ -82,40 +62,30 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
-        incluir_rival: Annotated[bool, typer.Option("--incluir-rival")] = False,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Shot map for a team, tournament or match."""
+        """Shot statistics for a team, tournament or match."""
         _require_data_root()
-        from lpf.analytics import plot_shots
+        from lpf.analytics import analyze_shots as shots_stats
 
-        _use_agg_backend()
-        fig, stats = plot_shots(
+        stats = shots_stats(
             equipo,
             torneo=torneo,
             partido=partido,
             jugador=jugador,
-            incluir_rival=incluir_rival,
         )
-        try:
-            output_path = _save_figure(fig, output) if output is not None else None
-            _emit(
-                ctx,
-                build_envelope(
-                    command="analyze shots",
-                    selectors={
-                        "torneo": torneo,
-                        "equipo": equipo,
-                        "partido": partido,
-                        "jugador": jugador,
-                        "incluir_rival": incluir_rival,
-                    },
-                    result=_result(stats),
-                    output_path=output_path,
-                ),
-            )
-        finally:
-            _close_figure(fig)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze shots",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "partido": partido,
+                    "jugador": jugador,
+                },
+                result=_result(stats),
+            ),
+        )
         raise typer.Exit(code=0)
 
     @analyze_app.command("passes")
@@ -125,37 +95,30 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         partido: Annotated[str, typer.Option("--partido")],
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Pass map for a single match."""
+        """Pass statistics for a single match."""
         _require_data_root()
-        from lpf.analytics import plot_passes
+        from lpf.analytics import analyze_passes as pass_stats
 
-        _use_agg_backend()
-        fig, stats = plot_passes(
+        stats = pass_stats(
             equipo,
             partido,
             torneo=torneo,
             jugador=jugador,
         )
-        try:
-            output_path = _save_figure(fig, output) if output is not None else None
-            _emit(
-                ctx,
-                build_envelope(
-                    command="analyze passes",
-                    selectors={
-                        "torneo": torneo,
-                        "equipo": equipo,
-                        "partido": partido,
-                        "jugador": jugador,
-                    },
-                    result=_result(stats),
-                    output_path=output_path,
-                ),
-            )
-        finally:
-            _close_figure(fig)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze passes",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "partido": partido,
+                    "jugador": jugador,
+                },
+                result=_result(stats),
+            ),
+        )
         raise typer.Exit(code=0)
 
     @analyze_app.command("network")
@@ -167,31 +130,24 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             typer.Option("--partido", help="Match id (repeatable)"),
         ],
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Passing network for one or more matches."""
+        """Passing-network statistics for one or more matches."""
         _require_data_root()
-        from lpf.analytics import plot_pass_network
+        from lpf.analytics import analyze_pass_network
 
-        _use_agg_backend()
-        fig, stats = plot_pass_network(equipo, partido, torneo=torneo)
-        try:
-            output_path = _save_figure(fig, output) if output is not None else None
-            _emit(
-                ctx,
-                build_envelope(
-                    command="analyze network",
-                    selectors={
-                        "torneo": torneo,
-                        "equipo": equipo,
-                        "partido": partido,
-                    },
-                    result=_result(stats),
-                    output_path=output_path,
-                ),
-            )
-        finally:
-            _close_figure(fig)
+        stats = analyze_pass_network(equipo, partido, torneo=torneo)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze network",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "partido": partido,
+                },
+                result=_result(stats),
+            ),
+        )
         raise typer.Exit(code=0)
 
     @analyze_app.command("heatmap")
@@ -200,31 +156,24 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Pass-origin heat map."""
+        """Pass-origin heat-map statistics."""
         _require_data_root()
-        from lpf.analytics import plot_pass_heatmap
+        from lpf.analytics import analyze_pass_heatmap
 
-        _use_agg_backend()
-        fig, stats = plot_pass_heatmap(equipo, torneo=torneo, partido=partido)
-        try:
-            output_path = _save_figure(fig, output) if output is not None else None
-            _emit(
-                ctx,
-                build_envelope(
-                    command="analyze heatmap",
-                    selectors={
-                        "torneo": torneo,
-                        "equipo": equipo,
-                        "partido": partido,
-                    },
-                    result=_result(stats),
-                    output_path=output_path,
-                ),
-            )
-        finally:
-            _close_figure(fig)
+        stats = analyze_pass_heatmap(equipo, torneo=torneo, partido=partido)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze heatmap",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "partido": partido,
+                },
+                result=_result(stats),
+            ),
+        )
         raise typer.Exit(code=0)
 
     @analyze_app.command("radar")
@@ -232,27 +181,91 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         torneo: Annotated[str, typer.Option("--torneo")],
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+    ) -> None:
+        """Tournament per-90 team metrics."""
+        _require_data_root()
+        from lpf.analytics import analyze_radar as radar_stats
+
+        stats = radar_stats(torneo, equipo=equipo)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze radar",
+                selectors={"torneo": torneo, "equipo": equipo},
+                result=_result(stats),
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("shot-map")
+    def analyze_shot_map(
+        ctx: typer.Context,
+        equipo: Annotated[str, typer.Option("--equipo")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Tournament pizza/radar chart."""
+        """Shot map for a match (vs rival) or a player in a tournament."""
         _require_data_root()
-        from lpf.analytics import plot_radar
-
-        _use_agg_backend()
-        fig, stats = plot_radar(torneo, equipo=equipo)
-        try:
-            output_path = _save_figure(fig, output) if output is not None else None
-            _emit(
-                ctx,
-                build_envelope(
-                    command="analyze radar",
-                    selectors={"torneo": torneo, "equipo": equipo},
-                    result=_result(stats),
-                    output_path=output_path,
-                ),
+        if jugador and (rival or fecha):
+            raise ValueError(
+                "invalid combination: --jugador is not valid with --rival/--fecha "
+                "(alcance vs-rival)"
             )
-        finally:
-            _close_figure(fig)
+        if rival and not fecha:
+            raise ValueError("fecha is required with --rival (vs-rival scope)")
+        if fecha and not rival:
+            raise ValueError("rival is required with --fecha (vs-rival scope)")
+        if not jugador and (not rival or not fecha):
+            raise ValueError(
+                "invalid combination: vs-rival requires --rival and --fecha, "
+                "or player scope requires --jugador"
+            )
+
+        if jugador:
+            from lpf.analytics import plot_shot_map_player
+
+            result = plot_shot_map_player(
+                equipo,
+                torneo=torneo,
+                jugador=jugador,
+            )
+        else:
+            from lpf.analytics import plot_shot_map_vs_rival
+
+            result = plot_shot_map_vs_rival(
+                equipo,
+                torneo=torneo,
+                rival=rival,
+                fecha=fecha,
+            )
+        output_path = None
+        if output is not None:
+            destination = Path(output)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            result["figure"].savefig(destination, dpi=150, bbox_inches="tight")
+            output_path = destination
+
+        payload = dict(result)
+        payload.pop("figure", None)
+        payload["figure_built"] = True
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze shot-map",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
+                    "jugador": jugador,
+                },
+                result=payload,
+                output_path=output_path,
+            ),
+        )
         raise typer.Exit(code=0)
 
     @analyze_app.command("xg-fit")

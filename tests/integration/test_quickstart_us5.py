@@ -11,10 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pytest
 
-from lpf.analytics.viz.style import format_coverage_footer
 from lpf.cli.app import main
 from lpf.core.coverage import CoverageSummary
 
@@ -57,12 +55,10 @@ def _assert_coverage_object(coverage: object) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 
 
-def test_scenario_5_json_coverage_and_figure_footer(
+def test_scenario_5_json_coverage(
     fixture_data_root: Path,
-    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    dest = tmp_path / "shots.png"
     payload, stdout, _err = _json_ok(
         capsys,
         [
@@ -75,8 +71,6 @@ def test_scenario_5_json_coverage_and_figure_footer(
             "alpha-fc",
             "--torneo",
             "coverage-mix-torneo",
-            "--output",
-            str(dest),
         ],
     )
     json.loads(stdout)
@@ -91,32 +85,22 @@ def test_scenario_5_json_coverage_and_figure_footer(
     }
     assert counts["unknown"] > 0
     assert counts["complete"] != counts["total"]
-    assert dest.is_file()
-    assert dest.stat().st_size > 0
 
     import lpf.analytics
 
-    fig, stats = lpf.analytics.plot_shots(
+    stats = lpf.analytics.analyze_shots(
         equipo="alpha-fc", torneo="coverage-mix-torneo"
     )
-    try:
-        footer = format_coverage_footer(stats["coverage"])
-        assert footer in [artist.get_text() for artist in fig.texts]
-        assert CoverageSummary(**payload["coverage"]) == stats["coverage"]
-        assert footer == format_coverage_footer(CoverageSummary(**payload["coverage"]))
-    finally:
-        plt.close(fig)
+    assert CoverageSummary(**payload["coverage"]) == stats["coverage"]
 
 
 @pytest.mark.requires_real_data
 def test_scenario_5_shots_json_on_real_corpus(
     real_data_root: Path,
-    tmp_path: Path,
 ) -> None:
     rosario = real_data_root / "events" / _REAL_TORNEO / "rosario-central"
     if not rosario.is_dir():
         pytest.skip("rosario-central not in configured data root")
-    dest = tmp_path / "shots.png"
     result = _run_module(
         "--json",
         "--data-dir",
@@ -127,13 +111,10 @@ def test_scenario_5_shots_json_on_real_corpus(
         "rosario-central",
         "--torneo",
         _REAL_TORNEO,
-        "--output",
-        str(dest),
     )
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     _assert_coverage_object(payload["coverage"])
-    assert dest.is_file()
 
 
 # ---------------------------------------------------------------------------
@@ -143,10 +124,8 @@ def test_scenario_5_shots_json_on_real_corpus(
 
 def test_scenario_6_status_and_radar_stdout_are_exclusive_json(
     fixture_data_root: Path,
-    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    dest = tmp_path / "radar.png"
     status, status_out, status_err = _json_ok(
         capsys,
         ["--json", "--data-dir", str(fixture_data_root), "scrape", "status"],
@@ -161,8 +140,6 @@ def test_scenario_6_status_and_radar_stdout_are_exclusive_json(
             "radar",
             "--torneo",
             "test-torneo",
-            "--output",
-            str(dest),
         ],
     )
 
@@ -170,7 +147,6 @@ def test_scenario_6_status_and_radar_stdout_are_exclusive_json(
     assert radar["command"] == "analyze radar"
     assert radar["status"] == "ok"
     _assert_coverage_object(radar["coverage"])
-    assert dest.is_file()
 
     for label, raw in (("status", status_out), ("radar", radar_out)):
         parsed = json.loads(raw)

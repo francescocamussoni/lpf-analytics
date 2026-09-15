@@ -52,7 +52,7 @@ def test_scenario_1_both_domains_importable() -> None:
     import lpf.scraping
 
     assert lpf.__version__ == "0.2.0"
-    assert lpf.analytics.plot_shots is not None
+    assert lpf.analytics.analyze_shots is not None
     assert lpf.scraping.__name__ == "lpf.scraping"
 
 

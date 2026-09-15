@@ -28,10 +28,11 @@ pip install -e ".[all]"
 | `import events_scrapper` | `import lpf.scraping` |
 | `import lpf_analytics` | `import lpf.analytics` |
 | `lpf_analytics.configure(…)` | `lpf.configure(…)` o `lpf.analytics.configure(…)` |
-| `lpf_analytics.plot_shots(…)` | `lpf.analytics.plot_shots(…)` |
+| `lpf_analytics.plot_shots(…)` | `lpf.analytics.analyze_shots(…)` (stats; no dibuja) |
 | `from lpf_analytics import ShotStatsDict` | `from lpf.analytics import ShotStatsDict` |
 
-Las seis funciones públicas conservan firma y alcance. Solo cambió la ruta de importación.
+Los `analyze_*` públicos devuelven stats (sin figuras). El mapa de tiros nuevo es
+`plot_shot_map_vs_rival` / `plot_shot_map_player` (`lpf analyze shot-map`).
 
 ## CLI de recolección
 
@@ -55,19 +56,19 @@ lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central
 
 ## CLI de análisis
 
-No había comando de análisis en el paquete viejo; las figuras se guardaban a mano. Equivalencias
-de API → subcomando:
+No había comando de análisis en el paquete viejo. Equivalencias de API → subcomando:
 
 | API | Subcomando |
 |-----|------------|
-| `plot_shots` | `lpf analyze shots` |
-| `plot_passes` | `lpf analyze passes` |
-| `plot_pass_network` | `lpf analyze network` |
-| `plot_pass_heatmap` | `lpf analyze heatmap` |
-| `plot_radar` | `lpf analyze radar` |
+| `analyze_shots` | `lpf analyze shots` |
+| `analyze_passes` | `lpf analyze passes` |
+| `analyze_pass_network` | `lpf analyze network` |
+| `analyze_pass_heatmap` | `lpf analyze heatmap` |
+| `analyze_radar` | `lpf analyze radar` |
 | `fit_xg_model` | `lpf analyze xg-fit` (`--output` persiste el modelo) |
+| `plot_shot_map_vs_rival` / `plot_shot_map_player` | `lpf analyze shot-map` (`--output` guarda PNG) |
 
-`--output` escribe la figura o el joblib. La API sigue sin tocar el disco.
+La API no toca el disco. En la CLI, `--output` aplica a `xg-fit` (modelo) y a `shot-map` (PNG).
 
 ## Configuración de datos
 

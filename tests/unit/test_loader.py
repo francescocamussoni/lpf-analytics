@@ -89,6 +89,14 @@ def test_team_id_resolution_is_not_based_on_setup_order():
     assert loader.team_id_for_match(meta, "away-team") == "team-away-001"
 
 
+def test_venue_slugs_from_match_payload():
+    loader = DataLoader.get_instance()
+    meta = next(
+        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+    )
+    assert loader.venue_slugs(meta) == ("home-team", "away-team")
+
+
 def test_list_torneos():
     loader = DataLoader.get_instance()
     torneos = loader.list_torneos()
@@ -144,22 +152,83 @@ def test_match_meta_unreadable_document_is_unknown(tmp_path: Path):
     assert matches[0].coverage_reason is None
 
 
-def test_find_matches_scans_events_tree_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_find_matches_fixture_does_not_scan_tournament(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     loader = DataLoader.get_instance()
     loader.clear_cache()
     original = Path.rglob
-    calls = {"n": 0}
 
     def wrapped(self: Path, pattern: str):
         if pattern == "*.events.json":
-            calls["n"] += 1
+            raise AssertionError("fixture lookup must not rglob event files")
         yield from original(self, pattern)
 
     monkeypatch.setattr(Path, "rglob", wrapped)
-    loader.find_matches(season_slug="test-torneo")
-    loader.find_matches(team="home-team")
-    loader.summarize_coverage(equipo="home-team", torneo="test-torneo")
-    assert calls["n"] == 1
+    matches = loader.find_matches(
+        season_slug="test-torneo",
+        team="home-team",
+        rival="away-team",
+        kickoff_date="2026-01-01",
+    )
+    assert len(matches) == 1
+    assert matches[0].match_id == "test_match_001"
+
+
+def test_find_matches_team_season_does_not_scan_other_teams(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    original = Path.rglob
+    roots: list[Path] = []
+
+    def wrapped(self: Path, pattern: str):
+        if pattern == "*.events.json":
+            roots.append(self)
+        yield from original(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", wrapped)
+    matches = loader.find_matches(season_slug="test-torneo", team="home-team")
+    assert matches
+    assert all(path.name == "home-team" for path in roots)
+
+
+def test_list_teams_does_not_rglob_event_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    original = Path.rglob
+
+    def wrapped(self: Path, pattern: str):
+        if pattern == "*.events.json":
+            raise AssertionError("list_teams must not parse the events tree")
+        yield from original(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", wrapped)
+    teams = loader.list_teams(torneo="test-torneo")
+    assert "home-team" in teams
+    assert "away-team" in teams
+
+
+def test_resolve_match_does_not_rglob_all_event_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = DataLoader.get_instance()
+    loader.clear_cache()
+    original = Path.rglob
+
+    def wrapped(self: Path, pattern: str):
+        if pattern == "*.events.json":
+            raise AssertionError("match resolve must not scan every events.json")
+        yield from original(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", wrapped)
+    meta = loader.resolve_match_for_equipo(
+        "home-team", "test_match_001", torneo="test-torneo"
+    )
+    assert meta.match_id == "test_match_001"
 
 
 def test_match_scope_does_not_rglob_all_event_files(
@@ -186,3 +255,6 @@ def test_match_scope_does_not_rglob_all_event_files(
         partido="test_match_001",
     )
     assert summary.total == 1
+    loader.resolve_match_for_equipo(
+        "home-team", "test_match_001", torneo="test-torneo"
+    )

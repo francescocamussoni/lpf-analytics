@@ -1,6 +1,7 @@
 """Tests for lazy-import behaviour of the ``lpf`` top-level package.
 
-Implements T018 / FR-004.
+Implements T018 / FR-004 and T035 (matplotlib / mplsoccer stay off ``import lpf``
+and ``import lpf.analytics``).
 
 The constitution (§VI) and research.md R7 require that importing ``lpf``
 (or ``lpf.core``) must NOT pull in the heavy domain dependencies:
@@ -91,6 +92,18 @@ def _check_no_forbidden_modules(after_import: str) -> None:
 class TestLazyDomainImports:
     def test_import_lpf_does_not_load_pandas(self) -> None:
         _check_no_forbidden_modules("import lpf")
+
+    def test_import_lpf_does_not_load_matplotlib_or_mplsoccer(self) -> None:
+        _check_no_forbidden_modules("import lpf")
+
+    def test_import_lpf_analytics_does_not_load_matplotlib_or_mplsoccer(self) -> None:
+        _check_no_forbidden_modules("import lpf.analytics")
+
+    def test_plot_shot_map_bindings_do_not_load_matplotlib(self) -> None:
+        """Public shot-map functions exist without importing the viz stack."""
+        _check_no_forbidden_modules(
+            "from lpf.analytics import plot_shot_map_vs_rival, plot_shot_map_player"
+        )
 
     def test_import_lpf_core_does_not_load_heavy_deps(self) -> None:
         _check_no_forbidden_modules("import lpf.core")

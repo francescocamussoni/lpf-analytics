@@ -1,7 +1,7 @@
 # lpf
 
 Paquete único para **recolectar** eventos de la Liga Profesional Argentina y **analizarlos**
-(mapas de tiros y pases, redes, heatmaps, radar y modelo de xG). Un solo `pip install`, un
+(tiros, pases, redes, heatmaps, radar, mapas de tiros y modelo de xG). Un solo `pip install`, un
 solo comando `lpf`, una sola raíz de datos.
 
 Si venís de una instalación anterior, leé [docs/migracion.md](docs/migracion.md).
@@ -25,7 +25,7 @@ playwright install chromium     # omitir si solo analizás datos ya recolectados
 Por dominio, sin el stack del otro:
 
 ```powershell
-pip install -e ".[analytics]"   # figuras y modelo de xG
+pip install -e ".[analytics]"   # stats, mapas de tiros y modelo de xG
 pip install -e ".[scraping]"    # descubrimiento y captura
 ```
 
@@ -48,34 +48,34 @@ lpf scrape squads --torneo 2026
 lpf scrape crests
 
 # Analizar lo recién escrito, sin volver a indicar la ruta
-lpf analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026 --output shots.png
+lpf --json analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026
 ```
 
-Equivalente por API (el análisis no escribe archivos; `savefig` es tuyo):
+Equivalente por API (el análisis no escribe archivos):
 
 ```python
 import lpf.analytics
 
-fig, stats = lpf.analytics.plot_shots(
+stats = lpf.analytics.analyze_shots(
     equipo="rosario-central",
     torneo="liga-profesional-argentina-2026",
 )
-fig.savefig("shots.png", dpi=150)
+print(stats["total_shots"], stats["xg_sum"])
 ```
 
 La ingesta de partidos escribe `events/` y `raw/` (`lpf scrape run`). Los planteles
 (`players/`) y los escudos (`crests/`) salen de acciones de **apoyo** (`scrape squads` /
-`scrape crests`), no del event-by-event. El análisis lee `players/` para nombres; no dibuja
-escudos todavía. Ver [docs/storage-layout.md](docs/storage-layout.md).
+`scrape crests`), no del event-by-event. El análisis lee `players/` para nombres. Ver [docs/storage-layout.md](docs/storage-layout.md).
 
 ## Comando `lpf`
 
 | Grupo | Subcomandos | Extra |
 |-------|-------------|-------|
 | `scrape` | `discover`, `run`, `status`, `squads`, `crests` | `scraping` |
-| `analyze` | `shots`, `passes`, `network`, `heatmap`, `radar`, `xg-fit` | `analytics` |
+| `analyze` | `shots`, `shot-map`, `passes`, `network`, `heatmap`, `radar`, `xg-fit` | `analytics` |
 
-Selectores unificados: `--torneo`, `--equipo`, `--partido`. Flags globales: `--data-dir`,
+Selectores unificados: `--torneo`, `--equipo`, `--partido`; `shot-map` también `--rival` /
+`--fecha` o `--jugador`. Flags globales: `--data-dir`,
 `--json`, `-v` / `--verbose`, `--quiet`, `--version`.
 
 Referencia: [docs/cli.md](docs/cli.md). Guías por función: [docs/README.md](docs/README.md).

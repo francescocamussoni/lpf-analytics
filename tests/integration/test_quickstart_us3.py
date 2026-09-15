@@ -43,7 +43,6 @@ def test_scenario_3_shared_env_root_status_then_radar(
 ) -> None:
     """Both commands use ``LPF_DATA_ROOT`` with no extra path flags."""
     root = _seed(tmp_path / "shared", fixture_data_root)
-    dest = tmp_path / "radar.png"
     monkeypatch.setenv(_ENV_VAR, str(root))
 
     status = _json_ok(capsys, ["--json", "scrape", "status"])
@@ -55,8 +54,6 @@ def test_scenario_3_shared_env_root_status_then_radar(
             "radar",
             "--torneo",
             "test-torneo",
-            "--output",
-            str(dest),
         ],
     )
 
@@ -66,8 +63,6 @@ def test_scenario_3_shared_env_root_status_then_radar(
         assert payload["data_root"]["origin"] == "environment"
     assert status["command"] == "scrape status"
     assert radar["command"] == "analyze radar"
-    assert dest.is_file()
-    assert dest.stat().st_size > 0
 
 
 def test_scenario_3b_flag_beats_env_on_json_status(
@@ -103,7 +98,7 @@ def test_scenario_3c_default_cwd_data_without_env(
     assert Path(payload["data_root"]["path"]) == default_root.resolve()
 
 
-def test_scenario_3d_empty_root_exits_1_without_figure(
+def test_scenario_3d_empty_root_exits_1_without_stats(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -112,7 +107,6 @@ def test_scenario_3d_empty_root_exits_1_without_figure(
     empty = tmp_path / "vacia"
     empty.mkdir()
     (empty / "events").mkdir()
-    dest = tmp_path / "radar.png"
 
     with pytest.raises(SystemExit) as excinfo:
         main(
@@ -123,15 +117,12 @@ def test_scenario_3d_empty_root_exits_1_without_figure(
                 "radar",
                 "--torneo",
                 "liga-profesional-argentina-2026",
-                "--output",
-                str(dest),
             ]
         )
     captured = capsys.readouterr()
     assert excinfo.value.code == 1
     assert "origin: explicit" in captured.err
     assert str(empty) in captured.err or empty.name in captured.err
-    assert not dest.exists()
 
 
 def test_scenario_4_analyze_finds_seeded_events_via_default_data(
@@ -144,7 +135,6 @@ def test_scenario_4_analyze_finds_seeded_events_via_default_data(
     monkeypatch.delenv(_ENV_VAR, raising=False)
     monkeypatch.chdir(tmp_path)
     _seed(tmp_path / "data", fixture_data_root)
-    dest = tmp_path / "shots.png"
 
     payload = _json_ok(
         capsys,
@@ -156,22 +146,17 @@ def test_scenario_4_analyze_finds_seeded_events_via_default_data(
             "home-team",
             "--torneo",
             "test-torneo",
-            "--output",
-            str(dest),
         ],
     )
     assert payload["data_root"]["origin"] == "default"
     assert Path(payload["data_root"]["path"]) == (tmp_path / "data").resolve()
     assert payload["command"] == "analyze shots"
     assert payload["result"]["total_shots"] >= 0
-    assert dest.is_file()
-    assert dest.stat().st_size > 0
 
 
 @pytest.mark.requires_real_data
 def test_scenario_4_shots_on_real_corpus_without_moving_files(
     real_data_root: Path,
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -179,7 +164,6 @@ def test_scenario_4_shots_on_real_corpus_without_moving_files(
     if not rosario.is_dir():
         pytest.skip("rosario-central not in configured data root")
     monkeypatch.setenv(_ENV_VAR, str(real_data_root))
-    dest = tmp_path / "shots.png"
 
     payload = _json_ok(
         capsys,
@@ -191,12 +175,8 @@ def test_scenario_4_shots_on_real_corpus_without_moving_files(
             "rosario-central",
             "--torneo",
             _REAL_TORNEO,
-            "--output",
-            str(dest),
         ],
     )
     assert Path(payload["data_root"]["path"]) == real_data_root.resolve()
     assert payload["command"] == "analyze shots"
     assert "total_shots" in payload["result"]
-    assert dest.is_file()
-    assert dest.stat().st_size > 0

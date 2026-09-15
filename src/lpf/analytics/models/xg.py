@@ -53,7 +53,7 @@ class FallbackXGStrategy:
     Adaptation Notes
     ----------------
     Deterministic estimator used when no fitted model is supplied to
-    ``plot_shots``. Coefficients are pre-calibrated on Liga Profesional data so
+    ``analyze_shots``. Coefficients are pre-calibrated on Liga Profesional data so
     that season-level xG totals track actual goals, but this is NOT a
     substitute for the train/test-validated model from ``fit_xg_model()``.
     """

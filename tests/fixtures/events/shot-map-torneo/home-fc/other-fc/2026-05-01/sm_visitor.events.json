@@ -1,0 +1,66 @@
+{
+  "source": "scoresway-matchevent",
+  "source_match_id": "sm_visitor",
+  "source_tournament_id": "shot-map-id",
+  "season_slug": "shot-map-torneo",
+  "kickoff_date": "2026-05-01",
+  "home_team": "Other FC",
+  "away_team": "Home FC",
+  "score_home": 0,
+  "score_away": 0,
+  "venue_role": null,
+  "quality_flags": [],
+  "provenance": {
+    "match_url": "https://example.com/match/sm_visitor",
+    "feed": "api.performfeed.com/soccerdata/matchevent",
+    "extracted_at": "2026-05-01T12:00:00+00:00",
+    "raw_relpath": "raw/shot-map-torneo/home-fc/other-fc/2026-05-01/sm_visitor.matchevent.json",
+    "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "events": [
+    {
+      "event_id": "sm-visitor-setup-home",
+      "seq": 0,
+      "period": 16,
+      "minute": 0,
+      "second": 0,
+      "type_id": 34,
+      "type_name": null,
+      "team_id": "team-other-fc",
+      "player_id": null,
+      "x": 0.0,
+      "y": 0.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "sm-visitor-setup-away",
+      "seq": 1,
+      "period": 16,
+      "minute": 0,
+      "second": 1,
+      "type_id": 34,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": null,
+      "x": 0.0,
+      "y": 0.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "sm-visitor-miss-located",
+      "seq": 2,
+      "period": 1,
+      "minute": 61,
+      "second": 0,
+      "type_id": 13,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "player-home-shooter",
+      "x": 80.0,
+      "y": 36.0,
+      "qualifiers": []
+    }
+  ],
+  "coverage": "complete",
+  "coverage_reason": null
+}

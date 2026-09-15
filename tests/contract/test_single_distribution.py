@@ -297,8 +297,6 @@ class TestOptionalExtras:
         assert names == {
             "pandas",
             "numpy",
-            "matplotlib",
-            "mplsoccer",
             "scikit-learn",
             "scipy",
             "networkx",
@@ -318,7 +316,7 @@ class TestOptionalExtras:
         covers_via_self = "lpf" in names and all(
             extra in joined for extra in ("scraping", "analytics", "cli")
         )
-        covers_via_union = {"typer", "playwright", "pandas", "matplotlib"}.issubset(names)
+        covers_via_union = {"typer", "playwright", "pandas", "scikit-learn"}.issubset(names)
         assert covers_via_self or covers_via_union, (
             "extra 'all' must install scraping + analytics + cli; "
             f"got {specs!r}."

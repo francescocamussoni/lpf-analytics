@@ -151,3 +151,31 @@ def test_process_one_match_skips_when_complete(tmp_path: Path) -> None:
     assert second.outcome == ProcessOutcome.SKIP
     catalog.finish_run(run.run_id, RunStatus.COMPLETE)
     catalog.close()
+
+
+def test_process_one_match_writes_catalog_official_scores(tmp_path: Path) -> None:
+    from lpf.scraping.store.json_layout import match_artifact_paths
+
+    settings = build_settings(data_dir=tmp_path, team_filter=[TEAM])
+    catalog = open_catalog(settings)
+    run = catalog.start_run(workers=1)
+    logger = RunLogger(settings, run.run_id, run.log_path or "logs/test.jsonl")
+    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+    result = process_one_match(
+        catalog,
+        settings,
+        logger,
+        match_url=MATCH_URL,
+        payload_override=payload,
+        score_home=2,
+        score_away=1,
+    )
+    assert result.outcome == ProcessOutcome.OK
+    events_path, _ = match_artifact_paths(
+        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
+    )
+    delivery = json.loads(events_path.read_text(encoding="utf-8"))
+    assert delivery["score_home"] == 2
+    assert delivery["score_away"] == 1
+    catalog.close()

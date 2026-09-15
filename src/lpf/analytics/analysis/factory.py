@@ -19,8 +19,8 @@ class AnalyzerFactory:
 
         Raises
         ------
-        NotImplementedError
-            If the analyzer module has not been implemented yet.
+        ValueError
+            If ``kind`` is not a known analyzer.
 
         """
         if kind == "shots":

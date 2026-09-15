@@ -20,7 +20,7 @@ lpf.configure(data_root="data")
 #   PowerShell:  $env:LPF_DATA_ROOT = ".\data"
 lpf.analytics.configure()  # no-op; la cascada ya leyó el entorno o el default
 
-fig, stats = lpf.analytics.plot_shots(equipo="boca-juniors")
+stats = lpf.analytics.analyze_shots(equipo="boca-juniors")
 ```
 
 `lpf.analytics.configure(data_root=…)` es el mismo atajo: fija el nivel *explicit*.
@@ -52,7 +52,7 @@ data/
 ├── players/                 # `lpf scrape squads` (apoyo; el análisis solo lee)
 │   ├── players_2025.json
 │   └── players_2026.json
-├── crests/                  # `lpf scrape crests` (apoyo; aún no lo usa el análisis)
+├── crests/                  # `lpf scrape crests` (mismo slug que events/{equipo}/)
 │   └── rosario-central.png
 └── raw/
     └── squads/              # crudo del feed planteles; no lo lee el análisis
@@ -75,14 +75,16 @@ Usar exactamente los nombres de carpeta: `boca-juniors`, `river-plate`,
 ## Caché interna
 
 `DataLoader`, `PlayerRegistry` y `TeamRegistry` son singletons en memoria. Los eventos de un
-partido se cargan una vez por proceso. Para forzar recarga, reiniciá el kernel o el proceso.
+partido se cargan una vez por proceso. El descubrimiento de archivos se cachea por prefijo
+(`events/`, un torneo, o `events/{torneo}/{equipo}/`): un análisis de un club no recorre el
+resto del árbol. Para forzar recarga, reiniciá el kernel o el proceso.
 
 ## Checklist de primera ejecución
 
 1. `pip install -e ".[analytics]"` (o `".[all]"`)
 2. Tener `events/` bajo la raíz resuelta (recolectar con `lpf scrape run` o copiar un árbol ya
    capturado). Nombres de jugador: `lpf scrape squads` (o copiar `players_{año}.json`).
-   Escudos: `lpf scrape crests` (opcional; no hace falta para las figuras actuales).
+   Escudos: `lpf scrape crests` (opcional).
 3. Opcional: `LPF_DATA_ROOT` o `lpf.configure("data")`
-4. Smoke: `lpf.analytics.plot_shots(equipo="boca-juniors")` o
-   `lpf analyze shots --equipo boca-juniors --output shots.png`
+4. Smoke: `lpf.analytics.analyze_shots(equipo="boca-juniors")` o
+   `lpf --json analyze shots --equipo boca-juniors`

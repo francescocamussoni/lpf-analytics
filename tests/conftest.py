@@ -2,21 +2,17 @@
 
 Responsibilities
 ----------------
-1. Force matplotlib to use the non-interactive ``Agg`` backend before any
-   test imports it, preventing figure display attempts in headless CI
-   (research.md R9, FR-020).
-
-2. Provide a ``data_root`` fixture that gives each test an isolated,
+1. Provide a ``data_root`` fixture that gives each test an isolated,
    temporary data directory.
 
-3. Provide an ``autouse`` fixture that resets the analytics singletons
+2. Provide an ``autouse`` fixture that resets the analytics singletons
    (``DataLoader``, ``PlayerRegistry``, ``TeamRegistry``) between tests
    so that state from one test does not leak into the next (research.md R9).
    The fixture is tolerant of ``ImportError``; before the analytics domain
    is migrated (T022) the singletons simply don't exist and the fixture
    becomes a no-op.
 
-4. Provide a ``reset_core_config`` autouse fixture that clears the
+3. Provide a ``reset_core_config`` autouse fixture that clears the
    module-level explicit override in ``lpf.core.config`` between tests,
    mirroring the per-test isolation already used in test_core_config.py.
 """
@@ -42,19 +38,7 @@ _EVENTS_FIXTURE = (
 _PLAYERS_FIXTURE = _FIXTURES_ROOT / "players" / "players_2026.json"
 
 # ---------------------------------------------------------------------------
-# 1. Matplotlib backend — must be set BEFORE matplotlib.pyplot is imported
-# ---------------------------------------------------------------------------
-
-try:
-    import matplotlib
-    matplotlib.use("Agg")
-except ImportError:
-    # matplotlib not installed (analytics extra absent) — skip silently
-    pass
-
-
-# ---------------------------------------------------------------------------
-# 2. Test data-root fixture
+# Test data-root fixture
 # ---------------------------------------------------------------------------
 
 @pytest.fixture()

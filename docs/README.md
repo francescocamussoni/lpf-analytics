@@ -17,42 +17,39 @@ Guías del paquete único `lpf`. Instalación y CLI primero; después la API de 
 Cada página cubre una función: parámetros, reglas de alcance, retorno, errores y ejemplos.
 Importación: `import lpf.analytics`.
 
-| Función | Guía | Visualización |
-|---------|------|---------------|
-| `plot_shots` | [plot_shots.md](plot_shots.md) | Tiros en cancha, tamaño/color por xG |
-| `plot_passes` | [plot_passes.md](plot_passes.md) | Flechas verde/rojo por resultado |
-| `plot_pass_network` | [plot_pass_network.md](plot_pass_network.md) | Nodos = jugadores, aristas = pases |
-| `plot_pass_heatmap` | [plot_pass_heatmap.md](plot_pass_heatmap.md) | KDE de zonas de origen de pase |
-| `fit_xg_model` | [fit_xg_model.md](fit_xg_model.md) | LogisticRegression sobre todo el dataset |
-| `plot_radar` | [plot_radar.md](plot_radar.md) | PyPizza con 8 métricas per-90 |
+| Función | Guía |
+|---------|------|
+| `analyze_shots` | [analyze_shots.md](analyze_shots.md) (stats; no dibuja) |
+| `plot_shot_map_vs_rival` / `plot_shot_map_player` | [analyze_shot_map.md](analyze_shot_map.md) |
+| `analyze_passes` | [analyze_passes.md](analyze_passes.md) |
+| `analyze_pass_network` | [analyze_pass_network.md](analyze_pass_network.md) |
+| `analyze_pass_heatmap` | [analyze_pass_heatmap.md](analyze_pass_heatmap.md) |
+| `fit_xg_model` | [fit_xg_model.md](fit_xg_model.md) |
+| `analyze_radar` | [analyze_radar.md](analyze_radar.md) |
 
 | Guía | Contenido |
 |------|-----------|
-| [Tipos de retorno](types.md) | `ShotStatsDict`, `PassStatsDict`, etc. |
+| [Tipos de retorno](types.md) | `ShotStatsDict`, `ShotMapResultDict`, etc. |
 
-## Flujo típico en notebook
+## Flujo típico
 
 ```python
 import lpf.analytics
 
-# 1. Explorar tiros de un equipo en un torneo
-fig, stats = lpf.analytics.plot_shots(
+stats = lpf.analytics.analyze_shots(
     equipo="river-plate",
     torneo="liga-profesional-argentina-2026",
 )
 
-# 2. Profundizar en un partido concreto
 MATCH = "1cozui22l093mgdx7d0il5bf8"
-fig, stats = lpf.analytics.plot_passes(
+pass_stats = lpf.analytics.analyze_passes(
     equipo="boca-juniors",
     partido=MATCH,
     torneo="liga-profesional-argentina-2026",
 )
 
-# 3. Modelo de xG (costoso — una vez por sesión). La API no escribe el archivo;
-#    lpf analyze xg-fit --output … sí lo persiste.
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)
-fig, stats = lpf.analytics.plot_shots(
+shot_stats = lpf.analytics.analyze_shots(
     equipo="boca-juniors",
     partido=MATCH,
     xg_model=model,
@@ -64,7 +61,8 @@ fig, stats = lpf.analytics.plot_shots(
 | Error | Causa | Solución |
 |-------|-------|----------|
 | `FileNotFoundError` con `data root` y `origin` | Raíz inexistente o sin eventos para los selectores | Revisar `--data-dir` / `LPF_DATA_ROOT` / `./data` |
-| `ValueError: partido is required` | `plot_passes` sin `partido` | Pasar siempre un `source_match_id` |
-| `ValueError: requires either torneo or partido` | `plot_pass_heatmap` sin alcance | Indicar torneo o partido |
+| `ValueError: partido is required` | `analyze_passes` sin `partido` | Pasar siempre un `source_match_id` |
+| `ValueError: requires either torneo or partido` | `analyze_pass_heatmap` sin alcance | Indicar torneo o partido |
+| `ValueError` de combinación / fecha | `plot_shot_map_*` o `analyze shot-map` con selectores mezclados | Vs rival: `--rival` + `--fecha`; jugador: `--jugador` solo |
 | `FileNotFoundError` / equipo o torneo desconocido | Slug que no existe bajo `events/` | Revisar carpetas |
 | `RuntimeError: fewer than 100 shot events` | Dataset muy chico para xG | Verificar que `events/` tenga partidos |
