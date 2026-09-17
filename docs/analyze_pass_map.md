@@ -26,7 +26,7 @@ que en `analyze_passes`. Solo pases de ese jugador **con el club pedido** (no el
 `scope`: `"player-match"`. Lee un solo `*.events.json`.
 
 Orientación de cancha: local ataca a la izquierda (`x` y `end_x` → `120−x`), visitante a
-la derecha. Completado = color primario del club; fallido = secundario.
+la derecha (`y` y `end_y` → `80−y`). Completado = color primario del club; fallido = secundario.
 
 ## Qué se dibuja
 

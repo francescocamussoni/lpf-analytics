@@ -1,13 +1,15 @@
-"""``lpf analyze`` commands: shots, shot-map, pass-map, passes, network, heatmap, radar, xg-fit.
+"""``lpf analyze`` commands: shots, shot-map, pass-map, pass-network, passes, network, heatmap, radar, xg-fit.
 
 Domain imports (``lpf.analytics``) happen inside each command so that
 ``import lpf.cli.analytics`` does not pull pandas, sklearn or matplotlib.
 Selector flags are ``--torneo`` / ``--equipo`` / ``--partido``; ``shot-map``
 also uses ``--rival`` / ``--fecha`` or ``--jugador``. ``pass-map`` requires
 ``--rival`` / ``--fecha`` / ``--jugador`` (no ``--partido``).
+``pass-network`` requires ``--rival`` / ``--fecha`` and optional ``--umbral``
+(no ``--partido`` / ``--jugador``).
 
-``xg-fit --output`` persists the trained model; ``shot-map`` / ``pass-map --output``
-write a PNG.
+``xg-fit --output`` persists the trained model; ``shot-map`` / ``pass-map`` /
+``pass-network --output`` write a PNG.
 """
 
 from pathlib import Path
@@ -311,6 +313,53 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                     "rival": rival,
                     "fecha": fecha,
                     "jugador": jugador,
+                },
+                result=payload,
+                output_path=output_path,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("pass-network")
+    def analyze_pass_network_viz(
+        ctx: typer.Context,
+        equipo: Annotated[str, typer.Option("--equipo")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        rival: Annotated[str, typer.Option("--rival")],
+        fecha: Annotated[str, typer.Option("--fecha")],
+        umbral: Annotated[int, typer.Option("--umbral")] = 1,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+    ) -> None:
+        """Passing network for one club in one match (starting XI, open play)."""
+        _require_data_root()
+        from lpf.analytics import plot_pass_network
+
+        result = plot_pass_network(
+            equipo,
+            torneo=torneo,
+            rival=rival,
+            fecha=fecha,
+            umbral=umbral,
+        )
+        output_path = None
+        if output is not None:
+            destination = Path(output)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            result["figure"].savefig(destination, dpi=150, bbox_inches="tight")
+            output_path = destination
+
+        payload = dict(result)
+        payload.pop("figure", None)
+        payload["figure_built"] = True
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze pass-network",
+                selectors={
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
                 },
                 result=payload,
                 output_path=output_path,

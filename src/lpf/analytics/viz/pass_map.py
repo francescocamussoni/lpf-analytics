@@ -119,9 +119,9 @@ class PassMap:
             drawn.append(
                 (
                     plot_x(event.x, venue=club_venue),
-                    plot_y(event.y),
+                    plot_y(event.y, venue=club_venue),
                     plot_x(event.end_x, venue=club_venue),
-                    plot_y(event.end_y),
+                    plot_y(event.end_y, venue=club_venue),
                     completed,
                 )
             )

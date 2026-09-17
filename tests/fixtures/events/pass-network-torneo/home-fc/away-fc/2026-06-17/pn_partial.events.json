@@ -1,0 +1,350 @@
+{
+  "source": "scoresway-matchevent",
+  "source_match_id": "pn_partial",
+  "source_tournament_id": "pass-network-id",
+  "season_slug": "pass-network-torneo",
+  "kickoff_date": "2026-06-17",
+  "home_team": "Home FC",
+  "away_team": "Away FC",
+  "venue_role": null,
+  "coverage": "partial",
+  "coverage_reason": "truncated-feed",
+  "quality_flags": [],
+  "provenance": {
+    "match_url": "https://example.com/match/pn_partial",
+    "feed": "api.performfeed.com/soccerdata/matchevent",
+    "extracted_at": "2026-06-10T12:00:00+00:00",
+    "raw_relpath": "raw/pass-network-torneo/home-fc/away-fc/2026-06-17/pn_partial.matchevent.json",
+    "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "events": [
+    {
+      "event_id": "pn-setup-home",
+      "seq": 0,
+      "period": 16,
+      "minute": 0,
+      "second": 0,
+      "type_id": 34,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": null,
+      "x": 0.0,
+      "y": 0.0,
+      "qualifiers": [
+        {
+          "id": 1,
+          "qualifierId": 30,
+          "value": "pn-h01, pn-h02, pn-h03, pn-h04, pn-h05, pn-h06, pn-h07, pn-h08, pn-h09, pn-h10, pn-h11"
+        }
+      ]
+    },
+    {
+      "event_id": "pn-setup-away",
+      "seq": 1,
+      "period": 16,
+      "minute": 0,
+      "second": 1,
+      "type_id": 34,
+      "type_name": null,
+      "team_id": "team-away-fc",
+      "player_id": null,
+      "x": 0.0,
+      "y": 0.0,
+      "qualifiers": [
+        {
+          "id": 2,
+          "qualifierId": 30,
+          "value": "pn-a01, pn-a02, pn-a03, pn-a04, pn-a05, pn-a06, pn-a07, pn-a08, pn-a09, pn-a10, pn-a11"
+        }
+      ]
+    },
+    {
+      "event_id": "pn-h01-h02-a",
+      "seq": 2,
+      "period": 1,
+      "minute": 10,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h01",
+      "x": 40.0,
+      "y": 50.0,
+      "qualifiers": [
+        {
+          "id": 20,
+          "qualifierId": 140,
+          "value": "70.0"
+        },
+        {
+          "id": 21,
+          "qualifierId": 141,
+          "value": "45.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-h02-a",
+      "seq": 3,
+      "period": 1,
+      "minute": 10,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h02",
+      "x": 70.0,
+      "y": 45.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-h01-h02-b",
+      "seq": 4,
+      "period": 1,
+      "minute": 11,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h01",
+      "x": 40.0,
+      "y": 50.0,
+      "qualifiers": [
+        {
+          "id": 40,
+          "qualifierId": 140,
+          "value": "72.0"
+        },
+        {
+          "id": 41,
+          "qualifierId": 141,
+          "value": "48.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-h02-b",
+      "seq": 5,
+      "period": 1,
+      "minute": 11,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h02",
+      "x": 70.0,
+      "y": 45.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-h01-h03",
+      "seq": 6,
+      "period": 1,
+      "minute": 12,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h01",
+      "x": 45.0,
+      "y": 40.0,
+      "qualifiers": [
+        {
+          "id": 60,
+          "qualifierId": 140,
+          "value": "60.0"
+        },
+        {
+          "id": 61,
+          "qualifierId": 141,
+          "value": "30.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-h03",
+      "seq": 7,
+      "period": 1,
+      "minute": 12,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h03",
+      "x": 60.0,
+      "y": 30.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-sub-to-h01",
+      "seq": 8,
+      "period": 1,
+      "minute": 13,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h12",
+      "x": 30.0,
+      "y": 50.0,
+      "qualifiers": [
+        {
+          "id": 80,
+          "qualifierId": 140,
+          "value": "50.0"
+        },
+        {
+          "id": 81,
+          "qualifierId": 141,
+          "value": "50.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-h01-sub",
+      "seq": 9,
+      "period": 1,
+      "minute": 13,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h01",
+      "x": 50.0,
+      "y": 50.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-throw-h01-h02",
+      "seq": 10,
+      "period": 1,
+      "minute": 14,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h01",
+      "x": 5.0,
+      "y": 5.0,
+      "qualifiers": [
+        {
+          "id": 100,
+          "qualifierId": 107,
+          "value": null
+        },
+        {
+          "id": 101,
+          "qualifierId": 140,
+          "value": "20.0"
+        },
+        {
+          "id": 102,
+          "qualifierId": 141,
+          "value": "20.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-throw",
+      "seq": 11,
+      "period": 1,
+      "minute": 14,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h02",
+      "x": 20.0,
+      "y": 20.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-no-end",
+      "seq": 12,
+      "period": 1,
+      "minute": 20,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h04",
+      "x": 50.0,
+      "y": 50.0,
+      "qualifiers": [],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-recv-no-end",
+      "seq": 13,
+      "period": 1,
+      "minute": 20,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-home-fc",
+      "player_id": "pn-h05",
+      "x": 70.0,
+      "y": 45.0,
+      "qualifiers": []
+    },
+    {
+      "event_id": "pn-away-open",
+      "seq": 14,
+      "period": 1,
+      "minute": 24,
+      "second": 0,
+      "type_id": 1,
+      "type_name": null,
+      "team_id": "team-away-fc",
+      "player_id": "pn-a01",
+      "x": 30.0,
+      "y": 40.0,
+      "qualifiers": [
+        {
+          "id": 140,
+          "qualifierId": 140,
+          "value": "50.0"
+        },
+        {
+          "id": 141,
+          "qualifierId": 141,
+          "value": "40.0"
+        }
+      ],
+      "raw": {
+        "outcome": 1
+      }
+    },
+    {
+      "event_id": "pn-away-recv",
+      "seq": 15,
+      "period": 1,
+      "minute": 24,
+      "second": 1,
+      "type_id": 49,
+      "type_name": null,
+      "team_id": "team-away-fc",
+      "player_id": "pn-a02",
+      "x": 50.0,
+      "y": 40.0,
+      "qualifiers": []
+    }
+  ]
+}

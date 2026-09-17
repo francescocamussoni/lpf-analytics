@@ -57,6 +57,43 @@ def _scale_y(value: str | None) -> float | None:
     return to_statsbomb_y(float(value))
 
 
+def _player_id_list(value: str | None) -> tuple[str, ...]:
+    """Comma-separated Opta player ids (qualifier 30), order preserved, unique."""
+    if value is None:
+        return ()
+    text = str(value).strip()
+    if not text:
+        return ()
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for part in text.replace(";", ",").split(","):
+        player_id = part.strip()
+        if not player_id or player_id in seen:
+            continue
+        seen.add(player_id)
+        ordered.append(player_id)
+    return tuple(ordered)
+
+
+def _int_list(value: str | None) -> tuple[int, ...]:
+    """Comma-separated integers (qualifier 131 formation slots)."""
+    if value is None:
+        return ()
+    text = str(value).strip()
+    if not text:
+        return ()
+    slots: list[int] = []
+    for part in text.replace(";", ",").split(","):
+        token = part.strip()
+        if not token:
+            continue
+        try:
+            slots.append(int(float(token)))
+        except ValueError:
+            continue
+    return tuple(slots)
+
+
 # qualifierId -> (canonical_attr, decoder)
 #
 # Opta encodes most qualifiers as presence-only flags (``value`` is null), while
@@ -80,6 +117,7 @@ _QUALIFIER_DECODERS: dict[int, tuple[str, Callable[[str | None], Any]]] = {
     26: ("direct_free_kick", _bool_flag),
     28: ("own_goal", _bool_flag),
     29: ("assisted", _bool_flag),
+    30: ("involved_player_ids", _player_id_list),
     55: ("related_event_id", _str_value),
     56: ("zone", _str_value),
     72: ("left_foot", _bool_flag),
@@ -87,6 +125,8 @@ _QUALIFIER_DECODERS: dict[int, tuple[str, Callable[[str | None], Any]]] = {
     102: ("goal_mouth_y", _float_value),
     103: ("goal_mouth_z", _float_value),
     107: ("throw_in", _bool_flag),
+    130: ("formation", _str_value),
+    131: ("formation_slots", _int_list),
     140: ("end_x", _scale_x),
     141: ("end_y", _scale_y),
     154: ("intentional_assist", _bool_flag),

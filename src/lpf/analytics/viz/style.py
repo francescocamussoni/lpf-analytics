@@ -1,4 +1,4 @@
-"""Shared visual grammar: shot maps (home/away) and pass maps (outcome)."""
+"""Shared visual grammar: shot maps, pass maps, and passing-network scale."""
 
 from __future__ import annotations
 
@@ -56,6 +56,13 @@ SHOT_MARKERS: Final[dict[str, str]] = {
 
 SHOT_MARKER_SIZE: Final[float] = 140.0
 GOAL_MARKER_SIZE: Final[float] = 350.0
+
+# Passing-network markers (scatter ``s`` in pt²; edge ``linewidth`` in pt).
+# Stroke/fill colour is the requested club primary — never HOME/AWAY.
+NETWORK_NODE_SIZE_MIN: Final[float] = 90.0
+NETWORK_NODE_SIZE_MAX: Final[float] = 400.0
+NETWORK_EDGE_LW_MIN: Final[float] = 0.5
+NETWORK_EDGE_LW_MAX: Final[float] = 9
 
 # Higher draws on top. Goals sit above on-target, posts, deflections, blocks.
 MARKER_ZORDER: Final[dict[str, int]] = {

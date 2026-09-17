@@ -308,3 +308,68 @@ def test_restart_qualifiers_set_from_set_piece(
 def test_open_play_pass_is_not_from_set_piece(translator: OptaTranslator):
     event = translator.translate(_pass_payload(event_id="open", qualifiers=[]))
     assert event.from_set_piece is False
+
+
+_XI_IDS = tuple(f"p{i:02d}" for i in range(1, 12))
+
+
+def _team_setup_payload(*, value: str) -> dict:
+    return {
+        "event_id": "setup",
+        "seq": 0,
+        "period": 1,
+        "minute": 0,
+        "second": 0,
+        "type_id": 34,
+        "team_id": "t1",
+        "player_id": None,
+        "x": 0.0,
+        "y": 0.0,
+        "qualifiers": [{"qualifierId": 30, "value": value}],
+    }
+
+
+def test_team_setup_maps_eleven_unique_involved_player_ids(translator: OptaTranslator):
+    event = translator.translate(
+        _team_setup_payload(value=", ".join(_XI_IDS)),
+    )
+    assert event.type_name == "team_setup"
+    assert event.involved_player_ids == _XI_IDS
+    assert len(event.involved_player_ids) == 11
+    assert len(set(event.involved_player_ids)) == 11
+
+
+def test_team_setup_dedupes_involved_player_ids_preserving_order(
+    translator: OptaTranslator,
+):
+    event = translator.translate(
+        _team_setup_payload(value="p01, p02, p01, p03"),
+    )
+    assert event.involved_player_ids == ("p01", "p02", "p03")
+
+
+def test_team_setup_keeps_starters_when_qualifier_131_marks_bench(
+    translator: OptaTranslator,
+):
+    squad = [f"s{i:02d}" for i in range(1, 24)]
+    slots = [str(i) for i in range(1, 12)] + ["0"] * 12
+    payload = _team_setup_payload(value=", ".join(squad))
+    payload["qualifiers"].append(
+        {"qualifierId": 131, "value": ", ".join(slots)},
+    )
+    event = translator.translate(payload)
+    assert event.involved_player_ids == tuple(squad[:11])
+    assert len(event.involved_player_ids) == 11
+
+
+def test_pass_with_qualifier_30_keeps_empty_involved_player_ids(
+    translator: OptaTranslator,
+):
+    event = translator.translate(
+        _pass_payload(
+            event_id="qid30",
+            qualifiers=[{"qualifierId": 30, "value": ", ".join(_XI_IDS)}],
+        )
+    )
+    assert event.type_name == "pass"
+    assert event.involved_player_ids == ()

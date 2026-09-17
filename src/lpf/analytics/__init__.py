@@ -1,8 +1,9 @@
 """Public API for ``lpf.analytics``.
 
 Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
-TypedDicts. Shot maps (``plot_shot_map_*``) and the player pass map
-(``plot_pass_map_player``) return a figure plus counts.
+TypedDicts. Shot maps (``plot_shot_map_*``), the player pass map
+(``plot_pass_map_player``) and the club passing network
+(``plot_pass_network``) return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -17,6 +18,7 @@ from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
     PassMapResultDict,
+    PassNetworkResultDict,
     PassStatsDict,
     RadarStatsDict,
     ShotMapResultDict,
@@ -460,10 +462,36 @@ def plot_pass_map_player(
     )
 
 
+def plot_pass_network(
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str,
+    fecha: str,
+    umbral: int = 1,
+) -> PassNetworkResultDict:
+    """Draw one club's starting-XI passing network for one fixture. Does not write files.
+
+    Identifies the match with ``torneo`` + ``equipo`` + ``rival`` + ``fecha``.
+    There is no ``partido`` or ``jugador`` argument; ``umbral`` only filters
+    drawn edges (integer ≥ 1).
+    """
+    from lpf.analytics.viz.pass_network import PassNetwork
+
+    return PassNetwork().club(
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        umbral=umbral,
+    )
+
+
 __all__ = [
     "HeatmapStatsDict",
     "NetworkStatsDict",
     "PassMapResultDict",
+    "PassNetworkResultDict",
     "PassStatsDict",
     "RadarStatsDict",
     "ShotMapResultDict",
@@ -477,6 +505,7 @@ __all__ = [
     "configure",
     "fit_xg_model",
     "plot_pass_map_player",
+    "plot_pass_network",
     "plot_shot_map_player",
     "plot_shot_map_vs_rival",
 ]

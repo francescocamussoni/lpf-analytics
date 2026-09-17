@@ -374,6 +374,34 @@ class TestRuntimePurity:
 
         assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)
 
+    def test_analyze_pass_network_stays_stats_by_match_id(
+        self,
+        fixture_data_root: Path,
+    ) -> None:
+        pytest.importorskip("pandas")
+        import inspect
+
+        import lpf.analytics
+        from lpf.analytics.data.loader import DataLoader
+
+        lpf.analytics.configure(data_root=fixture_data_root)
+        DataLoader.get_instance().clear_cache()
+        try:
+            params = inspect.signature(lpf.analytics.analyze_pass_network).parameters
+            assert "partidos" in params
+            assert "umbral" not in params
+            stats = lpf.analytics.analyze_pass_network(
+                equipo="home-team",
+                partidos=["test_match_001", "test_match_002"],
+                torneo="test-torneo",
+            )
+            assert stats["matches_aggregated"] == 2
+            assert "figure" not in stats
+            assert "umbral" not in stats
+            assert "n_edges" not in stats
+        finally:
+            DataLoader.get_instance().clear_cache()
+
     def test_fit_xg_model_does_not_write_or_network(
         self,
         tmp_path: Path,

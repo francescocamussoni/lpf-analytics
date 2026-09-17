@@ -106,6 +106,7 @@ class OptaTranslator:
             blocked=blocked,
             is_penalty=bool(decoded.get("penalty", False)),
             located=located,
+            involved_player_ids=self._involved_player_ids(type_name, decoded),
         )
 
     def _normalise_coords(
@@ -166,3 +167,25 @@ class OptaTranslator:
         if decoded.get("other_body_part"):
             return "other"
         return None
+
+    @staticmethod
+    def _involved_player_ids(type_name: str, decoded: dict[str, Any]) -> tuple[str, ...]:
+        """Starting XI on ``team_setup`` only; other types stay empty.
+
+        Qualifier 30 is the listed squad (often 18–23). Qualifier 131 marks
+        formation slots: 1–11 starters, 0 bench. Without 131, keep 30 as-is
+        (test fixtures with exactly eleven ids).
+        """
+        if type_name != "team_setup":
+            return ()
+        ids = decoded.get("involved_player_ids") or ()
+        if not ids:
+            return ()
+        slots = decoded.get("formation_slots") or ()
+        if slots:
+            return tuple(
+                player_id
+                for player_id, slot in zip(ids, slots, strict=False)
+                if slot > 0
+            )
+        return tuple(ids)

@@ -29,6 +29,25 @@ def test_analyze_pass_network_single_match():
     assert len(stats["top_connections"]) > 0
     assert stats["top_connections"][0][2] >= 1
     assert stats["betweenness_centrality"]
+    assert "figure" not in stats
+
+
+def test_analyze_pass_network_is_stats_not_figure():
+    stats = lpf.analytics.analyze_pass_network(
+        equipo="home-team",
+        partidos=["test_match_001"],
+        torneo="test-torneo",
+    )
+    assert set(stats) >= {
+        "nodes",
+        "top_connections",
+        "betweenness_centrality",
+        "matches_aggregated",
+        "coverage",
+    }
+    assert "figure" not in stats
+    assert "n_edges" not in stats
+    assert "umbral" not in stats
 
 
 def test_analyze_pass_network_multi_match_aggregation():
@@ -44,3 +63,15 @@ def test_analyze_pass_network_multi_match_aggregation():
 def test_analyze_pass_network_empty_partidos_raises():
     with pytest.raises(ValueError, match="partidos"):
         lpf.analytics.analyze_pass_network(equipo="home-team", partidos=[])
+
+
+def test_analyze_pass_network_signature_stays_match_ids() -> None:
+    import inspect
+
+    params = inspect.signature(lpf.analytics.analyze_pass_network).parameters
+    assert "partidos" in params
+    assert "equipo" in params
+    assert "umbral" not in params
+    assert "rival" not in params
+    assert "fecha" not in params
+    assert "figure" not in params

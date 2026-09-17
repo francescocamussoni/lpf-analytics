@@ -5,7 +5,7 @@ Todas las clases están en `lpf.analytics.types` y se re-exportan desde `lpf.ana
 ```python
 from lpf.analytics import ShotStatsDict, PassStatsDict, NetworkStatsDict
 from lpf.analytics import HeatmapStatsDict, XGModelMetricsDict, RadarStatsDict
-from lpf.analytics import ShotMapResultDict, PassMapResultDict
+from lpf.analytics import ShotMapResultDict, PassMapResultDict, PassNetworkResultDict
 ```
 
 Sirven para type hints en tu código y documentación de IDE. En runtime son `dict` normales.
@@ -169,6 +169,32 @@ class PassMapResultDict(TypedDict):
 
 ---
 
+## `PassNetworkResultDict`
+
+Retorno de [`plot_pass_network`](analyze_pass_network_viz.md).
+`figure` es un objeto matplotlib: no entra al envelope JSON de la CLI (`figure_built` sí).
+
+```python
+class PassNetworkResultDict(TypedDict):
+    figure: Figure
+    scope: str  # "club-match"
+    umbral: int
+    total_passes: int
+    n_edges: int
+    n_nodes: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+```
+
+`total_passes` es la suma de pesos de aristas dibujadas (`weight >= umbral`).
+El peso de una arista es pases A→B más B→A entre el mismo par.
+`n_nodes` son los jugadores con al menos una de esas aristas.
+`sin_ubicacion` son pases titular→titular completados de juego abierto sin coordenadas
+usables; no incluye balón parado, suplentes ni fallidos.
+
+---
+
 ## Patrón de uso
 
 ```python
@@ -190,7 +216,7 @@ json.dumps(stats)  # shots_by_body_part es dict anidado — compatible
 | Excepción | Funciones | Condición |
 |-----------|-----------|-----------|
 | `FileNotFoundError` | Todas | Raíz inexistente, vacía o sin datos para los selectores (el mensaje incluye ruta y origen) |
-| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases stats sin `partido`; shot-map con `--jugador` y `--rival`; pass-map sin `--jugador`) |
+| `ValueError` | Análisis | Alcance incorrecto (p. ej. pases stats sin `partido`; shot-map con `--jugador` y `--rival`; pass-map sin `--jugador`; `umbral` < 1 en la red de pases) |
 | `TypeError` | `fit_xg_model` | Argumentos no permitidos |
 | `RuntimeError` | `fit_xg_model` | < 100 tiros en dataset |
 

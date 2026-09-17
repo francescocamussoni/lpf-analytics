@@ -26,7 +26,7 @@ CLI: `lpf analyze shot-map` ([cli.md](cli.md)). Extra `analytics` (matplotlib + 
 ## Vs rival
 
 Un cruce (`torneo` + `equipo` + `rival` + `fecha` `YYYY-MM-DD`). Ambos clubes en la misma
-cancha: local ataca a la izquierda (`x → 120−x`), visitante a la derecha. Marcador oficial
+cancha: local ataca a la izquierda (`x → 120−x`), visitante a la derecha (`y → 80−y`). Marcador oficial
 del documento de entrega (`s/d` si falta un lado). Escudos desde `crests/` por slug; si no
 hay PNG, un hueco visible (nunca el de otro club).
 

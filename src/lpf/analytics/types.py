@@ -114,3 +114,17 @@ class PassMapResultDict(TypedDict):
     cobertura_incompleta: bool
     jugador_id: str
     jugador_name: str
+
+
+class PassNetworkResultDict(TypedDict):
+    """Return value of ``PassNetwork`` / ``plot_pass_network``."""
+
+    figure: Figure
+    scope: str
+    umbral: int
+    total_passes: int
+    n_edges: int
+    n_nodes: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool

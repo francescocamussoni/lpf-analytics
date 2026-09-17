@@ -49,6 +49,7 @@ __all__ = [
 from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage
 
 _PITCH_LENGTH = 120.0
+_PITCH_WIDTH = 80.0
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -63,8 +64,15 @@ def plot_x(x: float, *, venue: str) -> float:
     return x
 
 
-def plot_y(y: float) -> float:
-    """Y is already StatsBomb; no extra flip for home/away."""
+def plot_y(y: float, *, venue: str) -> float:
+    """Keep left and right flanks consistent after home/away ``x`` orientation.
+
+    StatsBomb ``y`` is in the attacking frame. Home mirrors ``x`` only. Away
+    keeps ``x`` (attack to the right), so ``y`` is mirrored; otherwise a 3 and
+    a 4 trade touchlines.
+    """
+    if venue == "home":
+        return _PITCH_WIDTH - y
     return y
 
 
@@ -487,7 +495,12 @@ class ShotMap:
             category = classifier.classify(shot)
             counts[category][side] += 1
             drawn.append(
-                (plot_x(shot.x, venue=venue), plot_y(shot.y), category, venue)
+                (
+                    plot_x(shot.x, venue=venue),
+                    plot_y(shot.y, venue=venue),
+                    category,
+                    venue,
+                )
             )
 
         legend = {cat: (counts[cat][0], counts[cat][1]) for cat in LEGEND_CATEGORIES}
@@ -597,7 +610,7 @@ class ShotMap:
                 drawn.append(
                     (
                         plot_x(shot.x, venue=club_venue),
-                        plot_y(shot.y),
+                        plot_y(shot.y, venue=club_venue),
                         category,
                         club_venue,
                     )

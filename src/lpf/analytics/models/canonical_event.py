@@ -16,6 +16,8 @@ class CanonicalEvent:
     Coordinates ``x`` and ``y`` are in StatsBomb pitch space (0–120 × 0–80).
     ``located`` is False when the source omitted ``x`` or ``y`` (do not treat
     a converted origin as a real pitch location).
+    ``involved_player_ids`` lists Opta player ids on lineup / setup events
+    (empty on ordinary actions).
     """
 
     event_id: str
@@ -41,3 +43,4 @@ class CanonicalEvent:
     blocked: bool = False
     is_penalty: bool = False
     located: bool = True
+    involved_player_ids: tuple[str, ...] = ()
