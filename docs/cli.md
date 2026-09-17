@@ -187,7 +187,7 @@ El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `sele
 
 `analyze shot-map`, `analyze pass-map` y `analyze pass-network` con `--json`: `result` lleva
 `figure_built: true` y conteos; **no** serializa la figura. En `pass-network` también
-`umbral` (en `result`, no en `selectors`).
+`umbral` (en `result`, no en `selectors`) y `centralisation_index` (0–1, pases dados de la figura).
 
 ## Ejemplos
 

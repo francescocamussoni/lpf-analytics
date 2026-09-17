@@ -79,6 +79,7 @@ STAMP_COLOR: Final[str] = "#f0c14b"
 SCORE_UNAVAILABLE: Final[str] = "s/d"
 TIROS_WORD: Final[str] = "tiros"
 PASES_WORD: Final[str] = "pases"
+CENTRALISATION_WORD: Final[str] = "centralización"
 ATTACK_LABEL: Final[str] = "ataque"
 LEAGUE_NAME: Final[str] = "Liga Profesional"
 EN_DASH: Final[str] = "\u2013"
@@ -147,6 +148,13 @@ def format_shots_total(count: int) -> str:
 def format_passes_total(count: int) -> str:
     """``7 pases`` under the player pass map."""
     return f"{count} {PASES_WORD}"
+
+
+def format_network_passes_line(count: int, index: float) -> str:
+    """``308 pases – 0.90 centralización`` under the club passing network."""
+    return (
+        f"{count} {PASES_WORD} {EN_DASH} {index:.2f} {CENTRALISATION_WORD}"
+    )
 
 
 def format_fixture_line(equipo_name: str, rival_name: str, fecha: str) -> str:

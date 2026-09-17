@@ -29,6 +29,7 @@ def test_analyze_pass_network_single_match():
     assert len(stats["top_connections"]) > 0
     assert stats["top_connections"][0][2] >= 1
     assert stats["betweenness_centrality"]
+    assert 0.0 <= stats["centralisation_index"] <= 1.0
     assert "figure" not in stats
 
 
@@ -42,6 +43,7 @@ def test_analyze_pass_network_is_stats_not_figure():
         "nodes",
         "top_connections",
         "betweenness_centrality",
+        "centralisation_index",
         "matches_aggregated",
         "coverage",
     }

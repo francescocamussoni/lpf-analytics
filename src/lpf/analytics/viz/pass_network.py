@@ -8,7 +8,7 @@ from typing import Any
 
 from matplotlib.figure import Figure
 
-from lpf.analytics.analysis.pass_network import NetworkAnalyzer
+from lpf.analytics.analysis.pass_network import NetworkAnalyzer, centralisation_index
 from lpf.analytics.analysis.passes import PassAnalyzer
 from lpf.analytics.data.loader import DataLoader, data_root_error
 from lpf.analytics.data.team_colors import team_color
@@ -41,7 +41,7 @@ from lpf.analytics.viz.style import (
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_fixture_line,
-    format_passes_total,
+    format_network_passes_line,
 )
 from lpf.core.coverage import CoverageSummary
 
@@ -65,6 +65,7 @@ class PassNode:
     x_plot: float
     y_plot: float
     volume: int
+    given: int
     size: float
 
 
@@ -112,6 +113,7 @@ class PassNetwork:
             umbral=umbral,
         )
         drawn = [edge for edge in built.edges if edge.drawn]
+        index = centralisation_index([node.given for node in built.nodes])
         return PassNetworkResultDict(
             figure=self._render(built),
             scope="club-match",
@@ -119,6 +121,7 @@ class PassNetwork:
             total_passes=sum(edge.weight for edge in drawn),
             n_edges=len(drawn),
             n_nodes=len(built.nodes),
+            centralisation_index=index,
             sin_ubicacion=built.sin_ubicacion,
             coverage=built.coverage,
             cobertura_incompleta=built.cobertura_incompleta,
@@ -340,6 +343,7 @@ def _aggregate_nodes(edges: list[PassEdge], fecha: str) -> list[PassNode]:
                 x_plot=sum(xs) / len(xs),
                 y_plot=sum(ys) / len(ys),
                 volume=volume,
+                given=given[player_id],
                 size=_scale(
                     volume,
                     volume_values,
@@ -407,7 +411,7 @@ def _compose_header(ax_head: Any, built: _BuiltNetwork) -> None:
     )
     ax_head.text(
         0.5,
-        0.14,
+        0.11,
         format_fixture_line(
             display_name_from_slug(built.equipo),
             display_name_from_slug(built.rival),
@@ -456,11 +460,12 @@ def _compose_footer(
     drawn_edges: list[PassEdge],
 ) -> None:
     total_passes = sum(edge.weight for edge in drawn_edges)
+    index = centralisation_index([node.given for node in built.nodes])
     _draw_attack_direction(ax_foot, attacks_left=built.venue == "home")
     ax_foot.text(
         0.5,
-        0.70,
-        format_passes_total(total_passes),
+        0.67,
+        format_network_passes_line(total_passes, index),
         ha="center",
         va="center",
         color="white",

@@ -90,6 +90,7 @@ def test_pass_network_json_envelope_without_output(
     assert result["total_passes"] == 4
     assert result["n_edges"] == 2
     assert result["n_nodes"] == 3
+    assert result["centralisation_index"] == pytest.approx(0.625)
     assert result["sin_ubicacion"] == 1
     assert "output_path" not in payload
     selectors = payload["selectors"]

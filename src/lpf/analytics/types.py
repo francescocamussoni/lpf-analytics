@@ -44,6 +44,7 @@ class NetworkStatsDict(TypedDict):
     nodes: list[str]
     top_connections: list[tuple[str, str, int]]
     betweenness_centrality: dict[str, float]
+    centralisation_index: float
     matches_aggregated: int
     coverage: CoverageSummary
 
@@ -125,6 +126,7 @@ class PassNetworkResultDict(TypedDict):
     total_passes: int
     n_edges: int
     n_nodes: int
+    centralisation_index: float
     sin_ubicacion: int
     coverage: CoverageSummary
     cobertura_incompleta: bool

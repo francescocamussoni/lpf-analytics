@@ -23,6 +23,7 @@ from lpf.analytics.viz.shot_map import plot_x
 from lpf.analytics.viz.style import (
     ATTACK_LABEL,
     AWAY_COLOR,
+    CENTRALISATION_WORD,
     COVERAGE_INCOMPLETE_LABEL,
     FONT_FAMILY,
     FOOTER_SIZE,
@@ -131,6 +132,10 @@ def test_pass_network_reuses_shot_map_type_tokens() -> None:
         club_name = display_name_from_slug("home-fc")
         assert _fontsize_for(result["figure"], club_name) == pytest.approx(TITLE_SIZE)
         assert _fontsize_for(result["figure"], "pases") == pytest.approx(FOOTER_SIZE)
+        assert _fontsize_for(result["figure"], CENTRALISATION_WORD) == pytest.approx(
+            FOOTER_SIZE
+        )
+        assert CENTRALISATION_WORD in _figure_text(result["figure"])
         assert _fontsize_for(result["figure"], UNLOCATED_LABEL) == pytest.approx(
             FOOTER_SIZE
         )

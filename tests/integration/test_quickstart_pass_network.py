@@ -176,6 +176,8 @@ def test_quickstart_4_analyze_network_stays_stats(
     assert stats["nodes"]
     assert stats["top_connections"]
     assert stats["betweenness_centrality"]
+    assert "centralisation_index" in stats
+    assert 0.0 <= stats["centralisation_index"] <= 1.0
     assert "figure" not in stats
     assert "umbral" not in stats
 
@@ -200,5 +202,6 @@ def test_quickstart_4_analyze_network_stays_stats(
     assert "nodes" in result
     assert "top_connections" in result
     assert "betweenness_centrality" in result
+    assert "centralisation_index" in result
     assert "figure_built" not in result
     assert "umbral" not in result

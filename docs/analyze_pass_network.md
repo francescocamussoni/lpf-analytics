@@ -17,5 +17,7 @@ stats = lpf.analytics.analyze_pass_network(
 
 `partidos` no puede ser vacío. Varios IDs agregan pases entre los mismos pares.
 
-[`NetworkStatsDict`](types.md): `nodes`, `top_connections`, `betweenness_centrality`, `matches_aggregated`, `coverage`.
-No incluye `figure`, `umbral` ni `n_edges`.
+[`NetworkStatsDict`](types.md): `nodes`, `top_connections`, `betweenness_centrality`,
+`centralisation_index`, `matches_aggregated`, `coverage`.
+`centralisation_index` es `sum(max − p_i) / ((n − 1) * sum(p_i))` sobre pases **dados**
+(grado de salida del grafo). `n` es la cantidad de nodos. No incluye `figure`, `umbral` ni `n_edges`.

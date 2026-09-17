@@ -57,13 +57,16 @@ con `weight >= umbral` (default **1**). El grosor usa min–max de esos pesos.
 `umbral < 1` o no entero → `ValueError`. `total_passes` es la suma de pesos
 dibujados; `n_nodes` son los extremos de esas aristas. El tamaño de nodo es
 dados + recibidos en aristas dibujadas (sí cuenta el sentido de cada pase).
+`centralisation_index` usa la misma fórmula que `analyze_pass_network`, pero sobre
+pases **dados** de los nodos dibujados (el `308` y el `0.90` cuentan el mismo recorte).
+El pie muestra `N pases – 0.90 centralización`.
 
 Si el partido no es `complete`, sello `cobertura incompleta`.
 
 ## Retorno
 
 [`PassNetworkResultDict`](types.md): `figure` (matplotlib), `scope`, `umbral`,
-`total_passes`, `n_edges`, `n_nodes`, `sin_ubicacion`, `coverage`,
+`total_passes`, `n_edges`, `n_nodes`, `centralisation_index`, `sin_ubicacion`, `coverage`,
 `cobertura_incompleta`. La API **no** llama `savefig`.
 
 ```python

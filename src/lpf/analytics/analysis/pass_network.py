@@ -15,6 +15,21 @@ from lpf.core.coverage import CoverageSummary
 _BALL_OUT_TYPES = frozenset({"out"})
 
 
+def centralisation_index(pass_counts: list[int]) -> float:
+    """Freeman-style pass-volume centralisation in ``[0, 1]``.
+
+    ``sum(max − p_i) / ((n − 1) * sum(p_i))``. One passer and ``n − 1``
+    silent teammates → ``1``. Equal volumes → ``0``. Empty or a single
+    player → ``0``.
+    """
+    n = len(pass_counts)
+    total = sum(pass_counts)
+    if n < 2 or total <= 0:
+        return 0.0
+    peak = max(pass_counts)
+    return sum(peak - count for count in pass_counts) / ((n - 1) * total)
+
+
 class NetworkAnalyzer(BaseAnalyzer):
     """Build a directed passing network and return centrality statistics."""
 
@@ -115,11 +130,13 @@ class NetworkAnalyzer(BaseAnalyzer):
             player_name(player_id): float(score)
             for player_id, score in centrality.items()
         }
+        given = [int(weight) for _, weight in graph.out_degree(weight="weight")]
 
         return NetworkStatsDict(
             nodes=nodes,
             top_connections=top_connections,
             betweenness_centrality=betweenness,
+            centralisation_index=centralisation_index(given),
             matches_aggregated=matches_aggregated,
             coverage=coverage,
         )

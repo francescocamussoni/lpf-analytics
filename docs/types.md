@@ -57,6 +57,7 @@ class NetworkStatsDict(TypedDict):
     nodes: list[str]
     top_connections: list[tuple[str, str, int]]  # (from, to, count)
     betweenness_centrality: dict[str, float]
+    centralisation_index: float  # Freeman over pases dados; (n−1) in the denominator
     matches_aggregated: int
 ```
 
@@ -182,6 +183,7 @@ class PassNetworkResultDict(TypedDict):
     total_passes: int
     n_edges: int
     n_nodes: int
+    centralisation_index: float  # same formula, on drawn given-passes
     sin_ubicacion: int
     coverage: CoverageSummary
     cobertura_incompleta: bool

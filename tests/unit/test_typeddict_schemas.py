@@ -57,6 +57,7 @@ def test_network_stats_dict_schema():
         "nodes",
         "top_connections",
         "betweenness_centrality",
+        "centralisation_index",
         "matches_aggregated",
         "coverage",
     }

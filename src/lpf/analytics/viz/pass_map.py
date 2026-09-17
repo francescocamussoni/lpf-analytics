@@ -231,7 +231,7 @@ def _draw_player_passes(
     )
     ax_head.text(
         0.5,
-        0.14,
+        0.11,
         fixture_line,
         ha="center",
         va="center",
@@ -245,7 +245,7 @@ def _draw_player_passes(
     _draw_attack_direction(ax_foot, attacks_left=club_venue == "home")
     ax_foot.text(
         0.5,
-        0.70,
+        0.67,
         format_passes_total(total_passes),
         ha="center",
         va="center",

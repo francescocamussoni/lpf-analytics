@@ -36,6 +36,7 @@ def test_plot_pass_network_returns_figure() -> None:
         assert result["total_passes"] == 4
         assert result["n_edges"] == 2
         assert result["n_nodes"] == 3
+        assert result["centralisation_index"] == pytest.approx(0.625)
         assert result["sin_ubicacion"] == 1
         assert result["cobertura_incompleta"] is False
     finally:
