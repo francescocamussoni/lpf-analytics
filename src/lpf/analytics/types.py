@@ -130,3 +130,18 @@ class PassNetworkResultDict(TypedDict):
     sin_ubicacion: int
     coverage: CoverageSummary
     cobertura_incompleta: bool
+
+
+class PassHeatmapResultDict(TypedDict):
+    """Return value of ``PassHeatmap`` / ``plot_pass_heatmap``."""
+
+    figure: Figure
+    scope: str
+    kind: str
+    bins_x: int
+    bins_y: int
+    total_passes: int
+    matches_aggregated: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool

@@ -6,6 +6,7 @@ Todas las clases están en `lpf.analytics.types` y se re-exportan desde `lpf.ana
 from lpf.analytics import ShotStatsDict, PassStatsDict, NetworkStatsDict
 from lpf.analytics import HeatmapStatsDict, XGModelMetricsDict, RadarStatsDict
 from lpf.analytics import ShotMapResultDict, PassMapResultDict, PassNetworkResultDict
+from lpf.analytics import PassHeatmapResultDict
 ```
 
 Sirven para type hints en tu código y documentación de IDE. En runtime son `dict` normales.
@@ -194,6 +195,29 @@ El peso de una arista es pases A→B más B→A entre el mismo par.
 `n_nodes` son los jugadores con al menos una de esas aristas.
 `sin_ubicacion` son pases titular→titular completados de juego abierto sin coordenadas
 usables; no incluye balón parado, suplentes ni fallidos.
+
+---
+
+## `PassHeatmapResultDict`
+
+Retorno de [`plot_pass_heatmap`](analyze_pass_heatmap_viz.md) y
+[`plot_danger_pass_heatmap`](analyze_danger_pass_heatmap.md).
+
+```python
+class PassHeatmapResultDict(TypedDict):
+    figure: Figure
+    scope: str  # "club-match" | "club-tournament"
+    kind: str  # "passes" | "danger_passes"
+    bins_x: int
+    bins_y: int
+    total_passes: int
+    matches_aggregated: int
+    sin_ubicacion: int
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+```
+
+`total_passes` es la suma de orígenes en celdas (no incluye `sin_ubicacion`).
 
 ---
 

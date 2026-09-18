@@ -12,6 +12,12 @@ AWAY_COLOR: Final[str] = "#d62728"
 PASS_COMPLETED_COLOR: Final[str] = "#2ca02c"
 PASS_FAILED_COLOR: Final[str] = "#ff7f0e"
 
+# Pass-heatmap grid (length × width in already-oriented StatsBomb space).
+HEATMAP_BINS_X: Final[int] = 6
+HEATMAP_BINS_Y: Final[int] = 5
+HEATMAP_TOP_PLAYERS: Final[int] = 12
+PITCH_BACKGROUND: Final[str] = "#0e1117"
+
 FONT_FAMILY: Final[str] = "sans-serif"
 TITLE_SIZE: Final[int] = 24
 SUBTITLE_SIZE: Final[int] = 11
@@ -148,6 +154,30 @@ def format_shots_total(count: int) -> str:
 def format_passes_total(count: int) -> str:
     """``7 pases`` under the player pass map."""
     return f"{count} {PASES_WORD}"
+
+
+def format_heatmap_grid(bins_x: int, bins_y: int) -> str:
+    """``6 × 5`` under a pass heatmap."""
+    return f"{bins_x} × {bins_y}"
+
+
+def format_matches_aggregated(count: int) -> str:
+    """``2 partidos`` under a tournament heatmap."""
+    return f"{count} partidos"
+
+
+def heatmap_club_cmap(equipo: str) -> object:
+    """Pitch background → club primary. MUST NOT use HOME/AWAY or pass-outcome colours."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    from lpf.analytics.data.team_colors import team_color
+
+    primary = team_color(equipo, "primary")
+    return LinearSegmentedColormap.from_list(
+        f"pass_heatmap_{equipo}",
+        [PITCH_BACKGROUND, primary],
+        N=256,
+    )
 
 
 def format_network_passes_line(count: int, index: float) -> str:

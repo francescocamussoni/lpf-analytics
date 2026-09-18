@@ -32,8 +32,8 @@ Los mismos nombres en ambos grupos (no existen `--season` ni `--team`):
 | `--torneo` | Slug de edición | `liga-profesional-argentina-2026` |
 | `--equipo` | Slug de club; **repetible** en scrape | `rosario-central` |
 | `--partido` | `source_match_id`; repetible en `analyze network` | `1cozui22l093mgdx7d0il5bf8` |
-| `--rival` | Slug del rival (`shot-map` vs rival; `pass-map`; `pass-network`) | `away-fc` |
-| `--fecha` | Día del cruce `YYYY-MM-DD` (`shot-map` vs rival; `pass-map`; `pass-network`) | `2026-04-10` |
+| `--rival` | Slug del rival (`shot-map` vs rival; `pass-map`; `pass-network`; heatmaps de pases) | `away-fc` |
+| `--fecha` | Día del cruce `YYYY-MM-DD` (`shot-map` vs rival; `pass-map`; `pass-network`; heatmaps de pases) | `2026-04-10` |
 | `--jugador` | Opta id o nombre (`shots`, `passes`, `shot-map` jugador, `pass-map`) | `Di María` |
 
 ## `lpf scrape`
@@ -127,8 +127,8 @@ Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
 ## `lpf analyze`
 
 Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output` en
-`xg-fit` persiste el modelo; en `shot-map`, `pass-map` y `pass-network` es la **única**
-escritura (PNG). Sin `--output`, esos comandos no crean archivos.
+`xg-fit` persiste el modelo; en `shot-map`, `pass-map`, `pass-network`,
+`pass-heatmap` y `danger-pass-heatmap` es la **única** escritura (PNG). Sin `--output`, esos comandos no crean archivos.
 
 | Subcomando | API | Selectores |
 |------------|-----|------------|
@@ -136,6 +136,8 @@ escritura (PNG). Sin `--output`, esos comandos no crean archivos.
 | `shot-map` | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `--torneo` y `--equipo`. XOR: `--rival` + `--fecha`, o `--jugador`. `--output` opcional (PNG) |
 | `pass-map` | `plot_pass_map_player` | `--torneo --equipo --rival --fecha --jugador` obligatorios. Sin `--partido`. `--output` opcional (PNG) |
 | `pass-network` | `plot_pass_network` | `--torneo --equipo --rival --fecha` obligatorios. `--umbral` opcional (default 1; no es selector de partido). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
+| `pass-heatmap` | `plot_pass_heatmap` | `--torneo --equipo` obligatorios. `--rival` y `--fecha` juntos (cruce) o ninguno (torneo). `--bins-x` / `--bins-y` opcionales (default 6 y 5). `--jugadores` opcional (barplot). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
+| `danger-pass-heatmap` | `plot_danger_pass_heatmap` | Mismos flags que `pass-heatmap` |
 | `passes` | `analyze_passes` | `--equipo` y `--partido` obligatorios; `--torneo` / `--jugador` opcionales |
 | `network` | `analyze_pass_network` | Stats únicamente (no dibuja). `--equipo` y `--partido` (repetible); `--torneo` opcional |
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
@@ -148,6 +150,8 @@ lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo ro
 lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Di María"
 lpf --json analyze pass-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14 --jugador "Di María"
 lpf --json analyze pass-network --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
+lpf --json analyze pass-heatmap --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
+lpf --json analyze danger-pass-heatmap --torneo liga-profesional-argentina-2026 --equipo rosario-central
 lpf --json analyze passes --equipo rosario-central --partido 1cozui22l093mgdx7d0il5bf8
 lpf analyze xg-fit --output xg_model.joblib
 ```
@@ -183,11 +187,15 @@ lpf --json analyze radar --torneo liga-profesional-argentina-2026
 ```
 
 El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `selectors` y
-`result`. Con `--output` en `xg-fit`, `shot-map`, `pass-map` o `pass-network`, también la ruta de salida.
+`result`. Con `--output` en `xg-fit`, `shot-map`, `pass-map`, `pass-network`,
+`pass-heatmap` o `danger-pass-heatmap`, también la ruta de salida.
 
-`analyze shot-map`, `analyze pass-map` y `analyze pass-network` con `--json`: `result` lleva
-`figure_built: true` y conteos; **no** serializa la figura. En `pass-network` también
-`umbral` (en `result`, no en `selectors`) y `centralisation_index` (0–1, pases dados de la figura).
+`analyze shot-map`, `analyze pass-map`, `analyze pass-network`, `analyze pass-heatmap`
+y `analyze danger-pass-heatmap` con `--json`: `result` lleva
+`figure_built: true` y conteos; **no** serializa la figura. En heatmaps de pases
+también `kind`, `bins_x` y `bins_y` (en `result`, no en `selectors`). En
+`pass-network` también `umbral` (en `result`, no en `selectors`) y
+`centralisation_index`.
 
 ## Ejemplos
 

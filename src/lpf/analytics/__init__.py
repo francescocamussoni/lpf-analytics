@@ -2,8 +2,9 @@
 
 Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
 TypedDicts. Shot maps (``plot_shot_map_*``), the player pass map
-(``plot_pass_map_player``) and the club passing network
-(``plot_pass_network``) return a figure plus counts.
+(``plot_pass_map_player``), the club passing network
+(``plot_pass_network``) and pass heatmaps (``plot_pass_heatmap``,
+``plot_danger_pass_heatmap``) return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -17,6 +18,7 @@ from lpf.analytics.config import configure
 from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
+    PassHeatmapResultDict,
     PassMapResultDict,
     PassNetworkResultDict,
     PassStatsDict,
@@ -487,9 +489,69 @@ def plot_pass_network(
     )
 
 
+def plot_pass_heatmap(
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str | None = None,
+    fecha: str | None = None,
+    bins_x: int = 6,
+    bins_y: int = 5,
+    jugadores: bool = False,
+) -> PassHeatmapResultDict:
+    """Draw a club's open-play pass-origin heatmap (fixture or tournament).
+
+    Cruce when ``rival`` and ``fecha`` are both set; tournament when both are
+    omitted. ``jugadores`` adds a side barplot of the top passers.
+    There is no ``partido`` or ``jugador`` argument. Does not write files.
+    """
+    from lpf.analytics.viz.pass_heatmap import PassHeatmap
+
+    return PassHeatmap().club(
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        bins_x=bins_x,
+        bins_y=bins_y,
+        kind="passes",
+        jugadores=jugadores,
+    )
+
+
+def plot_danger_pass_heatmap(
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str | None = None,
+    fecha: str | None = None,
+    bins_x: int = 6,
+    bins_y: int = 5,
+    jugadores: bool = False,
+) -> PassHeatmapResultDict:
+    """Draw a club's danger-pass origin heatmap (fixture or tournament).
+
+    Same selectors as ``plot_pass_heatmap``. ``jugadores`` adds a side barplot.
+    Does not write files.
+    """
+    from lpf.analytics.viz.pass_heatmap import PassHeatmap
+
+    return PassHeatmap().club(
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        bins_x=bins_x,
+        bins_y=bins_y,
+        kind="danger_passes",
+        jugadores=jugadores,
+    )
+
+
 __all__ = [
     "HeatmapStatsDict",
     "NetworkStatsDict",
+    "PassHeatmapResultDict",
     "PassMapResultDict",
     "PassNetworkResultDict",
     "PassStatsDict",
@@ -504,6 +566,8 @@ __all__ = [
     "analyze_shots",
     "configure",
     "fit_xg_model",
+    "plot_danger_pass_heatmap",
+    "plot_pass_heatmap",
     "plot_pass_map_player",
     "plot_pass_network",
     "plot_shot_map_player",

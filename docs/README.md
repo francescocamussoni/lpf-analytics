@@ -24,14 +24,16 @@ Importación: `import lpf.analytics`.
 | `analyze_passes` | [analyze_passes.md](analyze_passes.md) (stats; no dibuja) |
 | `plot_pass_map_player` | [analyze_pass_map.md](analyze_pass_map.md) |
 | `plot_pass_network` | [analyze_pass_network_viz.md](analyze_pass_network_viz.md) |
+| `plot_pass_heatmap` | [analyze_pass_heatmap_viz.md](analyze_pass_heatmap_viz.md) |
+| `plot_danger_pass_heatmap` | [analyze_danger_pass_heatmap.md](analyze_danger_pass_heatmap.md) |
 | `analyze_pass_network` | [analyze_pass_network.md](analyze_pass_network.md) (stats; no dibuja) |
-| `analyze_pass_heatmap` | [analyze_pass_heatmap.md](analyze_pass_heatmap.md) |
+| `analyze_pass_heatmap` | [analyze_pass_heatmap.md](analyze_pass_heatmap.md) (stats KDE; no dibuja) |
 | `fit_xg_model` | [fit_xg_model.md](fit_xg_model.md) |
 | `analyze_radar` | [analyze_radar.md](analyze_radar.md) |
 
 | Guía | Contenido |
 |------|-----------|
-| [Tipos de retorno](types.md) | `ShotStatsDict`, `ShotMapResultDict`, `PassMapResultDict`, `PassNetworkResultDict`, etc. |
+| [Tipos de retorno](types.md) | `ShotStatsDict`, `ShotMapResultDict`, `PassMapResultDict`, `PassNetworkResultDict`, `PassHeatmapResultDict`, etc. |
 
 ## Flujo típico
 
@@ -68,5 +70,6 @@ shot_stats = lpf.analytics.analyze_shots(
 | `ValueError` de combinación / fecha | `plot_shot_map_*` o `analyze shot-map` con selectores mezclados | Vs rival: `--rival` + `--fecha`; jugador: `--jugador` solo |
 | `ValueError` / Typer (flag faltante) | `analyze pass-map` sin `--torneo` / `--equipo` / `--rival` / `--fecha` / `--jugador` | Los cinco son obligatorios; no hay `--partido` |
 | `ValueError` / Typer (flag faltante) | `analyze pass-network` sin `--torneo` / `--equipo` / `--rival` / `--fecha` | Los cuatro del cruce son obligatorios; no hay `--partido` ni `--jugador` |
+| `ValueError` rival XOR fecha | `pass-heatmap` / `danger-pass-heatmap` con solo `--rival` o solo `--fecha` | Ambos juntos (cruce) o ninguno (torneo) |
 | `FileNotFoundError` / equipo o torneo desconocido | Slug que no existe bajo `events/` | Revisar carpetas |
 | `RuntimeError: fewer than 100 shot events` | Dataset muy chico para xG | Verificar que `events/` tenga partidos |
