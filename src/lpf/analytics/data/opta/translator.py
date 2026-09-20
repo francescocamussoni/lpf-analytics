@@ -107,6 +107,16 @@ class OptaTranslator:
             is_penalty=bool(decoded.get("penalty", False)),
             located=located,
             involved_player_ids=self._involved_player_ids(type_name, decoded),
+            assist=bool(decoded.get("assist", False)),
+            intentional_assist=bool(decoded.get("intentional_assist", False)),
+            cross=bool(decoded.get("cross", False)),
+            long_ball=bool(decoded.get("long_ball", False)),
+            through_ball=bool(decoded.get("through_ball", False)),
+            related_event_id=(
+                str(decoded["related_event_id"])
+                if decoded.get("related_event_id")
+                else None
+            ),
         )
 
     def _normalise_coords(

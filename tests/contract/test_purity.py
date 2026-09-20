@@ -369,6 +369,12 @@ class TestRuntimePurity:
                 equipo="home-team", torneo="test-torneo"
             )
             lpf.analytics.analyze_radar(torneo="test-torneo")
+            radar = lpf.analytics.plot_radar_player(
+                "home-fc",
+                torneo="player-radar-torneo",
+                jugador="R. Striker",
+            )
+            radar["figure"].clf()
         finally:
             DataLoader.get_instance().clear_cache()
 

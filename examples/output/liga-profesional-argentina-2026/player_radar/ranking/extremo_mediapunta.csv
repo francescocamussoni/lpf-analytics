@@ -1,0 +1,199 @@
+rank,jugador,equipo,equipo_slug,position_group,minutes,nineties,appearances,area,mean_percentile,cohort_size
+1,G. Martínez,Tigre,tigre,extremo_mediapunta,548.4,6.09,15,0.94709,70.8,198
+2,M. Zalazar,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,451.2,5.01,11,0.86673,64.4,198
+3,A. Luna,Instituto,instituto,extremo_mediapunta,1841.9,20.47,22,0.81969,69.6,198
+4,M. Moreno,Lanus,lanus,extremo_mediapunta,660.0,7.33,9,0.74612,70.6,198
+5,V. Depietri,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,949.4,10.55,19,0.74277,73.0,198
+6,Á. Di María,Rosario Central,rosario-central,extremo_mediapunta,1813.2,20.15,22,0.73165,59.6,198
+7,T. Adoryán,Banfield,banfield,extremo_mediapunta,1022.5,11.36,18,0.72301,68.6,198
+8,J. Campaz,Rosario Central,rosario-central,extremo_mediapunta,1407.4,15.64,20,0.71553,65.8,198
+9,J. Lázaro,Instituto,instituto,extremo_mediapunta,672.5,7.47,19,0.71075,66.6,198
+10,D. Aquino,Lanus,lanus,extremo_mediapunta,954.9,10.61,20,0.70854,69.0,198
+11,G. Lodico,Instituto,instituto,extremo_mediapunta,1130.7,12.56,15,0.70210,60.1,198
+12,S. Villa,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,1200.6,13.34,14,0.68485,56.3,198
+13,J. Rentería,Sarmiento,sarmiento,extremo_mediapunta,440.0,4.89,9,0.66953,60.3,198
+14,M. Fernández,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,1641.3,18.24,23,0.66322,67.8,198
+15,L. Herrera,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,866.6,9.63,16,0.65562,60.6,198
+16,E. Zeballos,Boca Juniors,boca-juniors,extremo_mediapunta,520.4,5.78,8,0.65254,64.0,198
+17,D. Valdés,Velez Sarsfield,velez-sarsfield,extremo_mediapunta,956.8,10.63,19,0.64901,67.3,198
+18,G. Maroni,Barracas Central,barracas-central,extremo_mediapunta,826.3,9.18,18,0.64603,64.9,198
+19,Tiago Palacios,Estudiantes,estudiantes,extremo_mediapunta,1097.8,12.20,18,0.63663,68.1,198
+20,A. Velasco,Boca Juniors,boca-juniors,extremo_mediapunta,630.8,7.01,14,0.62962,67.4,198
+21,T. Aranda,Boca Juniors,boca-juniors,extremo_mediapunta,1252.2,13.91,20,0.62542,67.9,198
+22,S. López,Tigre,tigre,extremo_mediapunta,1578.8,17.54,24,0.62065,64.6,198
+23,L. Zelarayán,Belgrano,belgrano,extremo_mediapunta,2094.1,23.27,24,0.62064,67.9,198
+24,E. Cabrera,Tigre,tigre,extremo_mediapunta,755.8,8.40,13,0.61426,63.5,198
+25,J. Quintero,River Plate,river-plate,extremo_mediapunta,669.8,7.44,15,0.60451,52.1,198
+26,F. Lencioni,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,2198.8,24.43,25,0.59499,64.9,198
+27,J. Mavilla,Sarmiento,sarmiento,extremo_mediapunta,554.3,6.16,8,0.58591,60.6,198
+28,M. Pellegrini,Velez Sarsfield,velez-sarsfield,extremo_mediapunta,1469.3,16.33,20,0.58154,64.3,198
+29,L. Flores,Boca Juniors,boca-juniors,extremo_mediapunta,652.9,7.25,8,0.57851,60.4,198
+30,F. Torres,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,767.1,8.52,21,0.57838,66.8,198
+31,S. Montiel,Independiente,independiente,extremo_mediapunta,1418.8,15.76,20,0.57538,63.3,198
+32,F. Farías,Estudiantes,estudiantes,extremo_mediapunta,510.8,5.68,12,0.57354,69.2,198
+33,I. Fernández,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,2037.0,22.63,24,0.57033,63.4,198
+34,T. Almada,River Plate,river-plate,extremo_mediapunta,461.8,5.13,5,0.56506,62.4,198
+35,L. Bucca,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,558.3,6.20,14,0.55335,57.9,198
+36,W. Mazzantti,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,1399.2,15.55,17,0.54951,63.1,198
+37,M. Iacobellis,Central Cordoba SDE,central-cordoba-sde,extremo_mediapunta,1030.0,11.44,20,0.54211,56.2,198
+38,G. Obredor,Deportivo Riestra,deportivo-riestra,extremo_mediapunta,698.6,7.76,18,0.54113,56.3,198
+39,L. Millán,Independiente,independiente,extremo_mediapunta,1079.5,11.99,20,0.53728,61.1,198
+40,H. López Muñoz,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,1403.2,15.59,21,0.53416,59.0,198
+41,M. Gutiérrez,Independiente,independiente,extremo_mediapunta,924.6,10.27,15,0.53319,53.6,198
+42,E. Salvio,Lanus,lanus,extremo_mediapunta,1625.8,18.06,24,0.52858,62.4,198
+43,I. Pussetto,Independiente,independiente,extremo_mediapunta,446.0,4.96,10,0.52326,54.6,198
+44,M. Reali,SAN Lorenzo,san-lorenzo,extremo_mediapunta,852.5,9.47,14,0.52085,55.1,198
+45,I. Malcorra,Union,union,extremo_mediapunta,526.2,5.85,7,0.51454,48.8,198
+46,J. Tobio Burgos,Estudiantes,estudiantes,extremo_mediapunta,838.3,9.31,17,0.51351,56.6,198
+47,J. Palacios,Union,union,extremo_mediapunta,1981.5,22.02,24,0.51189,62.1,198
+48,N. Retamar,Platense,platense,extremo_mediapunta,1168.9,12.99,20,0.50954,53.4,198
+49,B. Rodríguez,Racing Club,racing-club,extremo_mediapunta,670.3,7.45,14,0.50942,54.7,198
+50,L. Cingolani,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,819.0,9.10,16,0.50634,54.9,198
+51,R. Ruíz Rodríguez,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,548.5,6.09,13,0.50009,42.3,198
+52,J. Gauto,Platense,platense,extremo_mediapunta,1296.2,14.40,21,0.49980,59.1,198
+53,A. Ladstatter,SAN Lorenzo,san-lorenzo,extremo_mediapunta,584.8,6.50,15,0.49961,53.6,198
+54,R. Carrera,Lanus,lanus,extremo_mediapunta,1395.7,15.51,22,0.49235,52.5,198
+55,T. Fernández,Aldosivi,aldosivi,extremo_mediapunta,870.2,9.67,15,0.49145,54.3,198
+56,F. Zapiola Yamartino,Platense,platense,extremo_mediapunta,1549.2,17.21,23,0.49081,55.7,198
+57,G. Duarte,Rosario Central,rosario-central,extremo_mediapunta,466.6,5.18,12,0.48614,52.9,198
+58,E. Cetré,Estudiantes,estudiantes,extremo_mediapunta,1075.2,11.95,21,0.48101,58.3,198
+59,S. Villa,Boca Juniors,boca-juniors,extremo_mediapunta,407.3,4.53,8,0.47483,55.4,198
+60,J. Bisanz,Huracan,huracan,extremo_mediapunta,1165.5,12.95,22,0.47058,51.3,198
+61,F. Jainikoski,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,998.4,11.09,23,0.46986,57.5,198
+62,J. Meza,River Plate,river-plate,extremo_mediapunta,442.5,4.92,10,0.46839,57.9,198
+63,J. Gutiérrez,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,2173.7,24.15,25,0.46812,54.1,198
+64,W. Núñez,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,923.8,10.26,18,0.46766,54.9,198
+65,L. Gómez,Banfield,banfield,extremo_mediapunta,1006.5,11.18,22,0.46634,53.4,198
+66,F. Pérez,Estudiantes,estudiantes,extremo_mediapunta,1131.7,12.57,21,0.46504,53.4,198
+67,N. Laméndola,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,1800.2,20.00,23,0.46436,51.6,198
+68,Rick,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,1685.6,18.73,24,0.46431,50.9,198
+69,M. Céliz,Deportivo Riestra,deportivo-riestra,extremo_mediapunta,757.0,8.41,8,0.46142,54.0,198
+70,I. Sabatini,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,791.2,8.79,13,0.46133,58.4,198
+71,D. Zalazar,Banfield,banfield,extremo_mediapunta,1110.9,12.34,19,0.45757,56.2,198
+72,A. Palavecino,Aldosivi,aldosivi,extremo_mediapunta,1053.7,11.71,18,0.45716,51.3,198
+73,J. Contrera,Sarmiento,sarmiento,extremo_mediapunta,1314.8,14.61,21,0.45364,48.7,198
+74,N. Briasco,Barracas Central,barracas-central,extremo_mediapunta,833.5,9.26,15,0.44935,49.8,198
+75,A. Cuello,SAN Lorenzo,san-lorenzo,extremo_mediapunta,2212.1,24.58,24,0.44815,54.2,198
+76,M. Zaracho,Racing Club,racing-club,extremo_mediapunta,1141.5,12.68,22,0.44598,52.1,198
+77,T. Galván,River Plate,river-plate,extremo_mediapunta,2075.7,23.06,28,0.43730,59.6,198
+78,E. Fernández,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,957.9,10.64,17,0.43642,53.9,198
+79,J. Freitas,River Plate,river-plate,extremo_mediapunta,1137.8,12.64,19,0.43590,56.9,198
+80,N. Barrios,SAN Lorenzo,san-lorenzo,extremo_mediapunta,417.9,4.64,10,0.43450,54.3,198
+81,F. Cristaldo,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,1357.7,15.09,18,0.43278,51.9,198
+82,F. Kalinger,Huracan,huracan,extremo_mediapunta,729.7,8.11,14,0.43147,54.6,198
+83,L. Piñero,Banfield,banfield,extremo_mediapunta,726.1,8.07,18,0.43042,47.1,198
+84,M. Hoyos,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,466.4,5.18,9,0.42814,49.1,198
+85,R. Botta,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,917.7,10.20,13,0.42360,52.6,198
+86,Ó. Cortés,Huracan,huracan,extremo_mediapunta,1785.8,19.84,24,0.42314,50.6,198
+87,J. Córdoba,Instituto,instituto,extremo_mediapunta,1371.7,15.24,20,0.42156,49.2,198
+88,A. Laprida,Central Cordoba SDE,central-cordoba-sde,extremo_mediapunta,457.3,5.08,11,0.41951,34.9,198
+89,J. Fernández,Rosario Central,rosario-central,extremo_mediapunta,984.9,10.94,14,0.41770,54.8,198
+90,B. Cuello,Union,union,extremo_mediapunta,1175.1,13.06,20,0.41737,56.2,198
+91,M. Braida,Boca Juniors,boca-juniors,extremo_mediapunta,517.9,5.75,7,0.41644,42.6,198
+92,S. Solari,Racing Club,racing-club,extremo_mediapunta,1365.1,15.17,20,0.41643,49.3,198
+93,F. Nicola,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,1667.5,18.53,23,0.41606,51.2,198
+94,F. Anso,Aldosivi,aldosivi,extremo_mediapunta,440.8,4.90,6,0.41423,43.7,198
+95,A. Sosa,Aldosivi,aldosivi,extremo_mediapunta,1061.0,11.79,16,0.41324,49.7,198
+96,G. Cantizano,Rosario Central,rosario-central,extremo_mediapunta,623.4,6.93,10,0.40948,58.7,198
+97,F. Guch,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,1632.0,18.13,23,0.40938,50.2,198
+98,M. Godoy,Aldosivi,aldosivi,extremo_mediapunta,489.3,5.44,8,0.40842,49.6,198
+99,A. Hausch,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,1022.0,11.36,21,0.40648,51.1,198
+100,B. Sánchez,Deportivo Riestra,deportivo-riestra,extremo_mediapunta,427.7,4.75,7,0.40528,46.3,198
+101,U. Ortegoza,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,901.2,10.01,15,0.40516,44.7,198
+102,G. Rodríguez,SAN Lorenzo,san-lorenzo,extremo_mediapunta,604.1,6.71,13,0.40501,43.0,198
+103,E. Rigoni,Belgrano,belgrano,extremo_mediapunta,2183.1,24.26,26,0.40441,49.0,198
+104,B. Aguirre,Estudiantes,estudiantes,extremo_mediapunta,726.8,8.08,17,0.40312,45.2,198
+105,L. Besozzi,Lanus,lanus,extremo_mediapunta,697.5,7.75,21,0.40079,50.9,198
+106,J. Velázquez,Belgrano,belgrano,extremo_mediapunta,824.3,9.16,15,0.39813,47.3,198
+107,N. Gaitán,Aldosivi,aldosivi,extremo_mediapunta,435.5,4.84,7,0.39734,50.7,198
+108,D. Barrera,Central Cordoba SDE,central-cordoba-sde,extremo_mediapunta,1851.1,20.57,24,0.39633,45.1,198
+109,I. Miramón,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,1686.1,18.73,21,0.39155,46.1,198
+110,I. Subiabre,River Plate,river-plate,extremo_mediapunta,822.7,9.14,17,0.39089,46.9,198
+111,M. Miljevic,Racing Club,racing-club,extremo_mediapunta,1298.0,14.42,22,0.38956,54.0,198
+112,D. Barbona,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,1016.7,11.30,18,0.38692,50.7,198
+113,M. Lanzini,Velez Sarsfield,velez-sarsfield,extremo_mediapunta,2013.7,22.37,26,0.38441,52.4,198
+114,F. González Metilli,Belgrano,belgrano,extremo_mediapunta,1064.6,11.83,21,0.38214,55.1,198
+115,N. Tripichio,SAN Lorenzo,san-lorenzo,extremo_mediapunta,2181.8,24.24,24,0.38183,44.4,198
+116,R. Hernandes,Belgrano,belgrano,extremo_mediapunta,1228.5,13.65,27,0.38166,50.6,198
+117,A. Martínez,Huracan,huracan,extremo_mediapunta,421.4,4.68,11,0.37510,39.9,198
+118,Ibrahim Hesar,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,444.4,4.94,6,0.37498,43.4,198
+119,L. Godoy,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,1346.0,14.96,22,0.37333,49.2,198
+120,M. Abaldo,Independiente,independiente,extremo_mediapunta,1773.4,19.70,24,0.37294,48.7,198
+121,D. Vergara,Racing Club,racing-club,extremo_mediapunta,633.2,7.04,17,0.37188,49.2,198
+122,Ezequiel Ham,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,797.2,8.86,16,0.37091,46.1,198
+123,T. Andrada,Velez Sarsfield,velez-sarsfield,extremo_mediapunta,1613.0,17.92,17,0.37071,47.6,198
+124,E. Rolón,Aldosivi,aldosivi,extremo_mediapunta,856.8,9.52,14,0.37012,44.5,198
+125,L. Vietto,SAN Lorenzo,san-lorenzo,extremo_mediapunta,520.5,5.78,11,0.36899,48.1,198
+126,M. Garnerone,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,1001.2,11.12,17,0.36718,49.6,198
+127,T. González,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,1719.8,19.11,22,0.36592,47.0,198
+128,M. Sepúlveda,Lanus,lanus,extremo_mediapunta,882.4,9.80,21,0.36312,43.1,198
+129,F. Sartori,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,1663.9,18.49,23,0.36224,46.9,198
+130,G. Ríos,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,1337.1,14.86,25,0.35980,48.2,198
+131,M. García,Aldosivi,aldosivi,extremo_mediapunta,888.7,9.87,17,0.35835,43.1,198
+132,F. Colidio,River Plate,river-plate,extremo_mediapunta,1363.4,15.15,19,0.35803,50.3,198
+133,G. Alanís,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,1537.8,17.09,21,0.35483,42.9,198
+134,F. Watson,Lanus,lanus,extremo_mediapunta,752.8,8.36,16,0.35445,54.9,198
+135,E. Giménez,Rosario Central,rosario-central,extremo_mediapunta,1501.2,16.68,17,0.35375,49.4,198
+136,L. Gil,Huracan,huracan,extremo_mediapunta,1919.5,21.33,25,0.35287,46.9,198
+137,E. Viveros,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,871.7,9.69,16,0.35247,45.7,198
+138,M. Panaro,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,1031.7,11.46,20,0.35145,46.6,198
+139,S. Salle,Sarmiento,sarmiento,extremo_mediapunta,1683.8,18.71,24,0.35033,40.3,198
+140,M. Valiente,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,883.2,9.81,16,0.34999,45.5,198
+141,T. Ríos,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,433.3,4.81,7,0.34320,38.1,198
+142,J. Ceballos,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,728.0,8.09,12,0.34274,36.2,198
+143,N. Talpone,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,1184.3,13.16,21,0.34241,43.5,198
+144,F. Vázquez,Belgrano,belgrano,extremo_mediapunta,1908.5,21.21,26,0.34205,51.0,198
+145,T. Serrago,Tigre,tigre,extremo_mediapunta,987.8,10.98,19,0.33890,36.3,198
+146,N. Oroz,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,1975.5,21.95,26,0.33862,44.6,198
+147,M. Gallardo,Instituto,instituto,extremo_mediapunta,883.5,9.82,17,0.33724,39.1,198
+148,G. Baroni,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,887.6,9.86,18,0.33266,42.4,198
+149,N. Barros Schelotto,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,1415.9,15.73,21,0.33152,44.4,198
+150,F. Gulli,SAN Lorenzo,san-lorenzo,extremo_mediapunta,1111.6,12.35,22,0.33145,39.7,198
+151,A. Molinas,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,1418.9,15.77,15,0.33130,42.3,198
+152,I. Malcorra,Independiente,independiente,extremo_mediapunta,1259.4,13.99,15,0.32582,43.1,198
+153,U. Sánchez,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,883.6,9.82,16,0.32440,46.9,198
+154,C. Zabala,Sarmiento,sarmiento,extremo_mediapunta,2174.1,24.16,24,0.32073,41.1,198
+155,Ander Herrera,Boca Juniors,boca-juniors,extremo_mediapunta,487.2,5.41,9,0.31942,49.4,198
+156,J. Saralegui,Tigre,tigre,extremo_mediapunta,1138.6,12.65,17,0.31675,39.2,198
+157,T. Conechny,Racing Club,racing-club,extremo_mediapunta,1373.6,15.26,25,0.31535,44.1,198
+158,A. Steimbach,Gimnasia la Plata,gimnasia-la-plata,extremo_mediapunta,2015.7,22.40,23,0.31388,39.9,198
+159,A. Fernández,Racing Club,racing-club,extremo_mediapunta,898.1,9.98,16,0.31334,43.1,198
+160,T. Peralta,Huracan,huracan,extremo_mediapunta,611.5,6.79,14,0.31322,41.1,198
+161,S. Rosané,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,extremo_mediapunta,1041.2,11.57,21,0.31307,43.8,198
+162,H. Tijanovich,Central Cordoba SDE,central-cordoba-sde,extremo_mediapunta,1033.8,11.49,20,0.31096,42.1,198
+163,G. Abrego,SAN Lorenzo,san-lorenzo,extremo_mediapunta,593.2,6.59,12,0.31032,35.1,198
+164,S. Medina,Tigre,tigre,extremo_mediapunta,420.5,4.67,12,0.30807,30.7,198
+165,A. Lescano,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,2173.4,24.15,25,0.30777,45.8,198
+166,Á. Verón,Velez Sarsfield,velez-sarsfield,extremo_mediapunta,401.5,4.46,12,0.30621,35.4,198
+167,T. Porra,Barracas Central,barracas-central,extremo_mediapunta,1987.6,22.08,24,0.30476,42.9,198
+168,N. Guzmán,Aldosivi,aldosivi,extremo_mediapunta,478.8,5.32,13,0.30474,33.6,198
+169,C. Medina,Estudiantes,estudiantes,extremo_mediapunta,456.6,5.07,5,0.30363,49.9,198
+170,D. Porcel,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,775.1,8.61,21,0.30213,41.6,198
+171,M. Garay,Tigre,tigre,extremo_mediapunta,1258.6,13.98,18,0.30169,34.0,198
+172,C. Pérez,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,985.0,10.94,12,0.29847,50.9,198
+173,I. Rodríguez,Racing Club,racing-club,extremo_mediapunta,613.3,6.81,9,0.29465,39.5,198
+174,A. Portillo,Defensa y Justicia,defensa-y-justicia,extremo_mediapunta,1186.0,13.18,16,0.29452,35.2,198
+175,Ó. Romero,Huracan,huracan,extremo_mediapunta,745.9,8.29,17,0.29417,44.1,198
+176,L. Beltrán,River Plate,river-plate,extremo_mediapunta,453.7,5.04,9,0.28935,50.8,198
+177,J. Sosa,Estudiantes,estudiantes,extremo_mediapunta,430.3,4.78,12,0.28585,38.6,198
+178,S. López García,Banfield,banfield,extremo_mediapunta,2194.8,24.39,24,0.28106,36.9,198
+179,M. Barrios,Platense,platense,extremo_mediapunta,939.9,10.44,15,0.28053,33.9,198
+180,G. Mainero,Platense,platense,extremo_mediapunta,1719.6,19.11,24,0.27781,33.9,198
+181,Y. Arismendi,Sarmiento,sarmiento,extremo_mediapunta,640.3,7.11,10,0.27458,31.7,198
+182,R. Tesuri,Atletico Tucuman,atletico-tucuman,extremo_mediapunta,1962.9,21.81,25,0.27056,40.5,198
+183,L. Giaccone,Argentinos Juniors,argentinos-juniors,extremo_mediapunta,462.5,5.14,11,0.26783,36.6,198
+184,L. Heredia,Platense,platense,extremo_mediapunta,852.5,9.47,19,0.26353,38.6,198
+185,M. Pérez,Independiente,independiente,extremo_mediapunta,1045.5,11.62,16,0.26184,41.6,198
+186,J. Russo,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,1346.6,14.96,20,0.26049,34.7,198
+187,I. Tapia,Barracas Central,barracas-central,extremo_mediapunta,1824.1,20.27,24,0.25570,39.2,198
+188,J. Mattar,Newell S OLD Boys,newell-s-old-boys,extremo_mediapunta,1084.8,12.05,20,0.24887,38.3,198
+189,M. Cáceres,Talleres de Cordoba,talleres-de-cordoba,extremo_mediapunta,710.9,7.90,15,0.23974,30.1,198
+190,N. Watson,Deportivo Riestra,deportivo-riestra,extremo_mediapunta,1014.1,11.27,19,0.23852,32.3,198
+191,D. Crego,Independiente Rivadavia,independiente-rivadavia,extremo_mediapunta,468.6,5.21,11,0.23386,30.3,198
+192,T. Andrada,River Plate,river-plate,extremo_mediapunta,487.7,5.42,6,0.21989,32.9,198
+193,E. Cerutti,SAN Lorenzo,san-lorenzo,extremo_mediapunta,434.1,4.82,7,0.18344,29.9,198
+194,M. García,Sarmiento,sarmiento,extremo_mediapunta,943.1,10.48,14,0.18326,21.5,198
+195,P. Monje,Deportivo Riestra,deportivo-riestra,extremo_mediapunta,1428.2,15.87,22,0.17184,31.4,198
+196,M. Insaurralde,SAN Lorenzo,san-lorenzo,extremo_mediapunta,757.5,8.42,11,0.16483,32.0,198
+197,M. Recalde,Gimnasia Mendoza,gimnasia-mendoza,extremo_mediapunta,1363.7,15.15,20,0.14869,24.6,198
+198,G. Díaz,Sarmiento,sarmiento,extremo_mediapunta,523.9,5.82,10,0.11333,23.9,198

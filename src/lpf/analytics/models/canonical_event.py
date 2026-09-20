@@ -44,3 +44,9 @@ class CanonicalEvent:
     is_penalty: bool = False
     located: bool = True
     involved_player_ids: tuple[str, ...] = ()
+    assist: bool = False
+    intentional_assist: bool = False
+    cross: bool = False
+    long_ball: bool = False
+    through_ball: bool = False
+    related_event_id: str | None = None

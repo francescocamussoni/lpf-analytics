@@ -8,6 +8,7 @@ from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
     PassStatsDict,
+    PlayerRadarStatsDict,
     RadarStatsDict,
     ShotStatsDict,
     XGModelMetricsDict,
@@ -21,6 +22,7 @@ _STATS_DICTS = (
     HeatmapStatsDict,
     XGModelMetricsDict,
     RadarStatsDict,
+    PlayerRadarStatsDict,
 )
 
 
@@ -90,6 +92,26 @@ def test_radar_stats_dict_schema():
         "metric_names",
         "torneo",
         "coverage",
+    }
+
+
+def test_player_radar_stats_dict_schema():
+    assert set(PlayerRadarStatsDict.__annotations__) == {
+        "scope",
+        "torneo",
+        "equipo",
+        "jugador_id",
+        "jugador_name",
+        "position_group",
+        "position_label",
+        "minutes",
+        "nineties",
+        "appearances",
+        "cohort_size",
+        "muestra_chica",
+        "coverage",
+        "cobertura_incompleta",
+        "axes",
     }
 
 

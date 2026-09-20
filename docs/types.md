@@ -5,6 +5,7 @@ Todas las clases están en `lpf.analytics.types` y se re-exportan desde `lpf.ana
 ```python
 from lpf.analytics import ShotStatsDict, PassStatsDict, NetworkStatsDict
 from lpf.analytics import HeatmapStatsDict, XGModelMetricsDict, RadarStatsDict
+from lpf.analytics import PlayerRadarStatsDict, PlayerRadarResultDict
 from lpf.analytics import ShotMapResultDict, PassMapResultDict, PassNetworkResultDict
 from lpf.analytics import PassHeatmapResultDict
 ```
@@ -102,6 +103,31 @@ class RadarStatsDict(TypedDict):
     metrics: dict[str, dict[str, float]]  # equipo → métrica → valor per-90
     metric_names: list[str]               # 8 nombres
     torneo: str
+```
+
+---
+
+## `PlayerRadarStatsDict`
+
+Retorno de [`analyze_radar_player`](analyze_radar_player.md).
+
+```python
+class PlayerRadarStatsDict(TypedDict):
+    scope: str
+    torneo: str
+    equipo: str
+    jugador_id: str
+    jugador_name: str
+    position_group: str
+    position_label: str
+    minutes: float
+    nineties: float
+    appearances: int
+    cohort_size: int
+    muestra_chica: bool
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+    axes: list[RadarAxisDict]
 ```
 
 ---

@@ -17,6 +17,7 @@ HEATMAP_BINS_X: Final[int] = 6
 HEATMAP_BINS_Y: Final[int] = 5
 HEATMAP_TOP_PLAYERS: Final[int] = 12
 PITCH_BACKGROUND: Final[str] = "#0e1117"
+RADAR_FACE: Final[str] = PITCH_BACKGROUND
 
 FONT_FAMILY: Final[str] = "sans-serif"
 TITLE_SIZE: Final[int] = 24

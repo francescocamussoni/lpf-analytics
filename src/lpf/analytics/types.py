@@ -79,6 +79,47 @@ class RadarStatsDict(TypedDict):
     coverage: CoverageSummary
 
 
+class RadarAxisDict(TypedDict):
+    """One spoke of a player radar."""
+
+    key: str
+    label: str
+    value: float
+    unit: str
+    percentile: int
+    inverted: bool
+    cohort_mean: float
+    cohort_min: float
+    cohort_max: float
+    peers: list[float]
+
+
+class PlayerRadarStatsDict(TypedDict):
+    """Statistics returned by ``analyze_radar_player``."""
+
+    scope: str
+    torneo: str
+    equipo: str
+    jugador_id: str
+    jugador_name: str
+    position_group: str
+    position_label: str
+    minutes: float
+    nineties: float
+    appearances: int
+    cohort_size: int
+    muestra_chica: bool
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+    axes: list[RadarAxisDict]
+
+
+class PlayerRadarResultDict(PlayerRadarStatsDict):
+    """Return value of ``plot_radar_player``."""
+
+    figure: Figure
+
+
 class ShotMapScoresDict(TypedDict):
     """Official match score from the delivery document (``s/d`` when missing)."""
 

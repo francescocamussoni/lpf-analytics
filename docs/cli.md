@@ -128,7 +128,7 @@ Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
 
 Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output` en
 `xg-fit` persiste el modelo; en `shot-map`, `pass-map`, `pass-network`,
-`pass-heatmap` y `danger-pass-heatmap` es la **única** escritura (PNG). Sin `--output`, esos comandos no crean archivos.
+`pass-heatmap`, `danger-pass-heatmap` y `player-radar` es la **única** escritura (PNG). Sin `--output`, esos comandos no crean archivos.
 
 | Subcomando | API | Selectores |
 |------------|-----|------------|
@@ -142,6 +142,7 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 | `network` | `analyze_pass_network` | Stats únicamente (no dibuja). `--equipo` y `--partido` (repetible); `--torneo` opcional |
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
 | `radar` | `analyze_radar` | `--torneo` obligatorio; `--equipo` opcional (selectores) |
+| `player-radar` | `plot_radar_player` | `--torneo --equipo --jugador` obligatorios. Sin `--rival`/`--fecha`/`--partido`. `--output` opcional (PNG) |
 | `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el estimador |
 
 ```powershell
@@ -184,15 +185,16 @@ El mensaje de error de raíz de datos incluye la ruta resuelta y el origen (`exp
 lpf --json scrape status
 lpf --json scrape squads --torneo 2026
 lpf --json analyze radar --torneo liga-profesional-argentina-2026
+lpf --json analyze player-radar --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Malcorra"
 ```
 
 El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `selectors` y
 `result`. Con `--output` en `xg-fit`, `shot-map`, `pass-map`, `pass-network`,
-`pass-heatmap` o `danger-pass-heatmap`, también la ruta de salida.
+`pass-heatmap` o `danger-pass-heatmap` o `player-radar`, también la ruta de salida.
 
 `analyze shot-map`, `analyze pass-map`, `analyze pass-network`, `analyze pass-heatmap`
-y `analyze danger-pass-heatmap` con `--json`: `result` lleva
-`figure_built: true` y conteos; **no** serializa la figura. En heatmaps de pases
+`analyze danger-pass-heatmap` y `analyze player-radar` con `--json`: `result` lleva
+`figure_built: true`; **no** serializa la figura. En heatmaps de pases
 también `kind`, `bins_x` y `bins_y` (en `result`, no en `selectors`). En
 `pass-network` también `umbral` (en `result`, no en `selectors`) y
 `centralisation_index`.

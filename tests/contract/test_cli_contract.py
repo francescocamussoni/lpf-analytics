@@ -81,6 +81,7 @@ class TestCliGroups:
             "network",
             "heatmap",
             "radar",
+            "player-radar",
             "xg-fit",
         ):
             assert command in text, f"analyze subcommand {command} missing from help"

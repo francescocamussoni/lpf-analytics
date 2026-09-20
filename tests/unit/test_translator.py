@@ -373,3 +373,35 @@ def test_pass_with_qualifier_30_keeps_empty_involved_player_ids(
     )
     assert event.type_name == "pass"
     assert event.involved_player_ids == ()
+
+
+def test_pass_flags_from_qualifiers(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "radar-q",
+            "seq": 1,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 50.0,
+            "y": 50.0,
+            "qualifiers": [
+                {"qualifierId": 1},
+                {"qualifierId": 2},
+                {"qualifierId": 4},
+                {"qualifierId": 210},
+                {"qualifierId": 154},
+                {"qualifierId": 55, "value": "99"},
+            ],
+            "raw": {"outcome": 1},
+        }
+    )
+    assert event.long_ball is True
+    assert event.cross is True
+    assert event.through_ball is True
+    assert event.assist is True
+    assert event.intentional_assist is True
+    assert event.related_event_id == "99"

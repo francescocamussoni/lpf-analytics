@@ -194,6 +194,7 @@ _ENVELOPE_COMMANDS = (
     "analyze network",
     "analyze heatmap",
     "analyze radar",
+    "analyze player-radar",
     "analyze xg-fit",
 )
 

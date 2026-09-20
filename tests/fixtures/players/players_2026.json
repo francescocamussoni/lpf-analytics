@@ -109,6 +109,46 @@ W000000000000000000000000000000000000000000000000000000000000000000({
                     "matchName": "P. Mapper",
                     "position": "Midfielder",
                     "shirtNumber": 8
+                },
+                {
+                    "id": "player-radar-001",
+                    "firstName": "Rafa",
+                    "lastName": "Striker",
+                    "matchName": "R. Striker",
+                    "position": "Attacker",
+                    "shirtNumber": 9
+                },
+                {
+                    "id": "player-radar-002",
+                    "firstName": "Ciro",
+                    "lastName": "Centre",
+                    "matchName": "R. Centre",
+                    "position": "Defender",
+                    "shirtNumber": 4
+                },
+                {
+                    "id": "player-radar-003",
+                    "firstName": "Leo",
+                    "lastName": "Short",
+                    "matchName": "R. Short",
+                    "position": "Attacker",
+                    "shirtNumber": 11
+                },
+                {
+                    "id": "player-radar-004",
+                    "firstName": "Dario",
+                    "lastName": "Keeper",
+                    "matchName": "R. Keeper",
+                    "position": "Goalkeeper",
+                    "shirtNumber": 1
+                },
+                {
+                    "id": "player-radar-005",
+                    "firstName": "Max",
+                    "lastName": "Mover",
+                    "matchName": "R. Mover",
+                    "position": "Midfielder",
+                    "shirtNumber": 8
                 }
             ]
         },
@@ -125,6 +165,14 @@ W000000000000000000000000000000000000000000000000000000000000000000({
                     "matchName": "A. Passer",
                     "position": "Midfielder",
                     "shirtNumber": 10
+                },
+                {
+                    "id": "player-radar-005",
+                    "firstName": "Max",
+                    "lastName": "Mover",
+                    "matchName": "R. Mover",
+                    "position": "Midfielder",
+                    "shirtNumber": 8
                 }
             ]
         }

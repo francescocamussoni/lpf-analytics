@@ -22,6 +22,8 @@ from lpf.analytics.types import (
     PassMapResultDict,
     PassNetworkResultDict,
     PassStatsDict,
+    PlayerRadarResultDict,
+    PlayerRadarStatsDict,
     RadarStatsDict,
     ShotMapResultDict,
     ShotStatsDict,
@@ -414,6 +416,72 @@ def analyze_radar(
     return cast(RadarStatsDict, stats)
 
 
+def analyze_radar_player(
+    equipo: str,
+    *,
+    torneo: str,
+    jugador: str,
+    xg_model: BaseEstimator | None = None,
+) -> PlayerRadarStatsDict:
+    """
+    Return position-profile radar stats for one player at one club in a tournament.
+
+    Parameters
+    ----------
+    equipo : str
+        Club slug. Minutes and actions are restricted to this club.
+    torneo : str
+        Season slug.
+    jugador : str
+        Opta ``player_id`` or ``matchName`` / apellido.
+    xg_model : BaseEstimator | None, optional
+        Fitted estimator from ``fit_xg_model``. ``None`` uses the LPF fallback.
+
+    Returns
+    -------
+    PlayerRadarStatsDict
+        Per-90 / rate axes, percentiles vs the position cohort, minutes.
+
+    Raises
+    ------
+    FileNotFoundError
+        Unknown ``torneo`` or empty data root.
+    ValueError
+        Goalkeeper, fewer than 400 minutes at ``equipo``, or unresolved player.
+    """
+    from lpf.analytics.analysis.player_radar import PlayerRadarAnalyzer
+    from lpf.analytics.data.loader import DataLoader
+    from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
+
+    loader = DataLoader.get_instance()
+    loader.require_torneo(torneo)
+    coverage = loader.summarize_coverage(torneo=torneo, equipo=equipo)
+    strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
+    analyzer = PlayerRadarAnalyzer(xg_strategy=strategy)
+    return analyzer.compute(
+        equipo=equipo,
+        torneo=torneo,
+        jugador=jugador,
+        coverage=coverage,
+    )
+
+
+def plot_radar_player(
+    equipo: str,
+    *,
+    torneo: str,
+    jugador: str,
+    xg_model: BaseEstimator | None = None,
+) -> PlayerRadarResultDict:
+    """Draw the player radar. Does not write files. Consumes ``analyze_radar_player``."""
+    from lpf.analytics.viz.player_radar import render_player_radar
+
+    stats = analyze_radar_player(
+        equipo, torneo=torneo, jugador=jugador, xg_model=xg_model
+    )
+    return render_player_radar(stats)
+
+
 def plot_shot_map_vs_rival(
     equipo: str,
     *,
@@ -555,6 +623,8 @@ __all__ = [
     "PassMapResultDict",
     "PassNetworkResultDict",
     "PassStatsDict",
+    "PlayerRadarResultDict",
+    "PlayerRadarStatsDict",
     "RadarStatsDict",
     "ShotMapResultDict",
     "ShotStatsDict",
@@ -563,6 +633,7 @@ __all__ = [
     "analyze_pass_network",
     "analyze_passes",
     "analyze_radar",
+    "analyze_radar_player",
     "analyze_shots",
     "configure",
     "fit_xg_model",
@@ -570,6 +641,7 @@ __all__ = [
     "plot_pass_heatmap",
     "plot_pass_map_player",
     "plot_pass_network",
+    "plot_radar_player",
     "plot_shot_map_player",
     "plot_shot_map_vs_rival",
 ]

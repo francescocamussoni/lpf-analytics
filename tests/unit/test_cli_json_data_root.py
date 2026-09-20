@@ -45,6 +45,19 @@ def _json_from_main(capsys: pytest.CaptureFixture[str], argv: list[str]) -> dict
             "analyze heatmap",
         ),
         (["analyze", "radar", "--torneo", "test-torneo"], "analyze radar"),
+        (
+            [
+                "analyze",
+                "player-radar",
+                "--torneo",
+                "player-radar-torneo",
+                "--equipo",
+                "home-fc",
+                "--jugador",
+                "R. Striker",
+            ],
+            "analyze player-radar",
+        ),
     ],
 )
 def test_json_envelope_includes_data_root_path_and_origin(

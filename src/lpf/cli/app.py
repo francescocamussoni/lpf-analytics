@@ -94,6 +94,9 @@ _SCOPE_FRAGMENTS = (
     "unsupported",
     "invalid combination",
     "scope",
+    "muestra insuficiente",
+    "arquero",
+    "player-radar",
 )
 
 

@@ -213,6 +213,34 @@ def test_analyze_radar_json_on_fixtures(
     assert "output_path" not in payload
 
 
+def test_analyze_player_radar_json_on_fixtures(
+    fixture_data_root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            [
+                "--json",
+                "--data-dir",
+                str(fixture_data_root),
+                "analyze",
+                "player-radar",
+                "--torneo",
+                "player-radar-torneo",
+                "--equipo",
+                "home-fc",
+                "--jugador",
+                "R. Striker",
+            ]
+        )
+    assert excinfo.value.code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "analyze player-radar"
+    assert payload["result"]["figure_built"] is True
+    assert payload["result"]["axes"]
+    assert "figure" not in payload["result"]
+    assert "Presion" not in str(payload["result"]["axes"])
+
+
 def test_analyze_radar_without_torneo_exits_nonzero() -> None:
     with pytest.raises(SystemExit) as excinfo:
         main(["analyze", "radar", "--equipo", "home-team"])

@@ -1,5 +1,5 @@
 """``lpf analyze`` commands: shots, shot-map, pass-map, pass-network, pass-heatmap,
-danger-pass-heatmap, passes, network, heatmap, radar, xg-fit.
+danger-pass-heatmap, passes, network, heatmap, radar, player-radar, xg-fit.
 
 Domain imports (``lpf.analytics``) happen inside each command so that
 ``import lpf.cli.analytics`` does not pull pandas, sklearn or matplotlib.
@@ -201,6 +201,47 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze radar",
                 selectors={"torneo": torneo, "equipo": equipo},
                 result=_result(stats),
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("player-radar")
+    def analyze_player_radar(
+        ctx: typer.Context,
+        torneo: Annotated[str, typer.Option("--torneo")],
+        equipo: Annotated[str, typer.Option("--equipo")],
+        jugador: Annotated[str, typer.Option("--jugador")],
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+    ) -> None:
+        """Player radar for one club in one tournament (stats + figure)."""
+        _require_data_root()
+        if rival or fecha or partido:
+            raise ValueError(
+                "invalid combination: player-radar does not accept "
+                "--rival, --fecha or --partido"
+            )
+        from lpf.analytics import plot_radar_player
+
+        result = plot_radar_player(equipo, torneo=torneo, jugador=jugador)
+        output_path = None
+        if output is not None:
+            destination = Path(output)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            result["figure"].savefig(destination, dpi=150, bbox_inches="tight")
+            output_path = destination
+        payload = dict(result)
+        payload.pop("figure", None)
+        payload["figure_built"] = True
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze player-radar",
+                selectors={"torneo": torneo, "equipo": equipo, "jugador": jugador},
+                result=payload,
+                output_path=output_path,
             ),
         )
         raise typer.Exit(code=0)
