@@ -29,6 +29,9 @@ Importación: `import lpf.analytics`.
 | `analyze_pass_network` | [analyze_pass_network.md](analyze_pass_network.md) (stats; no dibuja) |
 | `analyze_pass_heatmap` | [analyze_pass_heatmap.md](analyze_pass_heatmap.md) (stats KDE; no dibuja) |
 | `fit_xg_model` | [fit_xg_model.md](fit_xg_model.md) |
+| `fit_plus_minus` | [fit_plus_minus.md](fit_plus_minus.md) — método: [plus_minus.md](plus_minus.md) |
+| `analyze_plus_minus_player` | [analyze_plus_minus_player.md](analyze_plus_minus_player.md) |
+| `analyze_plus_minus_ranking` | [analyze_plus_minus_ranking.md](analyze_plus_minus_ranking.md) |
 | `analyze_radar` | [analyze_radar.md](analyze_radar.md) |
 | `analyze_radar_player` | [analyze_radar_player.md](analyze_radar_player.md) |
 | `plot_radar_player` | [analyze_player_radar_viz.md](analyze_player_radar_viz.md) |

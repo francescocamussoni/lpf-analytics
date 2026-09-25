@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from lpf.analytics.config import configure
+from lpf.analytics.models.plus_minus import PlusMinusModel
 from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
@@ -24,6 +25,9 @@ from lpf.analytics.types import (
     PassStatsDict,
     PlayerRadarResultDict,
     PlayerRadarStatsDict,
+    PlusMinusFitMetricsDict,
+    PlusMinusPlayerDict,
+    PlusMinusRankingDict,
     RadarStatsDict,
     ShotMapResultDict,
     ShotStatsDict,
@@ -369,6 +373,95 @@ def fit_xg_model(
     return analyzer.fit(match_batches, coverage=coverage, random_state=random_state)
 
 
+def fit_plus_minus(
+    *,
+    torneo: str | None = None,
+    random_state: int = 42,
+) -> tuple[PlusMinusModel, PlusMinusFitMetricsDict]:
+    """
+    Fit the regularized adjusted plus-minus model.
+
+    Adaptation Notes
+    ----------------
+    Recorte of Pantuso and Hvattum (2019) / Gelade and Hvattum (2020): ridge
+    APM on lineup segments. No age, no multi-league, no :math:`w_{TIME}`, no
+    similar-player shrinkage, no enhanced PM (saves + key passes). ``lambda_``
+    is chosen on this corpus (Bayesian 1-D search with a temporal split), not
+    copied from Europe. See ``docs/plus_minus.md``.
+
+    Parameters
+    ----------
+    torneo : str or None, optional
+        Season slug. ``None`` uses every complete match in the data root.
+    random_state : int, optional
+        Seed for the :math:`\\lambda` search. Default ``42``.
+
+    Returns
+    -------
+    model : PlusMinusModel
+        Frozen coefficients. Pass to ``analyze_plus_minus_player`` /
+        ``analyze_plus_minus_ranking``.
+    metrics : PlusMinusFitMetricsDict
+        Match/segment counts, chosen :math:`\\lambda`, home advantage, coverage.
+
+    Raises
+    ------
+    FileNotFoundError
+        Data root empty or ``torneo`` unknown (path + cascade origin).
+    RuntimeError
+        No complete matches with a starting XI / no segments.
+
+    """
+    from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
+    from lpf.analytics.data.loader import DataLoader
+
+    loader = DataLoader.get_instance()
+    if torneo:
+        loader.require_torneo(torneo)
+    coverage = loader.summarize_coverage(torneo=torneo)
+    analyzer = PlusMinusAnalyzer()
+    return analyzer.fit(torneo=torneo, coverage=coverage, random_state=random_state)
+
+
+def analyze_plus_minus_player(
+    jugador: str,
+    *,
+    model: PlusMinusModel,
+) -> PlusMinusPlayerDict:
+    """
+    Return the plus-minus rating of one player from a fitted model.
+
+    Adaptation Notes
+    ----------------
+    Same recorte as ``fit_plus_minus`` / ``docs/plus_minus.md``. Does not
+    re-train. Minutes below 540 still return ``rating`` with ``publicable=False``.
+    One :math:`\\beta_p` per identity; club is not a selector.
+
+    """
+    from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
+
+    return PlusMinusAnalyzer().query_player(jugador, model)
+
+
+def analyze_plus_minus_ranking(
+    *,
+    model: PlusMinusModel,
+) -> PlusMinusRankingDict:
+    """
+    Rank publicable players (≥ 540 minutes) in the fitted model.
+
+    Adaptation Notes
+    ----------------
+    Same recorte as ``fit_plus_minus`` / ``docs/plus_minus.md``. Full-model
+    list (no club filter), like the paper's league tables. Does not re-train.
+    Not the enhanced PM of Gelade–Hvattum section 5.
+
+    """
+    from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
+
+    return PlusMinusAnalyzer().ranking(model)
+
+
 def analyze_radar(
     torneo: str,
     *,
@@ -625,6 +718,10 @@ __all__ = [
     "PassStatsDict",
     "PlayerRadarResultDict",
     "PlayerRadarStatsDict",
+    "PlusMinusFitMetricsDict",
+    "PlusMinusModel",
+    "PlusMinusPlayerDict",
+    "PlusMinusRankingDict",
     "RadarStatsDict",
     "ShotMapResultDict",
     "ShotStatsDict",
@@ -632,10 +729,13 @@ __all__ = [
     "analyze_pass_heatmap",
     "analyze_pass_network",
     "analyze_passes",
+    "analyze_plus_minus_player",
+    "analyze_plus_minus_ranking",
     "analyze_radar",
     "analyze_radar_player",
     "analyze_shots",
     "configure",
+    "fit_plus_minus",
     "fit_xg_model",
     "plot_danger_pass_heatmap",
     "plot_pass_heatmap",

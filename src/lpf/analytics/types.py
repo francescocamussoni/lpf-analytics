@@ -70,6 +70,52 @@ class XGModelMetricsDict(TypedDict):
     coverage: CoverageSummary
 
 
+class PlusMinusFitMetricsDict(TypedDict):
+    """Metrics returned by ``fit_plus_minus``."""
+
+    n_matches: int
+    n_segments: int
+    n_players: int
+    n_excluded_incomplete: int
+    lambda_: float
+    lambda_search: str
+    lambda_domain: tuple[float, float]
+    val_mse: float | None
+    home_advantage: float
+    coverage: CoverageSummary
+
+
+class PlusMinusPlayerDict(TypedDict):
+    """Row returned by ``analyze_plus_minus_player``."""
+
+    jugador_id: str
+    jugador_name: str
+    rating: float
+    minutes: float
+    publicable: bool
+    scope: str
+    lambda_: float
+    coverage: CoverageSummary
+
+
+class PlusMinusRankingRowDict(TypedDict):
+    """One publicable player in ``analyze_plus_minus_ranking``."""
+
+    jugador_id: str
+    jugador_name: str
+    rating: float
+    minutes: float
+
+
+class PlusMinusRankingDict(TypedDict):
+    """Table returned by ``analyze_plus_minus_ranking``."""
+
+    scope: str
+    n_publicable: int
+    rows: list[PlusMinusRankingRowDict]
+    coverage: CoverageSummary
+
+
 class RadarStatsDict(TypedDict):
     """Statistics returned by ``analyze_radar``."""
 

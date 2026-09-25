@@ -83,6 +83,9 @@ class TestCliGroups:
             "radar",
             "player-radar",
             "xg-fit",
+            "plus-minus-fit",
+            "plus-minus-player",
+            "plus-minus-ranking",
         ):
             assert command in text, f"analyze subcommand {command} missing from help"
 

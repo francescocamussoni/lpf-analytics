@@ -146,8 +146,8 @@ class TestSingleDistribution:
         if not constitution.is_file():
             pytest.skip("root Spec Kit constitution is not present in this checkout")
         text = constitution.read_text(encoding="utf-8")
-        assert "**Version**: 3.6.0" in text, (
-            "Root constitution must be v3.6.0 (player radar alcance)."
+        assert "**Version**: 3.7.0" in text, (
+            "Root constitution must be v3.7.0 (plus-minus alcance)."
         )
         assert "Modules/.specify/memory/constitution.md" in text, (
             "Root constitution must record that it absorbed the Modules copy."

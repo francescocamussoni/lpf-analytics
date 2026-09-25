@@ -1,6 +1,8 @@
 """Contract test: purity of the ``lpf.analytics`` public API (SC-009, principle VII).
 
-The public ``analyze_*`` / ``fit_xg_model`` functions and their implementations MUST:
+The public ``analyze_*`` / ``fit_xg_model`` / ``fit_plus_minus`` /
+``analyze_plus_minus_player`` / ``analyze_plus_minus_ranking`` functions
+and their implementations MUST:
 
 1. Never reference raw Opta ``type_id`` or ``qualifierId`` (SC-009).
    Those codes belong in ``lpf.analytics.data.opta`` only.
@@ -425,6 +427,34 @@ class TestRuntimePurity:
         hits = _install_runtime_spies(monkeypatch, tmp_path)
         try:
             lpf.analytics.fit_xg_model(random_state=42)
+        finally:
+            DataLoader.get_instance().clear_cache()
+
+        assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)
+
+    def test_fit_plus_minus_does_not_write_or_network(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        pytest.importorskip("sklearn")
+        import shutil
+
+        import lpf.analytics
+        from lpf.analytics.data.loader import DataLoader
+
+        src = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures"
+            / "events"
+            / "plus-minus-torneo"
+        )
+        shutil.copytree(src, tmp_path / "events" / "plus-minus-torneo")
+        lpf.analytics.configure(data_root=tmp_path)
+        DataLoader.get_instance().clear_cache()
+        hits = _install_runtime_spies(monkeypatch, tmp_path)
+        try:
+            lpf.analytics.fit_plus_minus(torneo="plus-minus-torneo", random_state=42)
         finally:
             DataLoader.get_instance().clear_cache()
 

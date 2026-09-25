@@ -1,5 +1,6 @@
 """``lpf analyze`` commands: shots, shot-map, pass-map, pass-network, pass-heatmap,
-danger-pass-heatmap, passes, network, heatmap, radar, player-radar, xg-fit.
+danger-pass-heatmap, passes, network, heatmap, radar, player-radar, xg-fit,
+plus-minus-fit, plus-minus-player, plus-minus-ranking.
 
 Domain imports (``lpf.analytics``) happen inside each command so that
 ``import lpf.cli.analytics`` does not pull pandas, sklearn or matplotlib.
@@ -12,10 +13,15 @@ also uses ``--rival`` / ``--fecha`` or ``--jugador``. ``pass-map`` requires
 optional ``--rival`` / ``--fecha`` together (or neither), plus optional bins
 (no ``--partido`` / ``--jugador``).
 
-``xg-fit --output`` persists the trained model; ``shot-map`` / ``pass-map`` /
-``pass-network`` / ``pass-heatmap`` / ``danger-pass-heatmap --output`` write a PNG.
+``xg-fit --output`` persists the trained estimator; ``plus-minus-fit --output``
+writes JSON coefficients; ``plus-minus-ranking --output`` writes a CSV of
+publicable players. ``shot-map`` / ``pass-map`` / ``pass-network`` /
+``pass-heatmap`` / ``danger-pass-heatmap --output`` write a PNG.
 """
 
+import csv
+import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -48,6 +54,48 @@ def _persist_xg_model(model: Any, path: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, destination)
     return destination
+
+
+def _persist_plus_minus_model(model: Any, path: Path) -> Path:
+    """Write plus-minus coefficients as JSON (CLI-only; never pickle sklearn)."""
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(model.to_dict(), indent=2), encoding="utf-8")
+    return destination
+
+
+def _persist_plus_minus_ranking_csv(table: Mapping[str, Any], path: Path) -> Path:
+    """Write publicable ranking rows as CSV (CLI-only)."""
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["rank", "jugador_id", "jugador", "rating", "minutes"])
+        for rank, row in enumerate(table.get("rows") or [], start=1):
+            writer.writerow(
+                [
+                    rank,
+                    row["jugador_id"],
+                    row["jugador_name"],
+                    f"{float(row['rating']):.6f}",
+                    f"{float(row['minutes']):.1f}",
+                ]
+            )
+    return destination
+
+
+def _reject_plus_minus_match_filters(
+    *,
+    equipo: str | None = None,
+    partido: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> None:
+    if equipo or partido or rival or fecha:
+        raise ValueError(
+            "plus-minus does not support equipo/partido/rival/fecha as a "
+            "match filter (alcance)"
+        )
 
 
 def _require_data_root() -> None:
@@ -532,6 +580,119 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze xg-fit",
                 selectors={"random_state": random_state},
                 result=_result(metrics),
+                output_path=output_path,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("plus-minus-fit")
+    def analyze_plus_minus_fit(
+        ctx: typer.Context,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        random_state: Annotated[int, typer.Option("--random-state")] = 42,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+    ) -> None:
+        """Fit the regularized plus-minus model (JSON artefact, not pickle)."""
+        _reject_plus_minus_match_filters(
+            equipo=equipo, partido=partido, rival=rival, fecha=fecha
+        )
+        if jugador:
+            raise ValueError(
+                "plus-minus-fit does not accept --jugador (alcance); "
+                "use plus-minus-player after fitting"
+            )
+        _require_data_root()
+        from lpf.analytics import fit_plus_minus
+
+        model, metrics = fit_plus_minus(torneo=torneo, random_state=random_state)
+        output_path = (
+            _persist_plus_minus_model(model, output) if output is not None else None
+        )
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze plus-minus-fit",
+                selectors={"torneo": torneo, "random_state": random_state},
+                result=_result(metrics),
+                output_path=output_path,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("plus-minus-player")
+    def analyze_plus_minus_player_cmd(
+        ctx: typer.Context,
+        jugador: Annotated[str, typer.Option("--jugador")],
+        model: Annotated[Path, typer.Option("--model")],
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+    ) -> None:
+        """Query one player's plus-minus rating from a JSON model artefact."""
+        _reject_plus_minus_match_filters(
+            equipo=equipo, partido=partido, rival=rival, fecha=fecha
+        )
+        if torneo:
+            raise ValueError(
+                "plus-minus-player does not recut by --torneo (alcance); "
+                "the fitted model already has a scope"
+            )
+        from lpf.analytics import PlusMinusModel, analyze_plus_minus_player
+
+        payload = json.loads(Path(model).read_text(encoding="utf-8"))
+        fitted = PlusMinusModel.from_dict(payload)
+        row = analyze_plus_minus_player(jugador, model=fitted)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze plus-minus-player",
+                selectors={"jugador": jugador, "model": str(model)},
+                result=_result(row),
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("plus-minus-ranking")
+    def analyze_plus_minus_ranking_cmd(
+        ctx: typer.Context,
+        model: Annotated[Path, typer.Option("--model")],
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+    ) -> None:
+        """List publicable plus-minus ratings for the whole fitted model."""
+        _reject_plus_minus_match_filters(
+            equipo=equipo, partido=partido, rival=rival, fecha=fecha
+        )
+        if torneo:
+            raise ValueError(
+                "plus-minus-ranking does not recut by --torneo (alcance); "
+                "the fitted model already has a scope"
+            )
+        from lpf.analytics import PlusMinusModel, analyze_plus_minus_ranking
+
+        payload = json.loads(Path(model).read_text(encoding="utf-8"))
+        fitted = PlusMinusModel.from_dict(payload)
+        table = analyze_plus_minus_ranking(model=fitted)
+        output_path = (
+            _persist_plus_minus_ranking_csv(table, output) if output is not None else None
+        )
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze plus-minus-ranking",
+                selectors={"model": str(model)},
+                result=_result(table),
                 output_path=output_path,
             ),
         )

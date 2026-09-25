@@ -94,6 +94,50 @@ class XGModelMetricsDict(TypedDict):
 
 ---
 
+## Plus-minus
+
+Método: [`plus_minus.md`](plus_minus.md).
+
+```python
+class PlusMinusFitMetricsDict(TypedDict):
+    n_matches: int
+    n_segments: int
+    n_players: int
+    n_excluded_incomplete: int
+    lambda_: float
+    lambda_search: str  # "bayesian" | "skipped_small_sample"
+    lambda_domain: tuple[float, float]
+    val_mse: float | None
+    home_advantage: float
+    coverage: CoverageSummary
+
+class PlusMinusPlayerDict(TypedDict):
+    jugador_id: str
+    jugador_name: str
+    rating: float
+    minutes: float
+    publicable: bool
+    scope: str
+    lambda_: float
+    coverage: CoverageSummary
+
+class PlusMinusRankingRowDict(TypedDict):
+    jugador_id: str
+    jugador_name: str
+    rating: float
+    minutes: float
+
+class PlusMinusRankingDict(TypedDict):
+    scope: str
+    n_publicable: int
+    rows: list[PlusMinusRankingRowDict]
+    coverage: CoverageSummary
+```
+
+`PlusMinusModel` is the frozen fit artefact (coefficients JSON, not a sklearn estimator).
+
+---
+
 ## `RadarStatsDict`
 
 Retorno de [`analyze_radar`](analyze_radar.md).

@@ -6,7 +6,16 @@ from typing import Literal
 
 from lpf.analytics.analysis.base import BaseAnalyzer
 
-AnalyzerKind = Literal["shots", "passes", "network", "heatmap", "xg", "radar", "player_radar"]
+AnalyzerKind = Literal[
+    "shots",
+    "passes",
+    "network",
+    "heatmap",
+    "xg",
+    "radar",
+    "player_radar",
+    "plus_minus",
+]
 
 
 class AnalyzerFactory:
@@ -51,5 +60,9 @@ class AnalyzerFactory:
             from lpf.analytics.analysis.player_radar import PlayerRadarAnalyzer
 
             return PlayerRadarAnalyzer()
+        if kind == "plus_minus":
+            from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
+
+            return PlusMinusAnalyzer()
 
         raise ValueError(f"Unknown analyzer kind: {kind}")
