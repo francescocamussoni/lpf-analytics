@@ -1,4 +1,4 @@
-"""``lpf scrape`` commands: discover, run, status.
+"""``lpf scrape`` commands: discover, events, status, support ingest, full.
 
 Domain imports (``lpf.scraping.*``) happen inside each command so that
 ``import lpf.cli.scraping`` does not pull Playwright.  Selector flags are
@@ -7,6 +7,7 @@ Domain imports (``lpf.scraping.*``) happen inside each command so that
 
 import signal
 import threading
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -97,12 +98,50 @@ def _support_run_status(*, ok: bool, had_failures: bool, aborted: bool) -> str:
     return "failed"
 
 
+@dataclass
+class StepOutcome:
+    """Result of one scrape step, without emitting an envelope or exiting."""
+
+    exit_code: int
+    result: dict[str, Any] = field(default_factory=dict)
+    envelope_status: str = "ok"
+    emit_envelope: bool = True
+    selectors: dict[str, Any] | None = None
+    data_root: DataRootResolution | None = None
+
+
+def _exit_code_from_typer(exc: typer.Exit) -> int:
+    code = getattr(exc, "exit_code", None)
+    if code is None:
+        code = getattr(exc, "code", 1)
+    return int(code) if code is not None else 1
+
+
+def _emit_outcome(ctx: typer.Context, command: str, outcome: StepOutcome) -> None:
+    if not outcome.emit_envelope or outcome.data_root is None:
+        return
+    _emit(
+        ctx,
+        build_envelope(
+            command=command,
+            status=outcome.envelope_status,
+            data_root=outcome.data_root,
+            selectors=outcome.selectors or {},
+            result=outcome.result,
+        ),
+    )
+
+
+def _step_entry(outcome: StepOutcome) -> dict[str, Any]:
+    body = dict(outcome.result)
+    body["exit_code"] = outcome.exit_code
+    return body
+
+
 def _finish_support_command(
-    ctx: typer.Context,
     settings: Any,
     *,
     kind: str,
-    command: str,
     torneo: str | None,
     run_status: str,
     result_body: dict[str, Any],
@@ -111,7 +150,8 @@ def _finish_support_command(
     started_at: datetime,
     aborted: bool,
     success: bool,
-) -> None:
+    selectors: dict[str, Any] | None = None,
+) -> StepOutcome:
     from lpf.scraping.report.support_report import new_support_run_id, write_support_report
 
     finished_at = datetime.now(UTC)
@@ -132,22 +172,16 @@ def _finish_support_command(
     body["run_status"] = run_status
     body["report_path"] = str(report_path)
     envelope_status = "error" if run_status in {"failed", "aborted"} and not success else "ok"
-    _emit(
-        ctx,
-        build_envelope(
-            command=command,
-            status=envelope_status,
-            data_root=_data_root(settings),
-            selectors={"torneo": torneo},
-            result=body,
-        ),
+    return StepOutcome(
+        exit_code=1 if aborted or not success else 0,
+        result=body,
+        envelope_status=envelope_status,
+        selectors=selectors if selectors is not None else {"torneo": torneo},
+        data_root=_data_root(settings),
     )
-    if aborted or not success:
-        raise typer.Exit(code=1)
-    raise typer.Exit(code=0)
 
 
-def _run_full_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any, list[tuple[str, ...]], Any, bool]:
+def _run_events_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any, list[tuple[str, ...]], Any, bool]:
     from lpf.scraping.capture.process import process_pending_matches
     from lpf.scraping.catalog.models import RunCounters, RunStatus
     from lpf.scraping.discover.browser import DiscoveryBrowserError
@@ -226,8 +260,577 @@ def _run_full_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any, l
     return counters, errors, status, aborted
 
 
+def run_events_step(
+    ctx: typer.Context,
+    *,
+    torneo: str | None,
+    equipo: list[str] | None,
+    match_url: str | None,
+    workers: int,
+    delay: float,
+) -> StepOutcome:
+    """Capture matchevent coverage gaps. Does not emit an envelope or exit."""
+    from lpf.scraping.capture.process import (
+        ProcessOutcome,
+        _merge_perspective_stats,
+        is_match_fully_skippable,
+        match_capture_needs_fetch,
+        process_one_match,
+    )
+    from lpf.scraping.catalog.db import open_catalog
+    from lpf.scraping.catalog.models import Coverage, RunCounters, RunStatus
+    from lpf.scraping.logutil import RunLogger
+    from lpf.scraping.normalize.events import extract_match_id_from_url
+    from lpf.scraping.report.run_report import write_run_report
+
+    _abort_event.clear()
+    _install_sigint_handler()
+
+    settings = _settings(
+        ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+    )
+    catalog = open_catalog(settings)
+    run_record = catalog.start_run(
+        workers=settings.workers,
+        season_filter=settings.season,
+        team_filter=settings.team_filter,
+    )
+    logger = RunLogger(
+        settings, run_record.run_id, run_record.log_path or "logs/run.jsonl"
+    )
+
+    try:
+        settings.load_competition_rules()
+    except FileNotFoundError as exc:
+        logger.error(str(exc), phase="report", error_type="ConfigError")
+        catalog.finish_run(run_record.run_id, RunStatus.INCOMPLETE)
+        catalog.close()
+        return StepOutcome(
+            exit_code=1,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    logger.info(
+        f"Inicio de corrida {run_record.run_id} "
+        f"(workers={settings.workers}, delay={settings.delay}s)",
+        phase="report",
+    )
+
+    if match_url:
+        source_match_id = extract_match_id_from_url(match_url)
+        if not (
+            source_match_id
+            and (
+                is_match_fully_skippable(
+                    catalog, source_match_id, team_filter=settings.team_filter
+                )
+                or not match_capture_needs_fetch(
+                    catalog,
+                    settings,
+                    source_match_id,
+                    season_slug=torneo or settings.season,
+                    team_filter=settings.team_filter,
+                )
+            )
+        ):
+            emit_progress(f"FETCH {match_url}")
+        result = process_one_match(
+            catalog,
+            settings,
+            logger,
+            match_url=match_url,
+            season_slug=torneo or settings.season,
+            source_match_id=source_match_id,
+        )
+        counters = RunCounters(matches_seen=1)
+        _merge_perspective_stats(counters, result.perspective_stats)
+        if result.outcome == ProcessOutcome.SKIP:
+            counters.skipped_complete = 1
+            if result.source_match_id and not result.perspective_stats.perspectives_seen:
+                emit_progress(f"SKIP {result.source_match_id}: {result.message}")
+            run_status = RunStatus.COMPLETE
+        elif result.outcome == ProcessOutcome.OK:
+            counters.attempted = 1
+            counters.completed = 1
+            run_status = RunStatus.COMPLETE
+        else:
+            counters.attempted = 1
+            if result.coverage == Coverage.PARTIAL:
+                counters.partial = 1
+            else:
+                counters.missing = 1
+            if not result.perspective_stats.perspectives_missing:
+                emit_progress(
+                    f"FAIL {result.source_match_id or match_url}: {result.message}"
+                )
+            run_status = RunStatus.INCOMPLETE
+
+        errors: list[tuple[str, ...]] = []
+        if result.outcome == ProcessOutcome.FAIL and result.source_match_id:
+            errors.append((result.source_match_id, result.message))
+
+        finished_at = datetime.now(UTC)
+        report_path = write_run_report(
+            settings,
+            run_record,
+            status=run_status,
+            counters=counters,
+            errors=errors,
+            finished_at=finished_at,
+        )
+        catalog.finish_run(run_record.run_id, run_status, counters)
+        catalog.close()
+        return StepOutcome(
+            exit_code=0,
+            result={
+                "completed": counters.completed,
+                "skipped": counters.skipped_complete,
+                "partial": counters.partial,
+                "missing": counters.missing,
+                "report_path": str(report_path),
+            },
+            selectors={"torneo": torneo, "equipo": equipo, "partido": source_match_id},
+            data_root=_data_root(settings),
+        )
+
+    try:
+        counters, errors, run_status, aborted = _run_events_pipeline(
+            catalog, settings, logger
+        )
+    except typer.Exit as exc:
+        catalog.finish_run(run_record.run_id, RunStatus.INCOMPLETE)
+        catalog.close()
+        return StepOutcome(
+            exit_code=_exit_code_from_typer(exc),
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    finished_at = datetime.now(UTC)
+    report_path = write_run_report(
+        settings,
+        run_record,
+        status=run_status,
+        counters=counters,
+        errors=errors,
+        finished_at=finished_at,
+    )
+    catalog.finish_run(run_record.run_id, run_status, counters)
+    catalog.close()
+    return StepOutcome(
+        exit_code=1 if aborted else 0,
+        result={
+            "completed": counters.completed,
+            "skipped": counters.skipped_complete,
+            "partial": counters.partial,
+            "missing": counters.missing,
+            "report_path": str(report_path),
+            "run_status": run_status.value,
+        },
+        envelope_status="error" if aborted else "ok",
+        selectors={"torneo": torneo, "equipo": equipo},
+        data_root=_data_root(settings),
+    )
+
+
+def run_squads_step(
+    ctx: typer.Context,
+    *,
+    torneo: str | None,
+    delay: float,
+) -> StepOutcome:
+    """Capture Player Stats squads. Does not emit an envelope or exit."""
+    from lpf.scraping.capture.player_stats import SquadsCaptureError, parse_torneo_year
+    from lpf.scraping.capture.squads import SquadsRunResult, run_squads_ingest
+    from lpf.scraping.discover.browser import DiscoveryBrowserError
+
+    try:
+        parse_torneo_year(torneo)
+    except ValueError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(exit_code=2, emit_envelope=False, envelope_status="error")
+
+    settings = _settings(ctx, torneo=torneo, delay=delay)
+    try:
+        settings.load_competition_rules()
+    except FileNotFoundError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=1,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    _abort_event.clear()
+    _install_sigint_handler()
+    started_at = datetime.now(UTC)
+    aborted = False
+    result = SquadsRunResult()
+    try:
+        result = run_squads_ingest(
+            settings.data_dir,
+            settings.load_competition_rules(),
+            torneo=torneo,
+            delay=settings.delay,
+            progress=emit_progress,
+        )
+    except KeyboardInterrupt:
+        aborted = True
+        emit_progress("Abortando… (Ctrl+C)")
+    except DiscoveryBrowserError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+    except SquadsCaptureError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    aborted = aborted or _abort_event.is_set()
+    written = result.years_written
+    failed = result.years_failed
+    success = bool(written)
+    errors = [
+        f"FAIL squads {item.year}: {item.error}" if item.error else f"FAIL squads {item.year}"
+        for item in result.year_results
+        if item.status != "written"
+    ]
+    if not errors and failed:
+        errors = [f"FAIL squads {year}" for year in failed]
+    run_status = _support_run_status(
+        ok=success, had_failures=bool(failed), aborted=aborted
+    )
+    return _finish_support_command(
+        settings,
+        kind="squads",
+        torneo=torneo,
+        run_status=run_status,
+        result_body={
+            "years_written": written,
+            "years_failed": failed,
+            "files": result.files,
+            "squad_count": result.squad_count,
+            "person_count": result.person_count,
+        },
+        counts={
+            "years_written": written,
+            "years_failed": failed,
+            "squad_count": result.squad_count,
+            "person_count": result.person_count,
+        },
+        errors=errors,
+        started_at=started_at,
+        aborted=aborted,
+        success=success,
+    )
+
+
+def run_crests_step(
+    ctx: typer.Context,
+    *,
+    torneo: str | None,
+    delay: float,
+    refresh: bool,
+) -> StepOutcome:
+    """Download club crests. Does not emit an envelope or exit."""
+    from lpf.scraping.capture.crests import CrestsRunResult, run_crests_ingest
+    from lpf.scraping.capture.player_stats import CrestsCaptureError, parse_torneo_year
+    from lpf.scraping.discover.browser import DiscoveryBrowserError
+
+    try:
+        parse_torneo_year(torneo)
+    except ValueError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(exit_code=2, emit_envelope=False, envelope_status="error")
+
+    settings = _settings(ctx, torneo=torneo, delay=delay)
+    try:
+        settings.load_competition_rules()
+    except FileNotFoundError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=1,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    _abort_event.clear()
+    _install_sigint_handler()
+    started_at = datetime.now(UTC)
+    aborted = False
+    result = CrestsRunResult()
+    try:
+        result = run_crests_ingest(
+            settings.data_dir,
+            settings.load_competition_rules(),
+            torneo=torneo,
+            delay=settings.delay,
+            refresh=refresh,
+            progress=emit_progress,
+        )
+    except KeyboardInterrupt:
+        aborted = True
+        emit_progress("Abortando… (Ctrl+C)")
+    except DiscoveryBrowserError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+    except CrestsCaptureError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    aborted = aborted or _abort_event.is_set()
+    success = bool(result.written or result.skipped)
+    had_failures = bool(result.failed or result.missing)
+    errors: list[str] = []
+    if result.failed:
+        errors.append(f"failed crests: {result.failed}")
+    if result.missing:
+        errors.append(f"missing crests: {result.missing}")
+    run_status = _support_run_status(
+        ok=success, had_failures=had_failures, aborted=aborted
+    )
+    return _finish_support_command(
+        settings,
+        kind="crests",
+        torneo=torneo,
+        run_status=run_status,
+        result_body={
+            "written": result.written,
+            "skipped": result.skipped,
+            "failed": result.failed,
+            "missing": result.missing,
+            "years_visited": result.years_visited,
+            "files": result.files,
+        },
+        counts={
+            "written": result.written,
+            "skipped": result.skipped,
+            "failed": result.failed,
+            "missing": result.missing,
+            "years_visited": result.years_visited,
+        },
+        errors=errors,
+        started_at=started_at,
+        aborted=aborted,
+        success=success,
+    )
+
+
+def run_birthdays_step(
+    ctx: typer.Context,
+    *,
+    torneo: str | None,
+    equipo: list[str] | None,
+    workers: int,
+    delay: float,
+) -> StepOutcome:
+    """Merge club dateOfBirth into planteles. Does not emit an envelope or exit."""
+    from lpf.scraping.capture.birthdays import BirthdaysRunResult, run_birthdays_ingest
+    from lpf.scraping.capture.player_stats import BirthdaysCaptureError, parse_torneo_year
+    from lpf.scraping.discover.browser import DiscoveryBrowserError
+
+    try:
+        parse_torneo_year(torneo)
+    except ValueError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(exit_code=2, emit_envelope=False, envelope_status="error")
+
+    settings = _settings(
+        ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+    )
+    try:
+        settings.load_competition_rules()
+    except FileNotFoundError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=1,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    _abort_event.clear()
+    _install_sigint_handler()
+    started_at = datetime.now(UTC)
+    aborted = False
+    result = BirthdaysRunResult()
+    try:
+        result = run_birthdays_ingest(
+            settings.data_dir,
+            settings.load_competition_rules(),
+            torneo=torneo,
+            team_filter=settings.team_filter,
+            workers=settings.workers,
+            delay=settings.delay,
+            progress=emit_progress,
+            abort=_abort_event,
+        )
+    except KeyboardInterrupt:
+        aborted = True
+        emit_progress("Abortando… (Ctrl+C)")
+    except DiscoveryBrowserError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+    except BirthdaysCaptureError as exc:
+        emit_progress(str(exc))
+        return StepOutcome(
+            exit_code=3,
+            emit_envelope=False,
+            envelope_status="error",
+            data_root=_data_root(settings),
+        )
+
+    aborted = aborted or _abort_event.is_set()
+    written = result.years_written
+    failed = result.years_failed
+    success = bool(written)
+    errors = [
+        f"FAIL birthdays {item.year}: {item.error}"
+        if item.error
+        else f"FAIL birthdays {item.year}"
+        for item in result.year_results
+        if item.status != "written"
+    ]
+    if not errors and failed:
+        errors = [f"FAIL birthdays {year}" for year in failed]
+    emit_progress(
+        f"birthdays with_dob={result.with_dob} without_dob={result.without_dob} "
+        f"clubs_failed={result.clubs_failed}"
+    )
+    run_status = _support_run_status(
+        ok=success, had_failures=bool(failed), aborted=aborted
+    )
+    return _finish_support_command(
+        settings,
+        kind="birthdays",
+        torneo=torneo,
+        run_status=run_status,
+        result_body={
+            "years_written": written,
+            "years_failed": failed,
+            "files": result.files,
+            "clubs_ok": result.clubs_ok,
+            "clubs_failed": result.clubs_failed,
+            "with_dob": result.with_dob,
+            "without_dob": result.without_dob,
+            "workers": settings.workers,
+        },
+        counts={
+            "years_written": written,
+            "years_failed": failed,
+            "clubs_ok": result.clubs_ok,
+            "clubs_failed": result.clubs_failed,
+            "with_dob": result.with_dob,
+            "without_dob": result.without_dob,
+            "workers": settings.workers,
+        },
+        errors=errors,
+        started_at=started_at,
+        aborted=aborted,
+        success=success,
+        selectors={"torneo": torneo, "equipo": equipo},
+    )
+
+
+def run_full_pipeline(
+    ctx: typer.Context,
+    *,
+    torneo: str | None,
+    equipo: list[str] | None,
+    workers: int,
+    delay: float,
+    refresh: bool,
+) -> tuple[StepOutcome, dict[str, Any]]:
+    """Run events → squads → birthdays → crests; stop on the first nonzero exit."""
+    settings = _settings(
+        ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+    )
+    data_root = _data_root(settings)
+    selectors = {"torneo": torneo, "equipo": equipo}
+    steps: dict[str, Any] = {}
+    sequence: list[tuple[str, Any]] = [
+        (
+            "events",
+            lambda: run_events_step(
+                ctx,
+                torneo=torneo,
+                equipo=equipo,
+                match_url=None,
+                workers=workers,
+                delay=delay,
+            ),
+        ),
+        ("squads", lambda: run_squads_step(ctx, torneo=torneo, delay=delay)),
+        (
+            "birthdays",
+            lambda: run_birthdays_step(
+                ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+            ),
+        ),
+        (
+            "crests",
+            lambda: run_crests_step(
+                ctx, torneo=torneo, delay=delay, refresh=refresh
+            ),
+        ),
+    ]
+    for name, runner in sequence:
+        emit_progress(f"full: {name}")
+        outcome = runner()
+        steps[name] = _step_entry(outcome)
+        if outcome.exit_code != 0:
+            return (
+                StepOutcome(
+                    exit_code=outcome.exit_code,
+                    result={"stopped_at": name, "steps": steps},
+                    envelope_status="error",
+                    selectors=selectors,
+                    data_root=data_root,
+                ),
+                steps,
+            )
+    return (
+        StepOutcome(
+            exit_code=0,
+            result={"stopped_at": None, "steps": steps},
+            envelope_status="ok",
+            selectors=selectors,
+            data_root=data_root,
+        ),
+        steps,
+    )
+
+
 def register_scrape_commands(scrape_app: typer.Typer) -> None:
-    """Attach discover / run / status to the ``scrape`` Typer group."""
+    """Attach discover / events / status / squads / crests / birthdays / full."""
 
     @scrape_app.command("discover")
     def discover(
@@ -322,8 +925,8 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         )
         raise typer.Exit(code=0)
 
-    @scrape_app.command("run")
-    def run(
+    @scrape_app.command("events")
+    def events(
         ctx: typer.Context,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         equipo: Annotated[
@@ -334,169 +937,17 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         workers: Annotated[int, typer.Option("--workers")] = 2,
         delay: Annotated[float, typer.Option("--delay")] = 2.0,
     ) -> None:
-        """Capture coverage gaps incrementally."""
-        from lpf.scraping.capture.process import (
-            ProcessOutcome,
-            _merge_perspective_stats,
-            is_match_fully_skippable,
-            match_capture_needs_fetch,
-            process_one_match,
-        )
-        from lpf.scraping.catalog.db import open_catalog
-        from lpf.scraping.catalog.models import Coverage, RunCounters, RunStatus
-        from lpf.scraping.logutil import RunLogger
-        from lpf.scraping.normalize.events import extract_match_id_from_url
-        from lpf.scraping.report.run_report import write_run_report
-
-        _abort_event.clear()
-        _install_sigint_handler()
-
-        settings = _settings(
-            ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
-        )
-        catalog = open_catalog(settings)
-        run_record = catalog.start_run(
-            workers=settings.workers,
-            season_filter=settings.season,
-            team_filter=settings.team_filter,
-        )
-        logger = RunLogger(
-            settings, run_record.run_id, run_record.log_path or "logs/run.jsonl"
-        )
-
-        try:
-            settings.load_competition_rules()
-        except FileNotFoundError as exc:
-            logger.error(str(exc), phase="report", error_type="ConfigError")
-            catalog.finish_run(run_record.run_id, RunStatus.INCOMPLETE)
-            catalog.close()
-            raise typer.Exit(code=1) from exc
-
-        logger.info(
-            f"Inicio de corrida {run_record.run_id} "
-            f"(workers={settings.workers}, delay={settings.delay}s)",
-            phase="report",
-        )
-
-        if match_url:
-            source_match_id = extract_match_id_from_url(match_url)
-            if not (
-                source_match_id
-                and (
-                    is_match_fully_skippable(
-                        catalog, source_match_id, team_filter=settings.team_filter
-                    )
-                    or not match_capture_needs_fetch(
-                        catalog,
-                        settings,
-                        source_match_id,
-                        season_slug=torneo or settings.season,
-                        team_filter=settings.team_filter,
-                    )
-                )
-            ):
-                emit_progress(f"FETCH {match_url}")
-            result = process_one_match(
-                catalog,
-                settings,
-                logger,
-                match_url=match_url,
-                season_slug=torneo or settings.season,
-                source_match_id=source_match_id,
-            )
-            counters = RunCounters(matches_seen=1)
-            _merge_perspective_stats(counters, result.perspective_stats)
-            if result.outcome == ProcessOutcome.SKIP:
-                counters.skipped_complete = 1
-                if result.source_match_id and not result.perspective_stats.perspectives_seen:
-                    emit_progress(f"SKIP {result.source_match_id}: {result.message}")
-                run_status = RunStatus.COMPLETE
-            elif result.outcome == ProcessOutcome.OK:
-                counters.attempted = 1
-                counters.completed = 1
-                run_status = RunStatus.COMPLETE
-            else:
-                counters.attempted = 1
-                if result.coverage == Coverage.PARTIAL:
-                    counters.partial = 1
-                else:
-                    counters.missing = 1
-                if not result.perspective_stats.perspectives_missing:
-                    emit_progress(
-                        f"FAIL {result.source_match_id or match_url}: {result.message}"
-                    )
-                run_status = RunStatus.INCOMPLETE
-
-            errors: list[tuple[str, ...]] = []
-            if result.outcome == ProcessOutcome.FAIL and result.source_match_id:
-                errors.append((result.source_match_id, result.message))
-
-            finished_at = datetime.now(UTC)
-            report_path = write_run_report(
-                settings,
-                run_record,
-                status=run_status,
-                counters=counters,
-                errors=errors,
-                finished_at=finished_at,
-            )
-            catalog.finish_run(run_record.run_id, run_status, counters)
-            catalog.close()
-            _emit(
-                ctx,
-                build_envelope(
-                    command="scrape run",
-                    data_root=_data_root(settings),
-                    selectors={"torneo": torneo, "equipo": equipo, "partido": source_match_id},
-                    result={
-                        "completed": counters.completed,
-                        "skipped": counters.skipped_complete,
-                        "partial": counters.partial,
-                        "missing": counters.missing,
-                        "report_path": str(report_path),
-                    },
-                ),
-            )
-            raise typer.Exit(code=0)
-
-        try:
-            counters, errors, run_status, aborted = _run_full_pipeline(
-                catalog, settings, logger
-            )
-        except typer.Exit:
-            catalog.finish_run(run_record.run_id, RunStatus.INCOMPLETE)
-            catalog.close()
-            raise
-
-        finished_at = datetime.now(UTC)
-        report_path = write_run_report(
-            settings,
-            run_record,
-            status=run_status,
-            counters=counters,
-            errors=errors,
-            finished_at=finished_at,
-        )
-        catalog.finish_run(run_record.run_id, run_status, counters)
-        catalog.close()
-
-        _emit(
+        """Capture match-event coverage gaps incrementally."""
+        outcome = run_events_step(
             ctx,
-            build_envelope(
-                command="scrape run",
-                data_root=_data_root(settings),
-                selectors={"torneo": torneo, "equipo": equipo},
-                result={
-                    "completed": counters.completed,
-                    "skipped": counters.skipped_complete,
-                    "partial": counters.partial,
-                    "missing": counters.missing,
-                    "report_path": str(report_path),
-                    "run_status": run_status.value,
-                },
-            ),
+            torneo=torneo,
+            equipo=equipo,
+            match_url=match_url,
+            workers=workers,
+            delay=delay,
         )
-        raise typer.Exit(code=1 if aborted else 0)
+        _emit_outcome(ctx, "scrape events", outcome)
+        raise typer.Exit(code=outcome.exit_code)
 
     @scrape_app.command("status")
     def status(
@@ -554,85 +1005,9 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         delay: Annotated[float, typer.Option("--delay")] = 2.0,
     ) -> None:
         """Capture Player Stats squads feeds into players/players_{year}.json."""
-        from lpf.scraping.capture.player_stats import SquadsCaptureError, parse_torneo_year
-        from lpf.scraping.capture.squads import SquadsRunResult, run_squads_ingest
-        from lpf.scraping.discover.browser import DiscoveryBrowserError
-
-        try:
-            parse_torneo_year(torneo)
-        except ValueError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=2) from exc
-
-        settings = _settings(ctx, torneo=torneo, delay=delay)
-        try:
-            settings.load_competition_rules()
-        except FileNotFoundError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=1) from exc
-
-        _abort_event.clear()
-        _install_sigint_handler()
-        started_at = datetime.now(UTC)
-        aborted = False
-        result = SquadsRunResult()
-        try:
-            result = run_squads_ingest(
-                settings.data_dir,
-                settings.load_competition_rules(),
-                torneo=torneo,
-                delay=settings.delay,
-                progress=emit_progress,
-            )
-        except KeyboardInterrupt:
-            aborted = True
-            emit_progress("Abortando… (Ctrl+C)")
-        except DiscoveryBrowserError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=3) from exc
-        except SquadsCaptureError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=3) from exc
-
-        aborted = aborted or _abort_event.is_set()
-        written = result.years_written
-        failed = result.years_failed
-        success = bool(written)
-        errors = [
-            f"FAIL squads {item.year}: {item.error}" if item.error else f"FAIL squads {item.year}"
-            for item in result.year_results
-            if item.status != "written"
-        ]
-        if not errors and failed:
-            errors = [f"FAIL squads {year}" for year in failed]
-        run_status = _support_run_status(
-            ok=success, had_failures=bool(failed), aborted=aborted
-        )
-        _finish_support_command(
-            ctx,
-            settings,
-            kind="squads",
-            command="scrape squads",
-            torneo=torneo,
-            run_status=run_status,
-            result_body={
-                "years_written": written,
-                "years_failed": failed,
-                "files": result.files,
-                "squad_count": result.squad_count,
-                "person_count": result.person_count,
-            },
-            counts={
-                "years_written": written,
-                "years_failed": failed,
-                "squad_count": result.squad_count,
-                "person_count": result.person_count,
-            },
-            errors=errors,
-            started_at=started_at,
-            aborted=aborted,
-            success=success,
-        )
+        outcome = run_squads_step(ctx, torneo=torneo, delay=delay)
+        _emit_outcome(ctx, "scrape squads", outcome)
+        raise typer.Exit(code=outcome.exit_code)
 
     @scrape_app.command("crests")
     def crests(
@@ -642,82 +1017,49 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         refresh: Annotated[bool, typer.Option("--refresh")] = False,
     ) -> None:
         """Download club crests from Player Stats into crests/{slug}.{ext}."""
-        from lpf.scraping.capture.crests import CrestsRunResult, run_crests_ingest
-        from lpf.scraping.capture.player_stats import CrestsCaptureError, parse_torneo_year
-        from lpf.scraping.discover.browser import DiscoveryBrowserError
+        outcome = run_crests_step(ctx, torneo=torneo, delay=delay, refresh=refresh)
+        _emit_outcome(ctx, "scrape crests", outcome)
+        raise typer.Exit(code=outcome.exit_code)
 
-        try:
-            parse_torneo_year(torneo)
-        except ValueError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=2) from exc
-
-        settings = _settings(ctx, torneo=torneo, delay=delay)
-        try:
-            settings.load_competition_rules()
-        except FileNotFoundError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=1) from exc
-
-        _abort_event.clear()
-        _install_sigint_handler()
-        started_at = datetime.now(UTC)
-        aborted = False
-        result = CrestsRunResult()
-        try:
-            result = run_crests_ingest(
-                settings.data_dir,
-                settings.load_competition_rules(),
-                torneo=torneo,
-                delay=settings.delay,
-                refresh=refresh,
-                progress=emit_progress,
-            )
-        except KeyboardInterrupt:
-            aborted = True
-            emit_progress("Abortando… (Ctrl+C)")
-        except DiscoveryBrowserError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=3) from exc
-        except CrestsCaptureError as exc:
-            emit_progress(str(exc))
-            raise typer.Exit(code=3) from exc
-
-        aborted = aborted or _abort_event.is_set()
-        success = bool(result.written or result.skipped)
-        had_failures = bool(result.failed or result.missing)
-        errors: list[str] = []
-        if result.failed:
-            errors.append(f"failed crests: {result.failed}")
-        if result.missing:
-            errors.append(f"missing crests: {result.missing}")
-        run_status = _support_run_status(
-            ok=success, had_failures=had_failures, aborted=aborted
+    @scrape_app.command("birthdays")
+    def birthdays(
+        ctx: typer.Context,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        equipo: Annotated[
+            list[str] | None,
+            typer.Option("--equipo", help="Team slug (repeatable)"),
+        ] = None,
+        workers: Annotated[int, typer.Option("--workers")] = 2,
+        delay: Annotated[float, typer.Option("--delay")] = 2.0,
+    ) -> None:
+        """Enrich players_{year}.json with dateOfBirth from club Teams feeds."""
+        outcome = run_birthdays_step(
+            ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
         )
-        _finish_support_command(
+        _emit_outcome(ctx, "scrape birthdays", outcome)
+        raise typer.Exit(code=outcome.exit_code)
+
+    @scrape_app.command("full")
+    def full(
+        ctx: typer.Context,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        equipo: Annotated[
+            list[str] | None,
+            typer.Option("--equipo", help="Team slug (repeatable)"),
+        ] = None,
+        workers: Annotated[int, typer.Option("--workers")] = 2,
+        delay: Annotated[float, typer.Option("--delay")] = 2.0,
+        refresh: Annotated[bool, typer.Option("--refresh")] = False,
+    ) -> None:
+        """Run events, then squads, birthdays and crests; stop on the first failure."""
+        outcome, _steps = run_full_pipeline(
             ctx,
-            settings,
-            kind="crests",
-            command="scrape crests",
             torneo=torneo,
-            run_status=run_status,
-            result_body={
-                "written": result.written,
-                "skipped": result.skipped,
-                "failed": result.failed,
-                "missing": result.missing,
-                "years_visited": result.years_visited,
-                "files": result.files,
-            },
-            counts={
-                "written": result.written,
-                "skipped": result.skipped,
-                "failed": result.failed,
-                "missing": result.missing,
-                "years_visited": result.years_visited,
-            },
-            errors=errors,
-            started_at=started_at,
-            aborted=aborted,
-            success=success,
+            equipo=equipo,
+            workers=workers,
+            delay=delay,
+            refresh=refresh,
         )
+        _emit_outcome(ctx, "scrape full", outcome)
+        raise typer.Exit(code=outcome.exit_code)
+

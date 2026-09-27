@@ -47,7 +47,7 @@ El extra `scraping` usa Playwright. Tras instalarlo, bajá el navegador **una ve
 playwright install chromium
 ```
 
-Sin Chromium, `lpf scrape discover` y `lpf scrape run` fallan al abrir el navegador (código de
+Sin Chromium, `lpf scrape discover` y `lpf scrape events` fallan al abrir el navegador (código de
 salida 3). `lpf scrape status` y todo `lpf analyze` no lo necesitan.
 
 No hace falta instalar Chromium si solo usás el extra `analytics`.

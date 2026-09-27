@@ -112,7 +112,7 @@ def test_scrape_run_json_keeps_progress_off_stdout(
                 "--data-dir",
                 str(tmp_path / "data"),
                 "scrape",
-                "run",
+                "events",
                 "--match-url",
                 _MATCH_URL,
             ]
@@ -120,7 +120,7 @@ def test_scrape_run_json_keeps_progress_off_stdout(
     assert excinfo.value.code == 0
     captured = capsys.readouterr()
     payload = json.loads(captured.out)
-    assert payload["command"] == "scrape run"
+    assert payload["command"] == "scrape events"
     assert "FETCH" not in captured.out
     assert "SKIP" not in captured.out
     assert f"FETCH {_MATCH_URL}" in captured.err
@@ -152,7 +152,7 @@ def test_scrape_run_fail_goes_to_stderr(
                 "--data-dir",
                 str(tmp_path / "data"),
                 "scrape",
-                "run",
+                "events",
                 "--match-url",
                 _MATCH_URL,
             ]

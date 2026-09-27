@@ -31,7 +31,11 @@ def write_support_report(
     """Write ``reports/{run_id}.md`` for a planteles or escudos batch."""
     report_path = data_root / "reports" / f"{run_id}.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    title = "Planteles (squads)" if kind == "squads" else "Escudos (crests)"
+    title = {
+        "squads": "Planteles (squads)",
+        "crests": "Escudos (crests)",
+        "birthdays": "Fechas de nacimiento (birthdays)",
+    }.get(kind, kind)
     lines = [
         f"# Corrida de apoyo {run_id}",
         "",
@@ -67,8 +71,10 @@ def write_support_report(
             "## Nota",
             "",
             (
-                "Planteles: feed `soccerdata/squads`. Escudos: imágenes de club "
-                "en Player Stats (no ranking de goles, no screenshot de página)."
+                "Planteles: feed `soccerdata/squads` de Player Stats. "
+                "Escudos: imágenes de club. "
+                "Fechas: feed `soccerdata/squads` de ficha de club (Teams); "
+                "solo `dateOfBirth`, sin edad derivada."
             ),
             "",
         ]

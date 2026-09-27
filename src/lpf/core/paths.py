@@ -6,7 +6,7 @@ Layout
 
     {data_root}/events/{torneo}/{team}/{rival}/{fecha}/{match_id}.events.json
     {data_root}/raw/{torneo}/{team}/{rival}/{fecha}/{match_id}.matchevent.json
-    {data_root}/players/players_{year}.json   ← written by scrape squads; read by analytics
+    {data_root}/players/players_{year}.json   ← scrape squads (+ scrape birthdays dates)
     {data_root}/crests/{team-slug}.{ext}      ← written by scrape crests
     {data_root}/catalog.sqlite                ← private to the scraping domain
     {data_root}/logs/                         ← private to the scraping domain
@@ -66,9 +66,9 @@ def raw_dir(data_root: Path) -> Path:
 def players_dir(data_root: Path) -> Path:
     """Return the ``players/`` directory for *data_root*.
 
-    Written by ``lpf scrape squads`` as ``players_{year}.json``. Analytics
-    reads the same files for name and team-id resolution and MUST NOT write
-    them.
+    Written by ``lpf scrape squads`` as ``players_{year}.json``. ``lpf scrape
+    birthdays`` enriches the same files with ``dateOfBirth``. Analytics reads
+    them for name and team-id resolution and MUST NOT write them.
     """
     return data_root / "players"
 
@@ -163,6 +163,8 @@ def raw_path(
 
 def players_file(data_root: Path, year: int | str) -> Path:
     """Return the players file path for the given *year*.
+
+    Produced by ``scrape squads`` and enriched in place by ``scrape birthdays``.
 
     Returns
     -------

@@ -37,6 +37,32 @@ def test_squads_support_report_lists_years_and_status(tmp_path: Path) -> None:
     assert "FAIL squads 2025" in text
 
 
+def test_birthdays_support_report_lists_coverage(tmp_path: Path) -> None:
+    path = write_support_report(
+        tmp_path,
+        kind="birthdays",
+        run_id="birthdays-test",
+        run_status="complete",
+        torneo="2025",
+        delay=2.0,
+        started_at=datetime(2026, 9, 25, tzinfo=UTC),
+        finished_at=datetime(2026, 9, 25, 1, tzinfo=UTC),
+        counts={
+            "years_written": [2025],
+            "years_failed": [],
+            "with_dob": 8,
+            "without_dob": 2,
+            "clubs_failed": 1,
+        },
+    )
+    text = path.read_text(encoding="utf-8")
+    assert "Fechas de nacimiento" in text
+    assert "| with_dob | 8 |" in text
+    assert "| without_dob | 2 |" in text
+    assert "dateOfBirth" in text
+    assert "event-by-event" in text
+
+
 def test_crests_support_report_lists_crest_counters(tmp_path: Path) -> None:
     path = write_support_report(
         tmp_path,

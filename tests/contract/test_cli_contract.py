@@ -62,8 +62,39 @@ class TestCliGroups:
 
     def test_scrape_help_lists_subcommands(self) -> None:
         text = _help_text("scrape", "--help")
-        for command in ("discover", "run", "status", "squads", "crests"):
+        for command in ("discover", "events", "status", "squads", "crests", "birthdays", "full"):
             assert command in text, f"scrape subcommand {command} missing from help"
+
+    def test_scrape_run_is_gone(self) -> None:
+        result = _run("scrape", "run", "--help")
+        assert result.returncode != 0
+
+    def test_scrape_events_help_has_match_url(self) -> None:
+        text = _help_text("scrape", "events", "--help")
+        assert "--torneo" in text
+        assert "--equipo" in text
+        assert "--match-url" in text
+        assert "--workers" in text
+        assert "--delay" in text
+        assert "--season" not in text
+
+    def test_scrape_full_help_has_union_flags_not_match_url(self) -> None:
+        text = _help_text("scrape", "full", "--help")
+        assert "--torneo" in text
+        assert "--equipo" in text
+        assert "--workers" in text
+        assert "--delay" in text
+        assert "--refresh" in text
+        assert "--match-url" not in text
+        assert "--season" not in text
+
+    def test_scrape_birthdays_help_has_flags_and_not_season(self) -> None:
+        text = _help_text("scrape", "birthdays", "--help")
+        assert "--torneo" in text
+        assert "--equipo" in text
+        assert "--workers" in text
+        assert "--delay" in text
+        assert "--season" not in text
 
     def test_scrape_crests_help_has_refresh_and_not_season(self) -> None:
         text = _help_text("scrape", "crests", "--help")
@@ -111,9 +142,11 @@ class TestSelectorNames:
         for args in (
             ("--help",),
             ("scrape", "--help"),
-            ("scrape", "run", "--help"),
+            ("scrape", "events", "--help"),
+            ("scrape", "full", "--help"),
             ("scrape", "squads", "--help"),
             ("scrape", "crests", "--help"),
+            ("scrape", "birthdays", "--help"),
             ("analyze", "--help"),
             ("analyze", "shots", "--help"),
         ):
@@ -168,6 +201,9 @@ class TestExitCodes:
 
         assert exit_code_for(ConnectionError("browser timeout")) == 3
         assert exit_code_for(TimeoutError("playwright")) == 3
+        from lpf.scraping.capture.player_stats import BirthdaysCaptureError
+
+        assert exit_code_for(BirthdaysCaptureError("teams")) == 3
 
     def test_missing_extra_exits_4(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from lpf.cli.app import main

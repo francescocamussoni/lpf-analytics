@@ -1,0 +1,56 @@
+Wbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb({
+    "squad": [
+        {
+            "contestantId": "club-alpha",
+            "contestantName": "Alpha FC",
+            "contestantClubName": "Alpha",
+            "tournamentCalendarStartDate": "2025-01-23Z",
+            "person": [
+                {
+                    "id": "player-loan",
+                    "matchName": "L. Dual",
+                    "lastName": "Dual",
+                    "type": "player"
+                },
+                {
+                    "id": "player-only-alpha",
+                    "matchName": "A. Only",
+                    "lastName": "Only",
+                    "type": "player"
+                },
+                {
+                    "id": "coach-alpha",
+                    "matchName": "C. Coach",
+                    "lastName": "Coach",
+                    "type": "coach"
+                }
+            ]
+        },
+        {
+            "contestantId": "club-beta",
+            "contestantName": "Beta FC",
+            "contestantClubName": "Beta",
+            "tournamentCalendarStartDate": "2025-01-23Z",
+            "person": [
+                {
+                    "id": "player-loan",
+                    "matchName": "L. Dual",
+                    "lastName": "Dual",
+                    "type": "player"
+                },
+                {
+                    "id": "player-only-beta",
+                    "matchName": "B. Only",
+                    "lastName": "Only",
+                    "type": "player"
+                },
+                {
+                    "id": "player-gap",
+                    "matchName": "G. Gap",
+                    "lastName": "Gap",
+                    "type": "player"
+                }
+            ]
+        }
+    ]
+})

@@ -43,6 +43,10 @@ class CrestsCaptureError(SupportCaptureError):
     """Failed to capture club crest images from Player Stats HTML."""
 
 
+class BirthdaysCaptureError(SupportCaptureError):
+    """Failed to capture club ``dateOfBirth`` feeds from Teams."""
+
+
 @dataclass(frozen=True)
 class SeasonOption:
     """One Season dropdown entry on Player Stats."""
@@ -144,6 +148,14 @@ def player_stats_url_from_competition_url(url: str) -> str | None:
         return None
     slug, tournament_id = parsed
     return build_player_stats_url(slug, tournament_id)
+
+
+def teams_season_url(option: SeasonOption) -> str | None:
+    """Absolute Teams-tab URL for a Season dropdown option, if resolvable."""
+    stats = season_page_url(option)
+    if not stats:
+        return None
+    return teams_url_from_player_stats_url(stats)
 
 
 def season_page_url(option: SeasonOption) -> str | None:

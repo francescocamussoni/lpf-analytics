@@ -7,7 +7,7 @@ Raíz por defecto: `data/` en el directorio de trabajo. Se cambia con `--data-di
 data/
 ├── events/            # JSON normalizado (lo lee el análisis)
 ├── raw/               # snapshot crudo (matchevent por partido; squads/ por año)
-├── players/           # planteles JSONP — los escribe `lpf scrape squads`
+├── players/           # planteles JSONP — `scrape squads`; fechas: `scrape birthdays`
 ├── crests/            # escudos por slug — los escribe `lpf scrape crests`
 ├── catalog.sqlite     # catálogo incremental de partidos (privado de la ingesta)
 ├── logs/              # JSONL por corrida
@@ -21,14 +21,15 @@ El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador)
 
 | Ruta | Contenido | Productor |
 |------|-----------|-----------|
-| `events/` | Entrega `{match_id}.events.json` | `lpf scrape run` |
-| `raw/{torneo}/…` | Snapshot `{match_id}.matchevent.json` | `lpf scrape run` |
+| `events/` | Entrega `{match_id}.events.json` | `lpf scrape events` |
+| `raw/{torneo}/…` | Snapshot `{match_id}.matchevent.json` | `lpf scrape events` |
 | `raw/squads/` | Cuerpo crudo `players_{año}.json` del feed squads | `lpf scrape squads` |
-| `players/` | JSONP `players_{año}.json` para `PlayerRegistry` | `lpf scrape squads` |
+| `raw/squads/club/` | Payload elegido de ficha de club `{año}/{contestantId}.json` | `lpf scrape birthdays` |
+| `players/` | JSONP `players_{año}.json` para `PlayerRegistry` (`dateOfBirth` lo añade `birthdays`) | `lpf scrape squads` + `lpf scrape birthdays` |
 | `crests/` | `{slug}.{ext}` (marca del club, con transparencia si la fuente la trae) | `lpf scrape crests` |
-| `catalog.sqlite` | Partidos, perspectivas y corridas de **eventos** | `lpf scrape run` / `discover` |
+| `catalog.sqlite` | Partidos, perspectivas y corridas de **eventos** | `lpf scrape events` / `discover` |
 | `logs/` | Trazas estructuradas `{run_id}.jsonl` | scrape |
-| `reports/` | Resumen Markdown `{run_id}.md` | scrape (incl. squads/crests) |
+| `reports/` | Resumen Markdown `{run_id}.md` | scrape (incl. squads/crests/birthdays) |
 
 ### Patrón canónico
 
@@ -77,20 +78,25 @@ omitirán con un aviso al cargar.
 
 ## `players/` — planteles (apoyo)
 
-Los escribe **`lpf scrape squads`**, no `scrape run`. Son dimensión de club/jugador, no la
+Los escribe **`lpf scrape squads`**, no `scrape events`. `lpf scrape birthdays` **enriquece** el
+mismo JSONP con `dateOfBirth` observado en la ficha de club (Teams); no crea el archivo si
+no existía y no escribe `age`. Un `scrape squads` posterior pisa el plantel y las fechas se
+pierden hasta otra corrida `birthdays`. Son dimensión de club/jugador, no la
 serie de eventos del partido. El análisis solo **lee** estos archivos (nombres / ids); no los
 escribe.
 
 ```text
 players/players_{año}.json
-raw/squads/players_{año}.json    # crudo del feed; privado de ingesta
+raw/squads/players_{año}.json              # crudo del feed de Player Stats; privado de ingesta
+raw/squads/club/{año}/{contestantId}.json  # payload rico de ficha de club; no lo lee el análisis
 ```
 
 El año es el del desplegable Season en Player Stats (cuatro dígitos), no el slug completo del
 torneo. Formato de entrega: JSONP `W<hex>(…)`. `PlayerRegistry` extrae el JSON interior
 (`squad` con `contestantId` y `person[]`).
 
-Un FAIL de captura **no pisa** un `players_{año}.json` que ya estaba bien. Un éxito sí reemplaza.
+Un FAIL de captura **no pisa** un `players_{año}.json` que ya estaba bien. Un éxito de
+`squads` sí reemplaza. Un éxito de `birthdays` solo si el lote aportó ≥1 `dateOfBirth` usable.
 
 | Capacidad | Sin `players/` |
 |-----------|----------------|
@@ -116,5 +122,5 @@ canónico. Analytics lee `crests/{slug}.png` para los mapas.
 crests/{slug}.png   # ej. rosario-central.png  (igual que events/.../rosario-central/)
 ```
 
-`scrape run` no escribe `players/` ni `crests/`. No versionar el corpus: `data/` está en
+`scrape events` no escribe `players/` ni `crests/` ni fechas de club. No versionar el corpus: `data/` está en
 `.gitignore` (salvo `data/.gitkeep`).

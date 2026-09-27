@@ -56,7 +56,7 @@ def test_analyze_without_analytics_extra_exits_4(
 def test_missing_extra_message_goes_to_stderr_not_stdout(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _run_main(monkeypatch, ["scrape", "run"], installed=set())
+    _run_main(monkeypatch, ["scrape", "events"], installed=set())
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err != ""

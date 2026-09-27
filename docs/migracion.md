@@ -39,7 +39,7 @@ Los `analyze_*` públicos devuelven stats (sin figuras). El mapa de tiros nuevo 
 | Antes | Ahora |
 |-------|--------|
 | `events-scrapper discover` | `lpf scrape discover` |
-| `events-scrapper run` | `lpf scrape run` |
+| `events-scrapper run` | `lpf scrape events` (antes también `lpf scrape run`) |
 | `events-scrapper status` | `lpf scrape status` |
 | `events-scrapper version` | `lpf --version` |
 | `--season` | `--torneo` |
@@ -51,7 +51,7 @@ Los `analyze_*` públicos devuelven stats (sin figuras). El mapa de tiros nuevo 
 events-scrapper run --season liga-profesional-argentina-2026 --team rosario-central
 
 # Ahora
-lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central
+lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central
 ```
 
 ## CLI de análisis

@@ -2,7 +2,7 @@
 
 Fixture-backed cases always run.  Scenario 4 against a live Liga Profesional
 tree is skipped unless ``LPF_DATA_ROOT`` points at that corpus.  Live
-``scrape run`` is not invoked (network); the collect step is the canonical
+``scrape events`` is not invoked (network); the collect step is the canonical
 events layout scrape would have written.
 """
 

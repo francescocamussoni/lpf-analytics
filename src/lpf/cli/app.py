@@ -84,6 +84,7 @@ _SOURCE_TYPE_NAMES = frozenset(
         "SupportCaptureError",
         "SquadsCaptureError",
         "CrestsCaptureError",
+        "BirthdaysCaptureError",
     }
 )
 _SCOPE_FRAGMENTS = (

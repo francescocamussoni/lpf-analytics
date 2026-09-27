@@ -1,0 +1,20 @@
+{
+    "squad": [
+        {
+            "contestantId": "club-alpha",
+            "contestantName": "Alpha FC",
+            "person": [
+                {
+                    "id": "player-loan",
+                    "matchName": "L. Dual",
+                    "type": "player"
+                },
+                {
+                    "id": "player-only-alpha",
+                    "matchName": "A. Only",
+                    "type": "player"
+                }
+            ]
+        }
+    ]
+}

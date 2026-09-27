@@ -5,7 +5,7 @@ ingestion would write them) and analysis reads them via ``LPF_DATA_ROOT``
 with no extra path flags.
 
 The real-corpus variant is skipped unless ``LPF_DATA_ROOT`` points at a tree
-with events.  Live ``scrape run`` is not invoked here (network); T053 covers
+with events.  Live ``scrape events`` is not invoked here (network); T053 covers
 scenario 4 against a live tree when present.
 """
 

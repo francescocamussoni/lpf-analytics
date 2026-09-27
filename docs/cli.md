@@ -51,12 +51,12 @@ lpf scrape discover [--torneo SLUG] [--equipo SLUG]
 
 `--equipo` repetible filtra qué partidos se upsertan en el catálogo.
 
-### `run`
+### `events`
 
-Captura incremental: discover → huecos → feed `matchevent`.
+Captura incremental: discover → huecos → feed `matchevent`. (Antes: `lpf scrape run`.)
 
 ```powershell
-lpf scrape run [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [--delay SEG]
+lpf scrape events [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [--delay SEG]
 ```
 
 | Opción | Default | Descripción |
@@ -73,7 +73,8 @@ lpf scrape run [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [
 - Con dos `--equipo` del mismo partido: ambas perspectivas en una sola captura.
 - Idempotencia: una perspectiva `complete` no vuelve a descargar el feed.
 
-`run` no captura planteles ni escudos. Esas son acciones de apoyo aparte (`squads`, `crests`).
+`events` no captura planteles, fechas de club ni escudos. Esas son acciones de apoyo aparte
+(`squads`, `birthdays`, `crests`) o el compositor `scrape full`.
 
 Progreso en stderr: `SKIP`, `FETCH`, `OK`, `COPY` o `FAIL` con `match_id` y `team/rival`.
 
@@ -102,7 +103,7 @@ lpf scrape squads [--torneo SLUG_O_AÑO] [--delay SEG]
 | `--delay` | `2.0` | Pausa entre cambios de temporada |
 
 `--torneo` sin un año de cuatro dígitos sale **2**. Un FAIL de un año no pisa un JSON previo
-bueno. `scrape run` no dispara esta acción.
+bueno. `scrape events` no dispara esta acción.
 
 Progreso stderr: `FETCH` / `OK` / `FAIL squads {año}`.
 
@@ -123,6 +124,51 @@ lpf scrape crests [--torneo SLUG_O_AÑO] [--delay SEG] [--refresh]
 | `--refresh` | off | Pisa escudos ya presentes; sin él, `SKIP` si el archivo existe |
 
 Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
+
+### `birthdays`
+
+Ingesta de **apoyo** (tercer paso; no event-by-event): abre la pestaña Teams de cada Season,
+recorre las fichas de club e intercepta el feed `soccerdata/squads` **de club** (el que trae
+`dateOfBirth`). Enriquece in-place `players/players_{año}.json` que ya escribió `scrape squads`.
+No crea planteles nuevos, no escribe `age`, no inventa fechas, no toca `events/`.
+
+El flujo operativo es **tres pasos**: `scrape events` (eventos) → `scrape squads` (plantel) →
+`scrape birthdays` (fechas). Un `scrape squads` posterior **puede pisar** el JSON y borrar las
+fechas; hace falta volver a correr `birthdays`. `scrape events` / `squads` / `crests` no disparan
+esta acción. Para encadenarlos: `lpf scrape full`.
+
+```powershell
+lpf scrape birthdays [--torneo SLUG_O_AÑO] [--equipo SLUG] [--workers N] [--delay SEG]
+```
+
+| Opción | Default | Descripción |
+|--------|---------|-------------|
+| `--torneo` | todas las Season del desplegable | Igual que `squads` |
+| `--equipo` | todos los clubes del listado Teams | Slug de carpeta de eventos; repetible |
+| `--workers` | `2` (tope efectivo 4) | Paralelismo de fichas de club |
+| `--delay` | `2.0` | Pausa mínima entre arranques de ficha; también entre temporadas |
+
+`--torneo` sin un año de cuatro dígitos sale **2**. Sin `players_{año}.json` esa edición FALLA
+sin abrir Teams. Cero fechas útiles → no se pisa el JSON previo. Un FAIL de un año no borra un
+JSON bueno; lote mixto (un año OK / uno FAIL) sale **0** (`run_status` incomplete).
+
+Progreso stderr: `FETCH` / `OK` / `FAIL birthdays {año}` y `FETCH` / `OK` / `FAIL club {slug}`.
+
+### `full`
+
+Pipeline: `events` → `squads` → `birthdays` → `crests`. Se corta en el **primer código de
+salida ≠ 0** (no en un FAIL parcial de partidos: `events` incomplete sigue saliendo 0).
+
+```powershell
+lpf scrape full [--torneo SLUG] [--equipo SLUG] [--workers N] [--delay SEG] [--refresh]
+```
+
+`--equipo` solo aplica a `events` y `birthdays`. `squads` y `crests` siguen siendo de toda la
+liga. `--workers` aplica a partidos y a fichas de club (tope efectivo 4 en birthdays).
+`--refresh` solo a crests. No hay `--match-url`.
+
+Con `--json`: un envelope `command: "scrape full"`, `result.stopped_at` (paso que cortó, o
+`null`) y `result.steps` con el resultado de cada paso **ejecutado**.
 
 ## `lpf analyze`
 
@@ -184,6 +230,7 @@ El mensaje de error de raíz de datos incluye la ruta resuelta y el origen (`exp
 ```powershell
 lpf --json scrape status
 lpf --json scrape squads --torneo 2026
+lpf --json scrape birthdays --torneo 2025 --workers 4
 lpf --json analyze radar --torneo liga-profesional-argentina-2026
 lpf --json analyze player-radar --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Malcorra"
 ```
@@ -203,16 +250,20 @@ también `kind`, `bins_x` y `bins_y` (en `result`, no en `selectors`). En
 
 ```powershell
 # Un club
-lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
+lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
 
 # Ambos clubes de un partido
-lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --equipo banfield
+lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --equipo banfield
 
 # Liga completa (espejos automáticos)
-lpf scrape run --torneo liga-profesional-argentina-2026 --workers 2 --delay 2
+lpf scrape events --torneo liga-profesional-argentina-2026 --workers 2 --delay 2
 
-# Planteles y escudos (apoyo; no sustituyen scrape run)
+# Pipeline completo (events → squads → birthdays → crests)
+lpf scrape full --workers 4
+
+# Planteles, fechas de nacimiento y escudos por separado
 lpf scrape squads
+lpf scrape birthdays --workers 4
 lpf scrape crests
 
 # Análisis sin repetir la ruta (usa LPF_DATA_ROOT o ./data)

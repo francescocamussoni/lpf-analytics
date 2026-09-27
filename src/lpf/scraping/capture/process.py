@@ -615,7 +615,7 @@ def process_pending_matches(
         return result
 
     limiter = _RateLimiter(settings.delay)
-    workers = max(1, min(4, settings.workers))
+    workers = max(1, min(12, settings.workers))
     abort = abort_event or threading.Event()
 
     def _work(row: dict[str, Any]) -> ProcessResult:

@@ -49,14 +49,16 @@ data/
 │           └── {rival}/
 │               └── {YYYY-MM-DD}/
 │                   └── {partido_id}.events.json
-├── players/                 # `lpf scrape squads` (apoyo; el análisis solo lee)
+├── players/                 # `lpf scrape squads` (+ `scrape birthdays` para dateOfBirth)
 │   ├── players_2025.json
 │   └── players_2026.json
 ├── crests/                  # `lpf scrape crests` (mismo slug que events/{equipo}/)
 │   └── rosario-central.png
 └── raw/
     └── squads/              # crudo del feed planteles; no lo lee el análisis
-        └── players_2026.json
+        ├── players_2026.json
+        └── club/            # payloads de ficha (`scrape birthdays`); no lo lee el análisis
+            └── 2026/
 ```
 
 Detalle: [storage-layout.md](storage-layout.md).
@@ -82,9 +84,10 @@ resto del árbol. Para forzar recarga, reiniciá el kernel o el proceso.
 ## Checklist de primera ejecución
 
 1. `pip install -e ".[analytics]"` (o `".[all]"`)
-2. Tener `events/` bajo la raíz resuelta (recolectar con `lpf scrape run` o copiar un árbol ya
+2. Tener `events/` bajo la raíz resuelta (recolectar con `lpf scrape events` o copiar un árbol ya
    capturado). Nombres de jugador: `lpf scrape squads` (o copiar `players_{año}.json`).
-   Escudos: `lpf scrape crests` (opcional).
+   Fechas de nacimiento en el plantel: `lpf scrape birthdays` (requiere el JSON de squads;
+   un `squads` posterior puede borrar las fechas). Escudos: `lpf scrape crests` (opcional).
 3. Opcional: `LPF_DATA_ROOT` o `lpf.configure("data")`
 4. Smoke: `lpf.analytics.analyze_shots(equipo="boca-juniors")` o
    `lpf --json analyze shots --equipo boca-juniors`

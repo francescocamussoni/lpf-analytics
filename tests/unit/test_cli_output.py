@@ -187,7 +187,8 @@ def test_envelope_fills_data_root_from_cascade_when_omitted(
 
 _ENVELOPE_COMMANDS = (
     "scrape discover",
-    "scrape run",
+    "scrape events",
+    "scrape full",
     "scrape status",
     "analyze shots",
     "analyze passes",

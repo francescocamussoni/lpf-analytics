@@ -34,7 +34,7 @@ def test_scenario_2_help_lists_groups_and_selectors() -> None:
 
     scrape = _run_module("scrape", "--help")
     assert scrape.returncode == 0, scrape.stderr
-    for command in ("discover", "run", "status"):
+    for command in ("discover", "events", "status"):
         assert command in (scrape.stdout + scrape.stderr)
 
     analyze = _run_module("analyze", "--help")

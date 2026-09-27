@@ -41,10 +41,11 @@ La raíz de datos se resuelve en este orden: `--data-dir` (o `lpf.configure`) �
 $env:LPF_DATA_ROOT = ".\data"
 
 # Recolectar perspectivas de un club
-lpf scrape run --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
+lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
 
-# Opcional: planteles y escudos (apoyo; no son la serie de eventos del partido)
+# Opcional: planteles, fechas de nacimiento y escudos (o `lpf scrape full`)
 lpf scrape squads --torneo 2026
+lpf scrape birthdays --torneo 2026 --workers 4
 lpf scrape crests
 
 # Analizar lo recién escrito, sin volver a indicar la ruta
@@ -63,15 +64,16 @@ stats = lpf.analytics.analyze_shots(
 print(stats["total_shots"], stats["xg_sum"])
 ```
 
-La ingesta de partidos escribe `events/` y `raw/` (`lpf scrape run`). Los planteles
-(`players/`) y los escudos (`crests/`) salen de acciones de **apoyo** (`scrape squads` /
-`scrape crests`), no del event-by-event. El análisis lee `players/` para nombres. Ver [docs/storage-layout.md](docs/storage-layout.md).
+La ingesta de partidos escribe `events/` y `raw/` (`lpf scrape events`). Los planteles
+(`players/`), las fechas de nacimiento en ese JSON (`scrape birthdays`) y los escudos
+(`crests/`) salen de acciones de **apoyo**, no del event-by-event. Un `scrape squads`
+posterior puede pisar las fechas. El análisis lee `players/` para nombres. Ver [docs/storage-layout.md](docs/storage-layout.md).
 
 ## Comando `lpf`
 
 | Grupo | Subcomandos | Extra |
 |-------|-------------|-------|
-| `scrape` | `discover`, `run`, `status`, `squads`, `crests` | `scraping` |
+| `scrape` | `discover`, `events`, `status`, `squads`, `crests`, `birthdays`, `full` | `scraping` |
 | `analyze` | `shots`, `shot-map`, `passes`, `network`, `heatmap`, `radar`, `xg-fit` | `analytics` |
 
 Selectores unificados: `--torneo`, `--equipo`, `--partido`; `shot-map` también `--rival` /
