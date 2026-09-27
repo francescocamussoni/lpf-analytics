@@ -1,39 +1,40 @@
-"""Regularized adjusted plus-minus (LPF recorte of Pantuso / Gelade–Hvattum).
+"""Pantuso / Gelade adjusted plus-minus for Liga Profesional.
 
 Adaptation Notes
 ----------------
 Reference: Gelade, G.A. and Hvattum, L.M. (2020), *On the relationship
 between +/– ratings and event-level performance statistics*, Journal of
-Sports Analytics 6:85–97, using Pantuso and Hvattum (2019) arXiv:1911.04689.
+Sports Analytics 6:85–97, using Pantuso and Hvattum (2019) arXiv:1911.04689
+sections 3.2 and 4.4.
 
-Identical to the paper: lineup segments, home goal-difference :math:`g(m,s)`,
-:math:`11/|P|` normalisation, duration and scoreline weights, one
-:math:`\\beta_p` per player identity, home advantage, 540-minute publication
-threshold.
+The published rating is ``f_AUX(p, T, 1)``: base coefficient plus the age
+curve at the last kickoff in the fit. Competition adjustment is omitted
+because a single league cancels in the goal difference. A segment already
+decided by two or more goals at both ends weighs ``1/2.5`` rather than
+Pantuso's ``2.5``. Enhanced PM (saves and key passes) is out of product scope.
 
-Omitted because the dataset cannot support them: age spline (no DOB),
-multi-competition adjustment (one league), :math:`w_{TIME}` (short history),
-similar-player shrinkage, extra red-card dummies (10 vs 11 already enters
-via :math:`|P|`). Enhanced PM (saves + key passes) is out of product scope.
-
-:math:`\\lambda` is not copied from Europe; it is chosen by 1-D Bayesian
-optimisation with a temporal split and ``random_state``. Ridge is classical
-Tikhonov toward 0, not the similar-player quadratic program.
+``lambda`` is Pantuso's published value, 16. ``random_state`` is kept on the
+signature and does not change it.
 """
 
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
-
-import numpy as np
-from scipy.stats import norm
-from sklearn.gaussian_process import GaussianProcessRegressor
-from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
-from sklearn.linear_model import Ridge
 
 from lpf.analytics.analysis.base import BaseAnalyzer
 from lpf.analytics.analysis.lineup import MatchSegment, player_minutes, segment_match
+from lpf.analytics.analysis.plus_minus_qp import (
+    LAMBDA_DOMAIN,
+    PAPER_LAMBDA,
+    RHO_1,
+    RHO_2,
+    RHO_3,
+    RHO_4,
+    fit_quadratic,
+    segment_weight,
+)
 from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.data.team_registry import slugify_team_name
 from lpf.analytics.models.canonical_event import CanonicalEvent
@@ -46,21 +47,20 @@ from lpf.analytics.types import (
 )
 from lpf.core.coverage import Coverage, CoverageSummary
 
-# Pantuso and Hvattum (2019) do not publish (ρ2, ρ3, ρ4) in Gelade–Hvattum 2020.
-# Fallback: duration in minutes with a one-minute offset; scoreline junk at half.
-RHO_2 = 1.0
-RHO_3 = 1.0
-RHO_4 = 0.5
-LAMBDA_DOMAIN = (1e-4, 100.0)
-LOG_LAMBDA_LO = -4.0
-LOG_LAMBDA_HI = 2.0
-DEFAULT_LAMBDA = 1.0
-MIN_MATCHES_FOR_LAMBDA_SEARCH = 8
 PUBLICABLE_MINUTES = 540.0
-_BO_INIT = 4
-_BO_STEPS = 8
-_BO_CANDIDATES = 64
 _SQUAD_YEARS = (2025, 2026, 2024)
+
+__all__ = [
+    "LAMBDA_DOMAIN",
+    "PAPER_LAMBDA",
+    "PUBLICABLE_MINUTES",
+    "RHO_1",
+    "RHO_2",
+    "RHO_3",
+    "RHO_4",
+    "PlusMinusAnalyzer",
+    "segment_weight",
+]
 
 
 def _load_player_squads(registry: Any) -> set[int]:
@@ -75,11 +75,12 @@ def _load_player_squads(registry: Any) -> set[int]:
     return years
 
 
-def segment_weight(duration_min: float, g0: int, g1: int) -> float:
-    """Paper weights without :math:`w_{TIME}`: duration times scoreline junk."""
-    w_duration = (duration_min + RHO_2) ** RHO_3
-    w_goals = RHO_4 if abs(g0) >= 2 and abs(g1) >= 2 else 1.0
-    return float(w_duration * w_goals)
+def _birth_dates(player_ids: list[str]) -> dict[str, date | None]:
+    from lpf.analytics.data.player_registry import PlayerRegistry
+
+    registry = PlayerRegistry.get_instance()
+    _load_player_squads(registry)
+    return {player_id: registry.birth_date(player_id) for player_id in player_ids}
 
 
 def _player_ids(segments: list[MatchSegment]) -> list[str]:
@@ -88,128 +89,6 @@ def _player_ids(segments: list[MatchSegment]) -> list[str]:
         ids.update(segment.home_player_ids)
         ids.update(segment.away_player_ids)
     return sorted(ids)
-
-
-def design_matrix(
-    segments: list[MatchSegment],
-    player_ids: list[str],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Rows = segments; columns = players then home-advantage."""
-    index = {player_id: col for col, player_id in enumerate(player_ids)}
-    n_rows = len(segments)
-    n_cols = len(player_ids) + 1
-    features = np.zeros((n_rows, n_cols), dtype=float)
-    target = np.zeros(n_rows, dtype=float)
-    weights = np.zeros(n_rows, dtype=float)
-    for row, segment in enumerate(segments):
-        n_home = len(segment.home_player_ids)
-        n_away = len(segment.away_player_ids)
-        if n_home:
-            scale_home = 11.0 / n_home
-            for player_id in segment.home_player_ids:
-                features[row, index[player_id]] += scale_home
-        if n_away:
-            scale_away = 11.0 / n_away
-            for player_id in segment.away_player_ids:
-                features[row, index[player_id]] -= scale_away
-        features[row, -1] = 1.0
-        target[row] = float(segment.goal_diff)
-        weights[row] = segment.weight
-    return features, target, weights
-
-
-def fit_ridge(
-    features: np.ndarray,
-    target: np.ndarray,
-    weights: np.ndarray,
-    lambda_: float,
-) -> np.ndarray:
-    estimator = Ridge(alpha=float(lambda_), fit_intercept=False)
-    estimator.fit(features, target, sample_weight=weights)
-    return np.asarray(estimator.coef_, dtype=float)
-
-
-def _weighted_mse(
-    coef: np.ndarray,
-    features: np.ndarray,
-    target: np.ndarray,
-    weights: np.ndarray,
-) -> float:
-    residual = features @ coef - target
-    return float(np.average(residual**2, weights=weights))
-
-
-def _temporal_split(
-    segments: list[MatchSegment],
-) -> tuple[list[MatchSegment], list[MatchSegment]] | None:
-    by_match: dict[str, str] = {}
-    for segment in segments:
-        by_match.setdefault(segment.match_id, segment.kickoff_date)
-    ordered = sorted(by_match.items(), key=lambda item: (item[1], item[0]))
-    n_matches = len(ordered)
-    if n_matches < MIN_MATCHES_FOR_LAMBDA_SEARCH:
-        return None
-    cut = max(1, int(n_matches * 0.7))
-    if cut >= n_matches:
-        cut = n_matches - 1
-    train_ids = {match_id for match_id, _ in ordered[:cut]}
-    val_ids = {match_id for match_id, _ in ordered[cut:]}
-    train = [segment for segment in segments if segment.match_id in train_ids]
-    val = [segment for segment in segments if segment.match_id in val_ids]
-    if not train or not val:
-        return None
-    return train, val
-
-
-def _expected_improvement(mu: np.ndarray, sigma: np.ndarray, best: float, xi: float = 0.01) -> np.ndarray:
-    sigma = np.maximum(sigma, 1e-12)
-    z = (best - mu - xi) / sigma
-    return (best - mu - xi) * norm.cdf(z) + sigma * norm.pdf(z)
-
-
-def search_lambda(
-    segments: list[MatchSegment],
-    player_ids: list[str],
-    random_state: int,
-) -> tuple[float, str, float | None]:
-    """1-D Bayesian search on log10 λ. Skips when too few matches."""
-    split = _temporal_split(segments)
-    if split is None:
-        return DEFAULT_LAMBDA, "skipped_small_sample", None
-    train, val = split
-
-    def evaluate(log_lambda: float) -> float:
-        lambda_ = float(10.0**log_lambda)
-        features_tr, target_tr, weights_tr = design_matrix(train, player_ids)
-        coef = fit_ridge(features_tr, target_tr, weights_tr, lambda_)
-        features_va, target_va, weights_va = design_matrix(val, player_ids)
-        return _weighted_mse(coef, features_va, target_va, weights_va)
-
-    log_obs = list(np.linspace(LOG_LAMBDA_LO, LOG_LAMBDA_HI, _BO_INIT))
-    scores = [evaluate(value) for value in log_obs]
-    kernel = ConstantKernel(1.0, constant_value_bounds="fixed") * Matern(
-        nu=2.5
-    ) + WhiteKernel(noise_level=1e-4, noise_level_bounds="fixed")
-    gp = GaussianProcessRegressor(
-        kernel=kernel,
-        random_state=random_state,
-        normalize_y=True,
-        n_restarts_optimizer=0,
-    )
-    candidates = np.linspace(LOG_LAMBDA_LO, LOG_LAMBDA_HI, _BO_CANDIDATES)
-    for _ in range(_BO_STEPS):
-        gp.fit(np.asarray(log_obs).reshape(-1, 1), np.asarray(scores))
-        mu, sigma = gp.predict(candidates.reshape(-1, 1), return_std=True)
-        ei = _expected_improvement(mu, sigma, min(scores))
-        taken = {round(value, 8) for value in log_obs}
-        for index, candidate in enumerate(candidates):
-            if round(float(candidate), 8) in taken:
-                ei[index] = -np.inf
-        nxt = float(candidates[int(np.argmax(ei))])
-        log_obs.append(nxt)
-        scores.append(evaluate(nxt))
-    best_i = int(np.argmin(scores))
-    return float(10.0 ** log_obs[best_i]), "bayesian", float(scores[best_i])
 
 
 def _home_away_ids(loader: DataLoader, meta: MatchMeta) -> tuple[str, str] | None:
@@ -228,7 +107,7 @@ def _home_away_ids(loader: DataLoader, meta: MatchMeta) -> tuple[str, str] | Non
 
 
 class PlusMinusAnalyzer(BaseAnalyzer):
-    """Ridge plus-minus fitted with ``fit()`` (same pattern as xG)."""
+    """Quadratic-program plus-minus fitted with ``fit()`` (same pattern as xG)."""
 
     def run(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
         """Training is exposed via ``fit()`` rather than ``run()``."""
@@ -272,7 +151,7 @@ class PlusMinusAnalyzer(BaseAnalyzer):
         coverage: CoverageSummary,
         random_state: int = 42,
     ) -> tuple[PlusMinusModel, PlusMinusFitMetricsDict]:
-        """Estimate :math:`\\beta_p` and :math:`\\beta^H` on the resolved scope."""
+        """Estimate ``f_AUX`` on the resolved scope."""
         loader = DataLoader.get_instance()
         if torneo:
             loader.require_torneo(torneo)
@@ -287,40 +166,44 @@ class PlusMinusAnalyzer(BaseAnalyzer):
         player_ids = _player_ids(segments)
         if not player_ids:
             raise RuntimeError("No plus-minus segments: need complete matches with a starting XI")
-        lambda_, search_mode, val_mse = search_lambda(segments, player_ids, random_state)
-        features, target, weights = design_matrix(segments, player_ids)
-        coef = fit_ridge(features, target, weights, lambda_)
-        ratings = {
-            player_id: float(coef[index]) for index, player_id in enumerate(player_ids)
-        }
-        home_advantage = float(coef[-1])
+        birth_dates = _birth_dates(player_ids)
+        solution = fit_quadratic(
+            segments, lambda_=PAPER_LAMBDA, birth_dates=birth_dates
+        )
         minutes = player_minutes(segments)
         n_matches = len({segment.match_id for segment in segments})
         scope = torneo if torneo else "corpus"
         model = PlusMinusModel(
             scope=scope,
-            lambda_=lambda_,
-            lambda_search=search_mode,
+            lambda_=PAPER_LAMBDA,
+            lambda_search="paper_default",
             lambda_domain=LAMBDA_DOMAIN,
-            home_advantage=home_advantage,
-            ratings=ratings,
+            home_advantage=solution.home_advantage,
+            ratings=solution.ratings,
             minutes=minutes,
             random_state=random_state,
             coverage=coverage,
             n_matches=n_matches,
             n_segments=len(segments),
             n_players=len(player_ids),
+            betas=solution.betas,
+            age_curve={str(year): value for year, value in solution.age_curve.items()},
+            red_home=solution.red_home,
+            red_away=solution.red_away,
+            evaluated_at=solution.evaluated_at.isoformat(),
+            paper_lambda_loss=None,
         )
         metrics: PlusMinusFitMetricsDict = {
             "n_matches": n_matches,
             "n_segments": len(segments),
             "n_players": len(player_ids),
             "n_excluded_incomplete": n_excluded,
-            "lambda_": lambda_,
-            "lambda_search": search_mode,
+            "lambda_": PAPER_LAMBDA,
+            "lambda_search": "paper_default",
             "lambda_domain": LAMBDA_DOMAIN,
-            "val_mse": val_mse,
-            "home_advantage": home_advantage,
+            "val_quadratic_loss": None,
+            "paper_lambda_loss": None,
+            "home_advantage": solution.home_advantage,
             "coverage": coverage,
         }
         return model, metrics

@@ -173,7 +173,7 @@ Con `--json`: un envelope `command: "scrape full"`, `result.stopped_at` (paso qu
 ## `lpf analyze`
 
 Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output` en
-`xg-fit` persiste el modelo; en `shot-map`, `pass-map`, `pass-network`,
+`xg-fit` persiste el pipeline; en `shot-map`, `pass-map`, `pass-network`,
 `pass-heatmap`, `danger-pass-heatmap` y `player-radar` es la **única** escritura (PNG). Sin `--output`, esos comandos no crean archivos.
 
 | Subcomando | API | Selectores |
@@ -189,7 +189,7 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
 | `radar` | `analyze_radar` | `--torneo` obligatorio; `--equipo` opcional (selectores) |
 | `player-radar` | `plot_radar_player` | `--torneo --equipo --jugador` obligatorios. Sin `--rival`/`--fecha`/`--partido`. `--output` opcional (PNG) |
-| `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el estimador |
+| `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el pipeline |
 
 ```powershell
 lpf --json analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026

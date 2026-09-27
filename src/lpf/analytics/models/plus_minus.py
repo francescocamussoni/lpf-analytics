@@ -3,21 +3,27 @@
 Adaptation Notes
 ----------------
 Gelade and Hvattum (2020) analyse the Pantuso and Hvattum (2019) plus-minus.
-This product stores the **simplified ridge recorte** for Liga Profesional:
-one :math:`\\beta_p` per Opta player id, home advantage :math:`\\beta^H`,
-and the :math:`\\lambda` chosen on this corpus. Age, competition, similar-player
-shrinkage and enhanced PM are omitted. See ``docs/plus_minus.md``.
+``ratings`` stores ``f_AUX(p, T, 1)`` (base coefficient plus age at the last
+kickoff). ``betas`` stores the base coefficients. Competition adjustment is
+omitted. See ``docs/plus_minus.md``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from lpf.core.coverage import CoverageSummary
 
-_SEARCH_MODES = frozenset({"bayesian", "skipped_small_sample"})
+_SEARCH_MODES = frozenset({"match_logit", "paper_default"})
+
+
+def _four_tuple(raw: Any) -> tuple[float, float, float, float]:
+    values = [float(item) for item in list(raw)]
+    if len(values) != 4:
+        raise ValueError(f"red-card coefficients must have length 4, got {len(values)}")
+    return (values[0], values[1], values[2], values[3])
 
 
 def _coverage_from_payload(raw: Any) -> CoverageSummary:
@@ -54,6 +60,12 @@ class PlusMinusModel:
     n_matches: int
     n_segments: int
     n_players: int
+    betas: Mapping[str, float] = field(default_factory=dict)
+    age_curve: Mapping[str, float] = field(default_factory=dict)
+    red_home: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    red_away: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    evaluated_at: str = ""
+    paper_lambda_loss: float | None = None
 
     def __post_init__(self) -> None:
         if self.lambda_search not in _SEARCH_MODES:
@@ -63,6 +75,14 @@ class PlusMinusModel:
             )
         object.__setattr__(self, "ratings", dict(self.ratings))
         object.__setattr__(self, "minutes", dict(self.minutes))
+        object.__setattr__(self, "betas", {str(key): float(value) for key, value in dict(self.betas).items()})
+        object.__setattr__(
+            self,
+            "age_curve",
+            {str(key): float(value) for key, value in dict(self.age_curve).items()},
+        )
+        object.__setattr__(self, "red_home", _four_tuple(self.red_home))
+        object.__setattr__(self, "red_away", _four_tuple(self.red_away))
 
     def is_publicable(self, player_id: str) -> bool:
         return float(self.minutes.get(player_id, 0.0)) >= 540.0
@@ -88,6 +108,12 @@ class PlusMinusModel:
             "n_matches": self.n_matches,
             "n_segments": self.n_segments,
             "n_players": self.n_players,
+            "betas": dict(self.betas),
+            "age_curve": dict(self.age_curve),
+            "red_home": list(self.red_home),
+            "red_away": list(self.red_away),
+            "evaluated_at": self.evaluated_at,
+            "paper_lambda_loss": self.paper_lambda_loss,
         }
 
     @classmethod
@@ -106,4 +132,16 @@ class PlusMinusModel:
             n_matches=int(payload["n_matches"]),
             n_segments=int(payload["n_segments"]),
             n_players=int(payload["n_players"]),
+            betas={str(key): float(value) for key, value in dict(payload["betas"]).items()},
+            age_curve={
+                str(key): float(value) for key, value in dict(payload["age_curve"]).items()
+            },
+            red_home=_four_tuple(payload["red_home"]),
+            red_away=_four_tuple(payload["red_away"]),
+            evaluated_at=str(payload["evaluated_at"]),
+            paper_lambda_loss=(
+                None
+                if payload["paper_lambda_loss"] is None
+                else float(payload["paper_lambda_loss"])
+            ),
         )

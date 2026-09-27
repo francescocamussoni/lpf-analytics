@@ -281,10 +281,10 @@ def test_analyze_xg_fit_persists_model_in_cli(
     assert model_path.is_file()
 
     import joblib
-    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
 
     loaded = joblib.load(model_path)
-    assert isinstance(loaded, LogisticRegression)
+    assert isinstance(loaded, Pipeline)
 
 
 def test_analyze_xg_fit_without_output_does_not_write(

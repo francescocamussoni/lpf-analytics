@@ -25,6 +25,7 @@ def _event(
     involved: tuple[str, ...] = (),
     second: int = 0,
     raw_type_id: int = 1,
+    card: str | None = None,
 ) -> CanonicalEvent:
     return CanonicalEvent(
         event_id=f"e{seq}",
@@ -48,6 +49,7 @@ def _event(
         from_set_piece=False,
         own_goal=own_goal,
         involved_player_ids=involved,
+        card=card,
     )
 
 
@@ -189,6 +191,44 @@ def test_own_goal_moves_home_goal_difference():
     assert sum(seg.goal_diff for seg in segments) == -1
     assert segments[0].g0 == 0
     assert segments[0].g1 == -1
+
+
+def test_dismissal_is_counted_on_the_following_segment():
+    from lpf.analytics.analysis.lineup import segment_match
+
+    events = [
+        *_setup_pair(),
+        *_full_90_bookends(),
+        _event(
+            seq=8,
+            type_name="card",
+            minute=30,
+            period=1,
+            player_id="pm-h11",
+            raw_type_id=17,
+            card="red",
+        ),
+        _event(
+            seq=9,
+            type_name="player_off",
+            minute=30,
+            period=1,
+            player_id="pm-h11",
+            raw_type_id=18,
+        ),
+    ]
+    segments = segment_match(
+        events,
+        match_id="m-red",
+        kickoff_date="2026-04-01",
+        home_team_id=HOME,
+        away_team_id=AWAY,
+    )
+    assert len(segments) == 2
+    assert segments[0].home_dismissals == 0
+    assert segments[1].home_dismissals == 1
+    assert segments[1].away_dismissals == 0
+    assert "pm-h11" not in segments[1].home_player_ids
 
 
 def test_no_xi_skips_match():

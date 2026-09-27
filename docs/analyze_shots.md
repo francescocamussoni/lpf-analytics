@@ -24,7 +24,7 @@ stats = lpf.analytics.analyze_shots(
 | `torneo` | No | Slug de temporada; filtra a un torneo |
 | `partido` | No | `source_match_id`; filtra a un partido |
 | `jugador` | No | Opta `player_id` o `matchName`/apellido |
-| `xg_model` | No | Estimador de `fit_xg_model()`; si es `None`, usa distancia+ángulo |
+| `xg_model` | No | Pipeline de `fit_xg_model()`; si es `None`, usa la heurística de distancia y ángulo |
 
 ## Qué cuenta como remate
 

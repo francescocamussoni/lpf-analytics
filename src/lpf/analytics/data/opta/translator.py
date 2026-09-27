@@ -17,6 +17,7 @@ from lpf.analytics.models.canonical_event import CanonicalEvent
 # events resolved at the touchline. Anything within this margin is clamped
 # silently; larger excursions are logged as data-quality warnings.
 _COORD_TOLERANCE = 5.0
+_CARD_RANK = {"yellow": 1, "second_yellow": 2, "red": 3}
 logger = logging.getLogger(__name__)
 
 
@@ -63,13 +64,20 @@ class OptaTranslator:
         x, y = self._normalise_coords(raw_x, raw_y, raw.get("event_id"))
 
         decoded: dict[str, Any] = {}
+        card: str | None = None
         for qualifier in raw.get("qualifiers", []):
             qid = qualifier.get("qualifierId")
             if qid is None:
                 continue
             result = QualifierMap.decode(int(qid), qualifier.get("value"))
-            if result is not None:
-                attr_name, value = result
+            if result is None:
+                continue
+            attr_name, value = result
+            if attr_name == "card":
+                label = str(value)
+                if card is None or _CARD_RANK[label] > _CARD_RANK[card]:
+                    card = label
+            else:
                 decoded[attr_name] = value
 
         own_goal = bool(decoded.get("own_goal", False))
@@ -117,6 +125,9 @@ class OptaTranslator:
                 if decoded.get("related_event_id")
                 else None
             ),
+            card=card,
+            shot_situation=self._resolve_shot_situation(type_id, decoded),
+            foot=self._resolve_foot(decoded),
         )
 
     def _normalise_coords(
@@ -166,6 +177,36 @@ class OptaTranslator:
             return not blocked
         if type_id in SHOT_TYPE_IDS:
             return False
+        return None
+
+    @staticmethod
+    def _resolve_shot_situation(type_id: int, decoded: dict[str, Any]) -> str | None:
+        """Map Opta pattern qualifiers to one shot situation.
+
+        Priority when more than one flag is present: penalty, direct free
+        kick, corner, set piece, fast break, then open play. Non-shots stay
+        unset. A shot with no pattern qualifier is open play.
+        """
+        if type_id not in SHOT_TYPE_IDS:
+            return None
+        if decoded.get("penalty"):
+            return "penalty"
+        if decoded.get("direct_free_kick"):
+            return "direct_free_kick"
+        if decoded.get("from_corner"):
+            return "from_corner"
+        if decoded.get("set_piece"):
+            return "set_piece"
+        if decoded.get("fast_break"):
+            return "fast_break"
+        return "open_play"
+
+    @staticmethod
+    def _resolve_foot(decoded: dict[str, Any]) -> str | None:
+        if decoded.get("left_foot"):
+            return "left"
+        if decoded.get("right_foot"):
+            return "right"
         return None
 
     @staticmethod

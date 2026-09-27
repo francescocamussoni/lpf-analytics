@@ -18,6 +18,14 @@ class CanonicalEvent:
     a converted origin as a real pitch location).
     ``involved_player_ids`` lists Opta player ids on lineup / setup events
     (empty on ordinary actions).
+    ``card`` is ``yellow``, ``second_yellow``, or ``red`` on card events, else
+    ``None``. A dismissal is ``second_yellow`` or ``red``.
+    ``shot_situation`` is the attempt pattern (penalty, direct free kick,
+    corner, set piece, fast break, or open play) and is set only on shots.
+    ``foot`` is ``left`` or ``right`` when a foot qualifier is present;
+    ``body_part`` stays ``head``, ``foot``, or ``other``.
+    ``last_action`` and ``is_home`` are filled by match annotation, not by
+    the translator.
     """
 
     event_id: str
@@ -50,3 +58,8 @@ class CanonicalEvent:
     long_ball: bool = False
     through_ball: bool = False
     related_event_id: str | None = None
+    card: str | None = None
+    shot_situation: str | None = None
+    foot: str | None = None
+    last_action: str | None = None
+    is_home: bool | None = None

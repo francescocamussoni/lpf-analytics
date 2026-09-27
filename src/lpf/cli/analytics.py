@@ -13,7 +13,7 @@ also uses ``--rival`` / ``--fecha`` or ``--jugador``. ``pass-map`` requires
 optional ``--rival`` / ``--fecha`` together (or neither), plus optional bins
 (no ``--partido`` / ``--jugador``).
 
-``xg-fit --output`` persists the trained estimator; ``plus-minus-fit --output``
+``xg-fit --output`` persists the trained pipeline; ``plus-minus-fit --output``
 writes JSON coefficients; ``plus-minus-ranking --output`` writes a CSV of
 publicable players. ``shot-map`` / ``pass-map`` / ``pass-network`` /
 ``pass-heatmap`` / ``danger-pass-heatmap --output`` write a PNG.

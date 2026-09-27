@@ -5,8 +5,9 @@ Adaptation Notes
 Pantuso and Hvattum (2019) / Gelade and Hvattum (2020) split a match whenever
 the on-pitch set changes. This module reconstructs that clock from
 ``team_setup`` plus ``player_on`` / ``player_off`` (canonical ``type_name``
-only). A red card is a ``player_off`` without a replacement: the next segment
-is 10 vs 11. Half-time does not invent a new XI. See ``docs/plus_minus.md``.
+only). A dismissal is a canonical ``card`` of ``second_yellow`` or ``red``;
+the following segment records that count. ``11/|P|`` still comes from who is
+on the pitch. Half-time does not invent a new XI. See ``docs/plus_minus.md``.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ class MatchSegment:
     g0: int
     g1: int
     weight: float
+    home_dismissals: int = 0
+    away_dismissals: int = 0
 
 
 def abs_seconds(event: CanonicalEvent) -> float:
@@ -66,8 +69,17 @@ def _home_goal_delta(event: CanonicalEvent, home_team_id: str, away_team_id: str
     return 0
 
 
+_DISMISSAL_CARDS = frozenset({"second_yellow", "red"})
+
+
+def _event_order(event: CanonicalEvent) -> tuple[float, int, int]:
+    """Cards at a timestamp apply before the lineup change they cause."""
+    kind = 0 if event.type_name == "card" else 1
+    return (abs_seconds(event), kind, event.seq)
+
+
 def _segment_weight(duration_min: float, g0: int, g1: int) -> float:
-    from lpf.analytics.analysis.plus_minus import segment_weight
+    from lpf.analytics.analysis.plus_minus_qp import segment_weight
 
     return segment_weight(duration_min, g0, g1)
 
@@ -92,14 +104,25 @@ def segment_match(
     away_team_id: str,
 ) -> list[MatchSegment]:
     """Split ``events`` into constant-lineup segments. Empty if there is no XI."""
-    ordered = sorted(events, key=lambda event: (abs_seconds(event), event.seq))
+    ordered = sorted(events, key=_event_order)
     home: set[str] = set()
     away: set[str] = set()
     started = False
     seg_start: float | None = None
     running_g = 0
     seg_delta = 0
+    home_reds = 0
+    away_reds = 0
+    open_home_reds = 0
+    open_away_reds = 0
     segments: list[MatchSegment] = []
+
+    def _begin(start_s: float) -> None:
+        nonlocal seg_start, seg_delta, open_home_reds, open_away_reds
+        seg_start = start_s
+        seg_delta = 0
+        open_home_reds = home_reds
+        open_away_reds = away_reds
 
     def _close(end_s: float) -> None:
         nonlocal seg_start, seg_delta, running_g
@@ -125,6 +148,8 @@ def segment_match(
                 g0=g0,
                 g1=g1,
                 weight=_segment_weight(duration_min, g0, g1),
+                home_dismissals=open_home_reds,
+                away_dismissals=open_away_reds,
             )
         )
         running_g = g1
@@ -133,6 +158,12 @@ def segment_match(
 
     for event in ordered:
         t = abs_seconds(event)
+        if event.type_name == "card" and event.card in _DISMISSAL_CARDS:
+            if event.team_id == home_team_id:
+                home_reds += 1
+            elif event.team_id == away_team_id:
+                away_reds += 1
+            continue
         if _is_goal(event) and started:
             seg_delta += _home_goal_delta(event, home_team_id, away_team_id)
             continue
@@ -144,13 +175,14 @@ def segment_match(
                 away = ids
             if home and away and not started:
                 started = True
-                seg_start = t
+                _begin(t)
             continue
         if event.type_name == "player_off" and event.player_id and started:
             _close(t)
             pid = event.player_id
             home.discard(pid)
             away.discard(pid)
+            _begin(t)
             continue
         if event.type_name == "player_on" and event.player_id and started:
             _close(t)
@@ -158,6 +190,7 @@ def segment_match(
                 home.add(event.player_id)
             elif event.team_id == away_team_id:
                 away.add(event.player_id)
+            _begin(t)
             continue
 
     if started:

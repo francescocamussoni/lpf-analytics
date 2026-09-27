@@ -6,6 +6,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import ClassVar
 
@@ -24,6 +25,19 @@ def parse_squad_jsonp(raw_text: str) -> dict:
     return json.loads(match.group(1))
 
 
+def parse_date_of_birth(raw: object) -> date | None:
+    """Parse an ISO ``dateOfBirth``. Invalid or empty values become ``None``."""
+    if raw is None:
+        return None
+    text = str(raw).strip().rstrip("Z")
+    if len(text) < 10:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
 def squad_path(year: int) -> Path:
     """Return the expected path of the squad file for a season year."""
     return players_file(get_data_root_path(), year)
@@ -38,6 +52,7 @@ class PlayerInfo:
     position: str | None
     shirt_number: int | None
     team_id: str
+    date_of_birth: date | None = None
 
 
 class PlayerRegistry:
@@ -77,6 +92,7 @@ class PlayerRegistry:
                     position=person.get("position"),
                     shirt_number=person.get("shirtNumber"),
                     team_id=team_id,
+                    date_of_birth=parse_date_of_birth(person.get("dateOfBirth")),
                 )
 
         self._cache[year] = lookup
@@ -103,6 +119,14 @@ class PlayerRegistry:
 
         logger.warning("Could not resolve player_id=%s in PlayerRegistry", player_id)
         return player_id
+
+    def birth_date(self, player_id: str) -> date | None:
+        """Return the first loaded ``dateOfBirth`` for ``player_id``, if any."""
+        for year in sorted(self._cache):
+            info = self._cache[year].get(player_id)
+            if info is not None and info.date_of_birth is not None:
+                return info.date_of_birth
+        return None
 
     def get_info(self, player_id: str, year: int) -> PlayerInfo | None:
         """Return full player info for a given year, if loaded."""

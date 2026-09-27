@@ -25,7 +25,7 @@ model, metrics = lpf.analytics.fit_xg_model(
 
 ### `model`
 
-`sklearn.linear_model.LogisticRegression` ajustado. Pasarlo a `analyze_shots`:
+`sklearn.pipeline.Pipeline` (one-hot de las categóricas y `LogisticRegression`). Pasarlo a `analyze_shots`:
 
 ```python
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)
@@ -53,21 +53,26 @@ stats = lpf.analytics.analyze_shots(
 
 | Feature | Descripción |
 |---------|-------------|
-| `distance` | Distancia al arco (yardas) |
-| `angle` | Ángulo al arco (radianes) |
-| `body_part_head` | 1 si cabeza, 0 si pie |
-| `fast_break` | 1 si contraataque (qualifier Opta 15) |
+| `distance_m` | Distancia euclídea al centro del arco, en metros (120×80 yardas reescaladas a 105×68) |
+| `angle_deg` | Orientación hacia el centro del arco: 0° de frente, 90° a la altura de la línea de gol |
+| `minute` | Minuto Opta, incluida la adición |
+| `is_home` | 1 si tira el local |
+| `situation` | `penalty`, `direct_free_kick`, `from_corner`, `set_piece`, `fast_break`, `open_play` |
+| `body_part_detail` | `head`, `left_foot`, `right_foot`, `other` |
+| `last_action` | Acción on-ball anterior en el mismo período (`pass`, `cross`, `head_pass`, `through_ball`, `rebound`, y otras) |
 
 **Target**: `1` si el tiro terminó en gol (`type_id` 16 / outcome goal), `0` si no.
+
+Entran tiros con coordenadas de partidos con local resuelto. Quedan afuera los autogoles, los tiros sin `x`/`y` y los partidos donde no se puede identificar al local. La predicción usa las mismas columnas.
 
 ---
 
 ## Proceso de entrenamiento
 
 1. Carga **todos** los archivos bajo `{data_root}/events/`.
-2. Traduce a `CanonicalEvent` y filtra eventos `type_name == "shot"`.
-3. Split **80/20** estratificado por partido (`GroupShuffleSplit`).
-4. Ajusta `LogisticRegression` con `random_state` dado.
+2. Traduce cada partido completo, anota la acción anterior y si el tiro es local, y se queda con tiros ubicados que no son autogol.
+3. Split **80/20** por partido (`GroupShuffleSplit`).
+4. Ajusta el `Pipeline` con `random_state` dado.
 5. Evalúa en hold-out y devuelve métricas.
 
 ---
@@ -118,5 +123,5 @@ assert metrics["auc_roc"] >= 0.70  # gate de calidad del spec
 ## Notas
 
 - Opta no trae xG pre-calculado (a diferencia de StatsBomb `statsbomb_xg`).
-- Sin modelo, `analyze_shots` usa `FallbackXGStrategy` (heurística distancia+ángulo).
-- Referencia Soccermatics: `2_fitting_xg_model/plot_xGModelFit.ipynb`.
+- Sin modelo, `analyze_shots` usa `FallbackXGStrategy` (heurística distancia+ángulo). Eso no es este pipeline.
+- La carga anota el partido completo antes de filtrar por equipo, así la acción anterior puede ser del rival.

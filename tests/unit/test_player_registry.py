@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 import lpf.analytics
-from lpf.analytics.data.player_registry import PlayerRegistry
+from lpf.analytics.data.player_registry import PlayerInfo, PlayerRegistry, parse_date_of_birth
 
 
 @pytest.fixture(autouse=True)
@@ -58,3 +59,22 @@ def test_player_info_fields():
     assert info.position == "Midfielder"
     assert info.shirt_number == 10
     assert info.team_id == "team-away-001"
+    assert info.date_of_birth is None
+
+
+def test_parse_date_of_birth_and_lookup():
+    assert parse_date_of_birth("1998-04-03Z") == date(1998, 4, 3)
+    assert parse_date_of_birth("not-a-date") is None
+    registry = PlayerRegistry.get_instance()
+    registry._cache[2026] = {
+        "p1": PlayerInfo(
+            match_name="A. Uno",
+            last_name="Uno",
+            position="Forward",
+            shirt_number=9,
+            team_id="t",
+            date_of_birth=date(1998, 4, 3),
+        )
+    }
+    assert registry.birth_date("p1") == date(1998, 4, 3)
+    assert registry.birth_date("missing") is None

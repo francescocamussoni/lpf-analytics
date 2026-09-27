@@ -75,6 +75,16 @@ def _player_id_list(value: str | None) -> tuple[str, ...]:
     return tuple(ordered)
 
 
+def _card_label(label: str) -> Callable[[str | None], str]:
+    """Presence-only Opta card colour. Same ids as scraping quality checks."""
+
+    def decode(value: str | None) -> str:
+        del value
+        return label
+
+    return decode
+
+
 def _int_list(value: str | None) -> tuple[int, ...]:
     """Comma-separated integers (qualifier 131 formation slots)."""
     if value is None:
@@ -118,6 +128,14 @@ _QUALIFIER_DECODERS: dict[int, tuple[str, Callable[[str | None], Any]]] = {
     28: ("own_goal", _bool_flag),
     29: ("assisted", _bool_flag),
     30: ("involved_player_ids", _player_id_list),
+    # Card colour. Mirrors ``YELLOW_CARD_QUALIFIER_IDS`` / ``RED_CARD_QUALIFIER_IDS``
+    # in ``lpf.scraping.normalize.quality`` (analytics must not import scraping).
+    # 31 yellow, 32 second yellow (dismissal), 33–35 straight red (dismissal).
+    31: ("card", _card_label("yellow")),
+    32: ("card", _card_label("second_yellow")),
+    33: ("card", _card_label("red")),
+    34: ("card", _card_label("red")),
+    35: ("card", _card_label("red")),
     55: ("related_event_id", _str_value),
     56: ("zone", _str_value),
     72: ("left_foot", _bool_flag),

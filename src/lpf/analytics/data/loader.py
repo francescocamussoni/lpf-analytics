@@ -384,9 +384,11 @@ class DataLoader:
             if cache_key in self._cache:
                 translated = self._cache[cache_key]
             else:
-                translated = [
-                    self._translator.translate(e) for e in payload.get("events", [])
-                ]
+                translated = self._with_shot_context(
+                    [self._translator.translate(e) for e in payload.get("events", [])],
+                    meta,
+                    payload,
+                )
                 self._cache[cache_key] = translated
             for event in translated:
                 if event.team_id == team_id:
@@ -460,10 +462,28 @@ class DataLoader:
         return home, away
 
     def load_full_match_events(self, meta: MatchMeta) -> list[CanonicalEvent]:
-        """Load and translate all events for a match in chronological order."""
+        """Load, translate, and annotate every event in a match."""
         payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
         events = [self._translator.translate(event) for event in payload.get("events", [])]
-        return sorted(events, key=lambda event: event.seq)
+        return self._with_shot_context(events, meta, payload)
+
+    def _with_shot_context(
+        self,
+        events: list[CanonicalEvent],
+        meta: MatchMeta,
+        payload: dict,
+    ) -> list[CanonicalEvent]:
+        """Set last action and home/away on the full match, before any team filter.
+
+        Imported inside the method so loading events does not import sklearn
+        at module import time. A missing home side still records last action;
+        ``is_home`` stays unset and prediction treats that shot as away.
+        """
+        from lpf.analytics.analysis.xg_model import annotate_shot_context
+
+        home_slug = slugify_team_name(str(payload.get("home_team") or ""))
+        home_id = self._resolve_team_id(payload, home_slug, meta) if home_slug else None
+        return annotate_shot_context(events, home_id)
 
     def team_id_for_match(self, meta: MatchMeta, equipo: str) -> str:
         """Resolve the Opta ``team_id`` for ``equipo`` in a match file."""

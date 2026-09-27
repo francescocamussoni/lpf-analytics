@@ -405,3 +405,117 @@ def test_pass_flags_from_qualifiers(translator: OptaTranslator):
     assert event.assist is True
     assert event.intentional_assist is True
     assert event.related_event_id == "99"
+
+
+def test_card_colour_from_opta_qualifiers(translator: OptaTranslator):
+    red = translator.translate(
+        {
+            "event_id": "card-red",
+            "seq": 1,
+            "period": 1,
+            "minute": 40,
+            "second": 0,
+            "type_id": 17,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 50.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 33}],
+        }
+    )
+    second_yellow = translator.translate(
+        {
+            "event_id": "card-2y",
+            "seq": 2,
+            "period": 1,
+            "minute": 70,
+            "second": 0,
+            "type_id": 17,
+            "team_id": "t1",
+            "player_id": "p2",
+            "x": 50.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 31}, {"qualifierId": 32}],
+        }
+    )
+    assert red.type_name == "card"
+    assert red.card == "red"
+    assert second_yellow.card == "second_yellow"
+
+
+def _shot_raw(**overrides):
+    raw = {
+        "event_id": "shot-1",
+        "seq": 1,
+        "period": 1,
+        "minute": 12,
+        "second": 0,
+        "type_id": 13,
+        "team_id": "t1",
+        "player_id": "p1",
+        "x": 88.0,
+        "y": 50.0,
+        "qualifiers": [],
+    }
+    raw.update(overrides)
+    return raw
+
+
+def test_left_foot_keeps_body_part_foot(translator: OptaTranslator):
+    event = translator.translate(_shot_raw(qualifiers=[{"qualifierId": 72, "value": None}]))
+    assert event.body_part == "foot"
+    assert event.foot == "left"
+    assert event.shot_situation == "open_play"
+
+
+def test_shot_situation_priority_is_penalty(translator: OptaTranslator):
+    event = translator.translate(
+        _shot_raw(
+            qualifiers=[
+                {"qualifierId": 9, "value": None},
+                {"qualifierId": 24, "value": None},
+                {"qualifierId": 20, "value": None},
+            ]
+        )
+    )
+    assert event.shot_situation == "penalty"
+    assert event.is_penalty is True
+    assert event.body_part == "foot"
+    assert event.foot == "right"
+    assert event.from_set_piece is True
+
+
+def test_direct_free_kick_and_corner_and_fast_break(translator: OptaTranslator):
+    direct = translator.translate(_shot_raw(qualifiers=[{"qualifierId": 26, "value": None}]))
+    corner = translator.translate(_shot_raw(qualifiers=[{"qualifierId": 25, "value": None}]))
+    fast = translator.translate(
+        _shot_raw(qualifiers=[{"qualifierId": 23, "value": None}, {"qualifierId": 15}])
+    )
+    assert direct.shot_situation == "direct_free_kick"
+    assert direct.from_set_piece is True
+    assert corner.shot_situation == "from_corner"
+    assert fast.shot_situation == "fast_break"
+    assert fast.fast_break is True
+    assert fast.body_part == "head"
+
+
+def test_pass_has_no_shot_situation(translator: OptaTranslator):
+    event = translator.translate(
+        {
+            "event_id": "pass-1",
+            "seq": 1,
+            "period": 1,
+            "minute": 1,
+            "second": 0,
+            "type_id": 1,
+            "team_id": "t1",
+            "player_id": "p1",
+            "x": 40.0,
+            "y": 50.0,
+            "qualifiers": [{"qualifierId": 2, "value": None}],
+        }
+    )
+    assert event.shot_situation is None
+    assert event.cross is True
+    assert event.last_action is None
+    assert event.is_home is None

@@ -105,9 +105,10 @@ class PlusMinusFitMetricsDict(TypedDict):
     n_players: int
     n_excluded_incomplete: int
     lambda_: float
-    lambda_search: str  # "bayesian" | "skipped_small_sample"
+    lambda_search: str  # el ajuste escribe "paper_default" (lambda = 16)
     lambda_domain: tuple[float, float]
-    val_mse: float | None
+    val_quadratic_loss: float | None
+    paper_lambda_loss: float | None
     home_advantage: float
     coverage: CoverageSummary
 

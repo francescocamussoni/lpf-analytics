@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 
 import lpf.analytics
 from lpf.analytics.data.loader import DataLoader
@@ -32,7 +32,21 @@ def _write_xg_fixture(data_root: Path, n_matches: int = 5, shots_per_match: int 
                 "x": 0.0,
                 "y": 0.0,
                 "qualifiers": [{"id": 1, "qualifierId": 130, "value": "4"}],
-            }
+            },
+            {
+                "event_id": f"{index}00000002",
+                "seq": 0,
+                "period": 16,
+                "minute": 0,
+                "second": 0,
+                "type_id": 34,
+                "type_name": None,
+                "team_id": "team-away-001",
+                "player_id": None,
+                "x": 0.0,
+                "y": 0.0,
+                "qualifiers": [],
+            },
         ]
         for shot_index in range(shots_per_match):
             is_goal = shot_index % 5 == 0
@@ -114,7 +128,7 @@ def setup_config(xg_fixture_root: Path):
 
 def test_fit_xg_model_returns_model_and_metrics():
     model, metrics = lpf.analytics.fit_xg_model(random_state=42)
-    assert isinstance(model, LogisticRegression)
+    assert isinstance(model, Pipeline)
     assert isinstance(metrics["auc_roc"], float)
     assert isinstance(metrics["brier_score"], float)
     assert metrics["n_shots_train"] > 0
@@ -122,19 +136,17 @@ def test_fit_xg_model_returns_model_and_metrics():
     assert metrics["coverage"].complete == 5
     assert metrics["coverage"].total == 5
     assert metrics["coverage"].complete == metrics["coverage"].total
-    assert set(metrics["feature_importances"]) == {
-        "distance",
-        "angle",
-        "body_part_head",
-        "fast_break",
-    }
+    assert any("distance_m" in name for name in metrics["feature_importances"])
 
 
 def test_fit_xg_model_reproducible():
     model_a, _ = lpf.analytics.fit_xg_model(random_state=7)
     model_b, _ = lpf.analytics.fit_xg_model(random_state=7)
-    np.testing.assert_array_almost_equal(model_a.coef_, model_b.coef_)
-    np.testing.assert_array_almost_equal(model_a.intercept_, model_b.intercept_)
+    np.testing.assert_array_almost_equal(model_a.named_steps["model"].coef_, model_b.named_steps["model"].coef_)
+    np.testing.assert_array_almost_equal(
+        model_a.named_steps["model"].intercept_,
+        model_b.named_steps["model"].intercept_,
+    )
 
 
 def test_fit_xg_model_rejects_subsetting_args():

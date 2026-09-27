@@ -2,232 +2,221 @@
 
 Esta nota define el rating que publica `fit_plus_minus` / `analyze_plus_minus_player` / `analyze_plus_minus_ranking`.
 
-**Referencia (idéntica salvo la tabla final):** Gelade, G.A. y Hvattum, L.M. (2020), *On the relationship between +/– ratings and event-level performance statistics*, Journal of Sports Analytics 6:85–97. El plus-minus que ellos analizan es el de Pantuso, G. y Hvattum, L.M. (2019), arXiv:1911.04689.
+**Referencia:** Gelade, G.A. y Hvattum, L.M. (2020), *On the relationship between +/– ratings and event-level performance statistics*, Journal of Sports Analytics 6:85–97. El plus-minus que ellos analizan es el de Pantuso, G. y Hvattum, L.M. (2019), arXiv:1911.04689, secciones 3.2 y 4.4.
 
-**Corpus de producto:** eventos Opta F24 de Liga Profesional Argentina, ya normalizados. No hay tracking, no hay fecha de nacimiento en el plantel, hay una liga y dos temporadas.
+**Corpus de producto:** eventos Opta F24 de Liga Profesional Argentina, ya normalizados, más `dateOfBirth` del plantel.
 
-Cada paso dice si es **idéntico al paper**, **igual en forma / distinto en dato**, o **omitido porque el dataset no lo permite**.
-
-Las fórmulas usan `$...$` (inline) y `$$...$$` (bloque), el delimitador que renderiza el preview de Markdown de Cursor / VS Code y GitHub.
+Las fórmulas usan `$...$` (inline) y `$$...$$` (bloque).
 
 ---
 
 ## Paso 1 — Partir el partido en segmentos
 
-**Paper (idéntico).** Un partido $m$ se corta cada vez que cambia quién está en la cancha (sustitución o expulsión). El intervalo $s \in S_m$ se llama *segmento*. Su duración es $d(m,s)$.
+Un partido $m$ se corta cada vez que cambia quién está en la cancha (sustitución o expulsión). El intervalo $s \in S_m$ se llama *segmento*. Su duración $d(m,s)$ está en **minutos**.
 
-**Producto.** El corte se reconstruye del feed: once inicial (`team_setup`) + `player_on` / `player_off`. Una expulsión aparece como un `player_off` sin reemplazo: el segmento siguiente tiene 10 vs 11. No se lee el color de tarjeta.
-
-$$
-S_m = \text{intervalos de lineup constante en } m
-$$
+Una expulsión es un evento canónico `card` con valor `second_yellow` o `red` (qualifiers Opta 32–35, los mismos que usa el control de calidad de la ingesta). El segmento siguiente guarda cuántas expulsiones acumula cada equipo. El $11/|P|$ sigue saliendo de quién está en cancha.
 
 ---
 
 ## Paso 2 — Variable observada: gol-diferencia del local
 
-**Paper (idéntico).**
-
 $$
 g(m,s) = \text{goles del local en } s - \text{goles del visitante en } s
 $$
 
-También se guardan $g_0(m,s)$ y $g_1(m,s)$: diferencia del local al **inicio** y al **final** del segmento (sirven para el peso de marcador).
-
-**Producto.** Un gol es un evento `shot` con `outcome="goal"`. Un autogol mueve el marcador del equipo que lo recibe (`own_goal`), no “crédito” on-ball. Partidos sin goles entran con $g=0$.
+$g_0(m,s)$ y $g_1(m,s)$ son la diferencia del local al inicio y al final del segmento. Un autogol mueve el marcador del equipo que lo recibe.
 
 ---
 
-## Paso 3 — Quién está en cancha
+## Paso 3 — Predictor del segmento
 
-**Paper (idéntico).** $P_{m,s,h}$ y $P_{m,s,a}$ son los jugadores del local y del visitante en el segmento.
-
-**Producto.** Mismos conjuntos, ids Opta. Local/visitante salen de `home_team` / `away_team` del documento de partido.
-
----
-
-## Paso 4 — Contribución de un jugador (aquí empieza el recorte)
-
-**Paper.** Cada jugador aporta
-
-$$
-f_{\mathrm{PLAYER}}(m,s,p)
-=
-\beta_p
-+
-\sum_{y \in Y} u(y,t,p)\,\beta^{\mathrm{AGE}}_y
-+
-\frac{1}{\lvert C_p\rvert}\sum_{c \in C_p}\beta^{\mathrm{COMP}}_c
-$$
-
-Edad (spline) + ajuste por las ligas en las que jugó.
-
-**Producto — omitido por el dataset.** El plantel LPF no trae fecha de nacimiento. Hay **una** competencia. Queda solo el coeficiente base:
-
-$$
-f_{\mathrm{PLAYER}}(p) = \beta_p
-$$
-
-Una identidad (un `player_id`) tiene **un** $\beta_p$ en todo el alcance del ajuste (todos los clubes y fechas de ese modelo), como el paper cuando mira una carrera dentro de su corpus.
-
----
-
-## Paso 5 — Predictor del segmento
-
-**Paper (forma idéntica; $f_{\mathrm{PLAYER}}$ recortado).**
+El paper escribe $\frac{90}{d} f_{\mathrm{LHS}}$ igual a la suma de ratings. Despejado, y con una sola liga:
 
 $$
 f_{\mathrm{LHS}}(m,s)
 =
-\frac{11}{\lvert P_{m,s,h}\rvert}
-\sum_{p \in P_{m,s,h}} f_{\mathrm{PLAYER}}(p)
+\frac{d(m,s)}{90}
+\left(
+\frac{11}{|P_{m,s,h}|}
+\sum_{p \in P_{m,s,h}} f_{\mathrm{PLAYER}}(m,p)
 -
-\frac{11}{\lvert P_{m,s,a}\rvert}
-\sum_{p \in P_{m,s,a}} f_{\mathrm{PLAYER}}(p)
+\frac{11}{|P_{m,s,a}|}
+\sum_{p \in P_{m,s,a}} f_{\mathrm{PLAYER}}(m,p)
 +
 f_{\mathrm{SEGMENT}}(m,s)
 +
-f_{\mathrm{MATCH}}(m)
+\beta^{H}
+\right)
 $$
 
-El factor $11/\lvert P\rvert$ hace que un 10 vs 11 no diluya a los que quedan.
-
-**Localía (idéntica en espíritu):**
+$\beta_p$ y $\beta^{H}$ quedan en **goles por 90 minutos**. $\beta^{\mathrm{COMP}}$ no entra: el mismo sumando en los dos equipos se anula en la diferencia, también en un 10 contra 11.
 
 $$
-f_{\mathrm{MATCH}}(m) = \beta^{H}
+f_{\mathrm{PLAYER}}(m,p)
+=
+\beta_p
++
+\sum_{y \in Y} u(y, t_{\mathrm{MATCH}}(m), p)\,\beta^{\mathrm{AGE}}_y
 $$
 
-si el partido tiene local (el caso de esta liga). El paper estima un $\beta^{H}_c$ **por competición**; aquí hay una sola $\beta^{H}$ (o una por torneo si el ajuste está recortado a un `torneo`).
-
-**Rojas extra — omitidas.** El paper suma dummies $\beta^{\mathrm{HOMERED}}_n$ / $\beta^{\mathrm{AWAYRED}}_n$. El 10 vs 11 **ya** entra por $\lvert P\rvert$. El evento canónico no expone color de tarjeta; no se inventa.
+$Y = \{16,\ldots,42\}$. $u$ interpola la edad entre dos enteros y recorta fuera del rango. Sin fecha de nacimiento, ese jugador no lleva término de edad. Las expulsiones:
 
 $$
-f_{\mathrm{SEGMENT}}(m,s) = 0
-\quad \text{(producto)}
+r(m,s,n) =
+\begin{cases}
+1 & \text{si el local acumula exactamente } n \text{ expulsiones y el visitante ninguna} \\
+-1 & \text{si el visitante acumula exactamente } n \text{ y el local ninguna} \\
+0 & \text{en otro caso, incluido 10 contra 10}
+\end{cases}
+$$
+
+$$
+f_{\mathrm{SEGMENT}}(m,s)
+=
+\begin{cases}
+\sum_{n=1}^{4} r(m,s,n)\,\beta^{\mathrm{HOMERED}}_n & \text{si }\sum_n r(m,s,n) \ge 0 \\
+\sum_{n=1}^{4} r(m,s,n)\,\beta^{\mathrm{AWAYRED}}_n & \text{si }\sum_n r(m,s,n) < 0
+\end{cases}
 $$
 
 ---
 
-## Paso 6 — Pesos del segmento
+## Paso 4 — Pesos
 
-**Paper.**
-
-$$
-w(m,s) = w_{\mathrm{TIME}}(m,s)\, w_{\mathrm{DURATION}}(m,s)\, w_{\mathrm{GOALS}}(m,s)
-$$
+Valores de Pantuso §4.4: $\rho_1 = 0.1$, $\rho_2 = 300$, $\rho_3 = 300$, $\rho_4 = 2.5$.
 
 $$
-w_{\mathrm{TIME}}(m,s) = \exp\bigl(\rho_1 (T - t_{\mathrm{MATCH}}(m))\bigr)
+w(m,s) = w_{\mathrm{TIME}}(m)\, w_{\mathrm{DURATION}}(m,s)\, w_{\mathrm{GOALS}}(m,s)
 $$
 
 $$
-w_{\mathrm{DURATION}}(m,s) = \bigl(d(m,s) + \rho_2\bigr)^{\rho_3}
+w_{\mathrm{DURATION}}(m,s) = \frac{d(m,s) + 300}{300}
 $$
+
+Gelade imprime este factor como potencia $(d+\rho_2)^{\rho_3}$. Con $\rho_3 = 300$ esa potencia no es usable. El preprint, que es la fuente de los números, escribe el cociente. Este producto usa el cociente.
 
 $$
 w_{\mathrm{GOALS}}(m,s) =
 \begin{cases}
-\rho_4 & \text{si }\lvert g_0(m,s)\rvert \ge 2 \text{ y }\lvert g_1(m,s)\rvert \ge 2 \\
+1/2.5 & \text{si } |g_0| \ge 2 \text{ y } |g_1| \ge 2 \\
 1 & \text{si no}
 \end{cases}
 $$
 
-$\rho_1,\rho_2,\rho_3,\rho_4$ se toman de Pantuso y Hvattum (2019). Gelade–Hvattum 2020 no reimprime el triple; **este producto usa el fallback documentado** $\rho_2=1$, $\rho_3=1$, $\rho_4=0.5$ (constantes `RHO_2`, `RHO_3`, `RHO_4` en `lpf.analytics.analysis.plus_minus`: duración en minutos con offset de un minuto; basura de marcador a la mitad). No se busca $\rho$ ni se copia $\lambda$ europeo.
-
-**Producto.**
-
-- $w_{\mathrm{DURATION}}$ y $w_{\mathrm{GOALS}}$: **idénticos en forma** (misma fórmula; $\rho_2=1$, $\rho_3=1$, $\rho_4=0.5$).
-- $w_{\mathrm{TIME}}$: **omitido**. Dos temporadas y 2026 incompleta: descontar por antigüedad no está identificado. Historia corta ≠ Big Five 2009–2017.
+Esos segmentos pesan **menos**. Pantuso publica $\rho_4 = 2.5$ en ese mismo caso, o sea que en el paper pesan más. Acá se usa el inverso.
 
 $$
-w(m,s) = w_{\mathrm{DURATION}}(m,s)\, w_{\mathrm{GOALS}}(m,s)
+w_{\mathrm{TIME}}(m) = \exp\bigl(-0.1 \cdot (T - t_{\mathrm{MATCH}}(m))\bigr)
 $$
+
+con el tiempo en años y $T$ el último kickoff del ajuste. La prosa de Pantuso descuenta partidos viejos. El exponente impreso $e^{\rho_1(T-t)}$ con $\rho_1 > 0$ hace lo contrario. Se sigue la prosa.
+
+$w_{\mathrm{TIME}}$ se aplica en el ajuste, no dentro del peso guardado en el segmento, porque depende de $T$.
 
 ---
 
-## Paso 7 — Función objetivo (ridge)
-
-**Paper.** Minimiza el error al cuadrado ponderado más penalizaciones $f_{\mathrm{REG}}$. Para $\beta_p$ la penalización **no** es ridge clásico: encoge hacia jugadores *similares* (compañeros con más minutos juntos) y suaviza la curva de edad.
-
-**Producto — ridge clásico.** Sin edad y sin un prior de similares estable (poca historia), $f_{\mathrm{REG}}(\beta_p)=\lambda\beta_p$ y $f_{\mathrm{REG}}(\beta^{H})=\lambda\beta^{H}$:
+## Paso 5 — Función objetivo
 
 $$
 \min_{\beta}
-\sum_{m}\sum_{s \in S_m}
-w(m,s)\,
-\bigl( f_{\mathrm{LHS}}(m,s) - g(m,s) \bigr)^{2}
+\sum_{m,s}
+\bigl(w(m,s)\, f_{\mathrm{LHS}}(m,s) - w(m,s)\, g(m,s)\bigr)^{2}
 +
+\sum_{j}
+\bigl(f_{\mathrm{REG}}(\beta_j)\bigr)^{2}
+$$
+
+El peso entra al cuadrado. Para localía y para cada dummy de roja, $f_{\mathrm{REG}}(\beta) = \lambda \beta$, así que la penalización es $(\lambda \beta)^{2}$.
+
+La curva de edad, en los nudos interiores, penaliza la segunda diferencia. Los extremos 16 y 42 no se penalizan:
+
+$$
+f_{\mathrm{REG}}(\beta^{\mathrm{AGE}}_y)
+=
 \lambda
 \left(
-(\beta^{H})^{2}
-+
-\sum_{p} \beta_p^{2}
+\beta^{\mathrm{AGE}}_y
+-
+\frac{\beta^{\mathrm{AGE}}_{y-1} + \beta^{\mathrm{AGE}}_{y+1}}{2}
+\right)
+\quad y \in \{17,\ldots,41\}
+$$
+
+Cada jugador se encoge hacia hasta 35 compañeros del mismo equipo (los de más minutos juntos). $w_{\mathrm{SIMILAR}} = 0.85$ y $w_{\mathrm{AGE}} = 0.35$:
+
+$$
+f_{\mathrm{REG}}(\beta_p)
+=
+\lambda
+\left(
+f_{\mathrm{AUX}}(p, T, 1)
+-
+\frac{w_{\mathrm{SIMILAR}}}{|P^{\mathrm{SIM}}_p|}
+\sum_{p' \in P^{\mathrm{SIM}}_p}
+f_{\mathrm{AUX}}(p', t_{\mathrm{SIM}}(p,p'), w_{\mathrm{AGE}})
 \right)
 $$
 
-Eso es el mismo mínimo que un ridge con `fit_intercept=False` sobre la matriz de diseño del paso 5 y `sample_weight` $= w(m,s)$.
-
-**Elección de $\lambda$ (distinto del paper, no es limitación de datos).** Pantuso fija $\lambda$. Aquí $\lambda$ se busca con **optimización bayesiana 1-D** sobre $\log_{10}\lambda$, semilla `random_state`, validando con un corte **temporal** (partidos viejos vs posteriores). No se copia el $\lambda$ europeo.
-
----
-
-## Paso 8 — Rating publicado
-
-**Paper (idéntico en significado).** El rating de $p$ en el tiempo $T$ es $f_{\mathrm{AUX}}(p,T,1)$. Sin edad ni liga, eso colapsa a $\beta_p$.
-
 $$
-\text{rating}(p) = \beta_p
+f_{\mathrm{AUX}}(p, t, w)
+=
+\beta_p
++
+w \sum_{y \in Y} u(y, t, p)\,\beta^{\mathrm{AGE}}_y
 $$
 
-Interpretación: cambio esperado en el gol-diferencia del equipo de $p$ por tenerlo en cancha, ya descontados compañeros, rivales y localía, encogido si jugó poco.
-
-No es un conteo de pases ni un xG.
+Sin compañeros, el segundo término no está y el prior es cero. El programa es cuadrático y sin restricciones. Se resuelve como mínimos cuadrados aumentados (`scipy.sparse.linalg.lsqr`).
 
 ---
 
-## Paso 9 — Quién se publica en un ranking
+## Paso 6 — $\lambda$
 
-**Paper.** Listas top-20 sobre todo el corpus; para el enhanced imponen 540 minutos.
-
-**Producto.** Umbral **540 minutos** (seis partidos completos) para *publicable*. La consulta individual igual devuelve $\beta_p$ con `publicable=false` si no llega. El ranking **omite** a los no publicables y cubre **todo** el modelo (sin filtro de club), como las tablas 14–15 del paper.
-
-Minutos: alineación + altas/bajas del feed (no hay planilla externa; el paper tampoco la usa — usa presencia en segmentos).
+Pantuso §4.4 publica $\lambda = 16$. El ajuste usa ese valor. La penalización de cada término es $(16\beta)^{2}$. `random_state` se acepta y no cambia $\lambda$. El resumen deja `lambda_search = "paper_default"`, y `val_quadratic_loss` y `paper_lambda_loss` en null. El artefacto sigue guardando `lambda_domain = (0.01, 10000)`; el ajuste no lo consulta.
 
 ---
 
-## Qué no se implementa (el paper sí lo discute)
+## Paso 7 — Rating publicado
 
-Estas piezas son las secciones 3–5 de Gelade–Hvattum, no el PM de Pantuso. El dataset **sí** tendría KPIs para la sección 3; se dejan fuera por alcance de producto (N chico, el enhanced sesga a ofensivos, el lift predictivo del paper ya es minúsculo).
+$$
+\mathrm{rating}(p) = f_{\mathrm{AUX}}(p, T, 1) = \beta_p + \text{efecto de edad de } p \text{ en } T
+$$
+
+Interpretación: cambio esperado en el gol-diferencia **por 90 minutos** de tener a $p$ en cancha, ya descontados compañeros, rivales, localía, edad y expulsiones, encogido hacia sus compañeros si jugó poco.
+
+El ranking y la consulta ordenan y devuelven ese número. El umbral de publicación sigue siendo **540 minutos** (Gelade, sección 3). Quien no llega igual tiene rating, con `publicable = false`.
+
+---
+
+## Qué no se implementa
 
 | Pieza | Motivo |
 |-------|--------|
-| OLS $\mathrm{PM} \sim$ KPIs por posición | Otro spec |
-| Logit ordinal de 1/X/2 | Otro spec; 2026 incompleta |
-| Rating “estadístico” o enhanced (saves + key passes) | Sesga GK/DF; no es el PM |
-| Bootstrap de intervalos | Costo; no es el punto estimado |
-| Tracking / off-ball | Ni el paper ni Opta F24 lo tienen |
+| $\beta^{\mathrm{COMP}}$ | Una liga: el término se anula en la diferencia |
+| OLS de KPIs sobre el PM (Gelade §3) | Otro alcance |
+| Logit de partidos como producto (Gelade §4) | Fuera de alcance |
+| Rating enhanced (saves + key passes) | Gelade §5; el lift del paper es mínimo |
+| Bootstrap de intervalos | No es el punto estimado |
 
 ---
 
-## Tabla resumen: paper vs producto
+## Tabla resumen
 
-| Elemento | ¿Igual? | Nota |
-|----------|---------|------|
-| Segmentos por cambio de lineup | Sí | setup + on/off |
-| $g(m,s)$ gol-diferencia local | Sí | Incluye autogoles como marcador |
-| Normalización $11/\lvert P\rvert$ | Sí | Cubre 10 vs 11 |
-| $\beta_p$ un jugador = una identidad | Sí | Todos los clubes del ajuste |
-| $w_{\mathrm{DURATION}}$, $w_{\mathrm{GOALS}}$ | Sí | Forma del paper |
-| $\beta^{H}$ localía | Sí | Una liga ⇒ un coeficiente |
-| $w_{\mathrm{TIME}}$ | No | Historia corta |
-| $\beta^{\mathrm{AGE}}$ | No | Plantel sin DOB |
-| $\beta^{\mathrm{COMP}}$ | No | Una competencia |
-| Shrinkage a similares | No | Encoge a 0 |
-| Dummies extra de rojas | No | Ya está $\lvert P\rvert$; canónico sin color |
-| $\lambda$ fijo Pantuso | No | Búsqueda bayesiana + corte temporal |
-| Umbral 540 min / ranking global | Sí | |
-| KPIs, predicción, enhanced | Fuera | Alcance, no dato |
+| Elemento | Nota |
+|----------|------|
+| Segmentos por cambio de lineup | setup + on/off |
+| $g(m,s)$ gol-diferencia local | Incluye autogoles como marcador |
+| $f_{\mathrm{LHS}}$ con $d/90$ y $11/|P|$ | Goles por 90 |
+| $\beta_p$ una identidad | Todos los clubes del ajuste |
+| Edad 16–42 | `dateOfBirth`; sin fecha, sin término de edad |
+| $w_{\mathrm{DURATION}} = (d+300)/300$ | Cociente del preprint, no la potencia de Gelade |
+| $w_{\mathrm{GOALS}} = 1/2.5$ | Marcador ya definido pesa menos (inverso de Pantuso) |
+| $w_{\mathrm{TIME}} = e^{-0.1 \cdot \text{años}}$ | Signo de la prosa, no del exponente impreso |
+| Shrinkage a hasta 35 compañeros | $w_{\mathrm{SIMILAR}}=0.85$, $w_{\mathrm{AGE}}=0.35$ |
+| $\beta^{H}$ y ocho dummies de roja | Ridge clásico, adentro de $d/90$ |
+| $\beta^{\mathrm{COMP}}$ | Omitido: se anula |
+| $\lambda$ | 16 fijo (Pantuso §4.4) |
+| Umbral 540 min | Publicación, no entra al ajuste |
+| Rating publicado | $f_{\mathrm{AUX}}(p, T, 1)$ |
 
 ---
 

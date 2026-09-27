@@ -80,7 +80,8 @@ class PlusMinusFitMetricsDict(TypedDict):
     lambda_: float
     lambda_search: str
     lambda_domain: tuple[float, float]
-    val_mse: float | None
+    val_quadratic_loss: float | None
+    paper_lambda_loss: float | None
     home_advantage: float
     coverage: CoverageSummary
 

@@ -17,7 +17,7 @@ def _model(ratings: dict[str, float], minutes: dict[str, float]) -> PlusMinusMod
     return PlusMinusModel(
         scope="plus-minus-torneo",
         lambda_=1.0,
-        lambda_search="skipped_small_sample",
+        lambda_search="paper_default",
         lambda_domain=(1e-4, 100.0),
         home_advantage=0.1,
         ratings=ratings,

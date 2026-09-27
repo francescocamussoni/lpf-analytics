@@ -12,10 +12,10 @@ model, metrics = A.fit_plus_minus(torneo="liga-profesional-argentina-2026", rand
 | Parámetro | Default | Alcance |
 |-----------|---------|---------|
 | `torneo` | `None` (corpus) | Slug de temporada |
-| `random_state` | `42` | Semilla de la búsqueda de $\lambda$ |
+| `random_state` | `42` | Se acepta y no cambia $\lambda$ |
 
-Retorno: `(PlusMinusModel, PlusMinusFitMetricsDict)`. Pasar `model` a las consultas.
+Retorno: `(PlusMinusModel, PlusMinusFitMetricsDict)`. `model.ratings` es $f_{\mathrm{AUX}}$ (goles por 90, con edad). Pasar `model` a las consultas.
 
-Con menos de 8 partidos complete, la búsqueda de $\lambda$ se salta (`lambda_search="skipped_small_sample"`, $\lambda=1$).
+$\lambda = 16$ fijo (Pantuso §4.4). `lambda_search="paper_default"`. `val_quadratic_loss` y `paper_lambda_loss` quedan en null.
 
 Errores: `FileNotFoundError` (data root / torneo), `RuntimeError` (sin segmentos). No acepta `equipo`.

@@ -349,8 +349,9 @@ def fit_xg_model(
 
     Returns
     -------
-    model : sklearn.base.BaseEstimator
-        Fitted ``LogisticRegression`` estimator. Pass to ``analyze_shots(xg_model=model)``.
+    model : sklearn.pipeline.Pipeline
+        Fitted preprocessor and ``LogisticRegression``. Pass to
+        ``analyze_shots(xg_model=model)``.
     metrics : XGModelMetricsDict
         Hold-out AUC-ROC, Brier score, feature importances, and sample sizes.
 
@@ -363,14 +364,9 @@ def fit_xg_model(
         The message includes the path and cascade origin.
 
     """
-    from lpf.analytics.analysis.xg_model import XGModelAnalyzer
-    from lpf.analytics.data.loader import DataLoader
+    from lpf.analytics.analysis.xg_model import fit_model
 
-    loader = DataLoader.get_instance()
-    match_batches = loader.load_all_match_batches()
-    coverage = loader.summarize_coverage()
-    analyzer = XGModelAnalyzer()
-    return analyzer.fit(match_batches, coverage=coverage, random_state=random_state)
+    return fit_model(random_state=random_state)
 
 
 def fit_plus_minus(
@@ -383,18 +379,21 @@ def fit_plus_minus(
 
     Adaptation Notes
     ----------------
-    Recorte of Pantuso and Hvattum (2019) / Gelade and Hvattum (2020): ridge
-    APM on lineup segments. No age, no multi-league, no :math:`w_{TIME}`, no
-    similar-player shrinkage, no enhanced PM (saves + key passes). ``lambda_``
-    is chosen on this corpus (Bayesian 1-D search with a temporal split), not
-    copied from Europe. See ``docs/plus_minus.md``.
+    Pantuso and Hvattum (2019) / Gelade and Hvattum (2020) plus-minus on
+    lineup segments: ``d/90`` scaling, age curve, similar-player shrinkage,
+    red-card dummies, and home advantage. Competition adjustment is omitted
+    (one league). A segment already decided at both ends weighs ``1/2.5``.
+    The published rating is ``f_AUX``. ``lambda`` is Pantuso's
+    published value, 16. ``random_state`` does not change it.
+    See ``docs/plus_minus.md``.
 
     Parameters
     ----------
     torneo : str or None, optional
         Season slug. ``None`` uses every complete match in the data root.
     random_state : int, optional
-        Seed for the :math:`\\lambda` search. Default ``42``.
+        Accepted for a stable signature. It does not change ``lambda``.
+        Default ``42``.
 
     Returns
     -------
@@ -402,7 +401,7 @@ def fit_plus_minus(
         Frozen coefficients. Pass to ``analyze_plus_minus_player`` /
         ``analyze_plus_minus_ranking``.
     metrics : PlusMinusFitMetricsDict
-        Match/segment counts, chosen :math:`\\lambda`, home advantage, coverage.
+        Match/segment counts, ``lambda = 16``, home advantage, coverage.
 
     Raises
     ------
@@ -433,9 +432,10 @@ def analyze_plus_minus_player(
 
     Adaptation Notes
     ----------------
-    Same recorte as ``fit_plus_minus`` / ``docs/plus_minus.md``. Does not
-    re-train. Minutes below 540 still return ``rating`` with ``publicable=False``.
-    One :math:`\\beta_p` per identity; club is not a selector.
+    Same model as ``fit_plus_minus`` / ``docs/plus_minus.md``. Does not
+    re-train. ``rating`` is ``f_AUX`` (goals per 90, including age). Minutes
+    below 540 still return ``rating`` with ``publicable=False``. One identity
+    per player; club is not a selector.
 
     """
     from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
@@ -452,8 +452,8 @@ def analyze_plus_minus_ranking(
 
     Adaptation Notes
     ----------------
-    Same recorte as ``fit_plus_minus`` / ``docs/plus_minus.md``. Full-model
-    list (no club filter), like the paper's league tables. Does not re-train.
+    Same model as ``fit_plus_minus`` / ``docs/plus_minus.md``. Full-model
+    list (no club filter), ordered by ``f_AUX``. Does not re-train.
     Not the enhanced PM of Gelade–Hvattum section 5.
 
     """

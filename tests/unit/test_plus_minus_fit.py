@@ -37,8 +37,9 @@ def test_fit_counts_complete_matches_and_excludes_partial(tmp_path: Path):
     assert metrics["n_excluded_incomplete"] == 1
     assert metrics["n_segments"] > 0
     assert metrics["n_players"] > 0
-    assert metrics["lambda_search"] == "skipped_small_sample"
-    assert metrics["lambda_"] == pytest.approx(1.0)
+    assert metrics["lambda_search"] == "paper_default"
+    assert metrics["lambda_"] == pytest.approx(16.0)
+    assert metrics["paper_lambda_loss"] is None
     assert model.n_matches == 2
     assert "pm-h09" in model.ratings
     assert "pm-h12" in model.ratings
