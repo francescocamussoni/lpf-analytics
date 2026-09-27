@@ -207,6 +207,38 @@ def player_minutes(segments: Iterable[MatchSegment]) -> dict[str, float]:
     return totals
 
 
+def appeared_player_ids(events: list[CanonicalEvent], team_id: str) -> set[str]:
+    """Player ids on ``team_id`` in any positive-duration segment.
+
+    Reuses :func:`segment_match`. A bench player who never enters a segment
+    is absent. Does not apply the plus-minus 540-minute threshold.
+    """
+    ordered_teams: list[str] = []
+    for event in events:
+        if event.type_name == "team_setup" and event.team_id not in ordered_teams:
+            ordered_teams.append(event.team_id)
+    if team_id not in ordered_teams:
+        ordered_teams.append(team_id)
+    home_team_id = ordered_teams[0]
+    away_team_id = ordered_teams[1] if len(ordered_teams) > 1 else ""
+    segments = segment_match(
+        events,
+        match_id="",
+        kickoff_date="",
+        home_team_id=home_team_id,
+        away_team_id=away_team_id,
+    )
+    appeared: set[str] = set()
+    for segment in segments:
+        if segment.duration_min <= 0:
+            continue
+        if team_id == segment.home_team_id:
+            appeared.update(segment.home_player_ids)
+        elif team_id == segment.away_team_id:
+            appeared.update(segment.away_player_ids)
+    return appeared
+
+
 def minutes_from_events(
     events: list[CanonicalEvent],
     *,

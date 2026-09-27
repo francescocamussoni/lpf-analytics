@@ -212,3 +212,31 @@ class TestExitCodes:
         with pytest.raises(SystemExit) as excinfo:
             main(["scrape", "status"])
         assert excinfo.value.code == 4
+
+
+class TestExpectedThreatSelectors:
+    def test_xt_fit_rejects_equipo(self) -> None:
+        result = _run("analyze", "xt-fit", "--equipo", "boca-juniors")
+        assert result.returncode != 0
+        assert "scope" in (result.stdout + result.stderr).lower()
+
+    def test_xt_surface_rejects_partido(self) -> None:
+        result = _run("analyze", "xt-surface", "--model", "chain.json", "--partido", "1")
+        assert result.returncode != 0
+        assert "scope" in (result.stdout + result.stderr).lower()
+
+    def test_xt_actions_rejects_rival_without_fecha(self) -> None:
+        result = _run(
+            "analyze",
+            "xt-actions",
+            "--model",
+            "chain.json",
+            "--torneo",
+            "xt-torneo",
+            "--equipo",
+            "home-fc",
+            "--rival",
+            "away-fc",
+        )
+        assert result.returncode != 0
+        assert "fecha" in (result.stdout + result.stderr).lower()

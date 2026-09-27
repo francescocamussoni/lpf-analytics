@@ -15,6 +15,7 @@ AnalyzerKind = Literal[
     "radar",
     "player_radar",
     "plus_minus",
+    "xt",
 ]
 
 
@@ -64,5 +65,9 @@ class AnalyzerFactory:
             from lpf.analytics.analysis.plus_minus import PlusMinusAnalyzer
 
             return PlusMinusAnalyzer()
+        if kind == "xt":
+            from lpf.analytics.analysis.xt_chain import XTChainAnalyzer
+
+            return XTChainAnalyzer()
 
         raise ValueError(f"Unknown analyzer kind: {kind}")

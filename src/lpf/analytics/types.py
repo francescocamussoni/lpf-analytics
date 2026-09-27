@@ -233,3 +233,93 @@ class PassHeatmapResultDict(TypedDict):
     sin_ubicacion: int
     coverage: CoverageSummary
     cobertura_incompleta: bool
+
+
+class XTFitMetricsDict(TypedDict):
+    """Metrics returned by ``fit_xt_chain``."""
+
+    n_matches: int
+    n_excluded: int
+    n_passes: int
+    n_shots: int
+    n_losses: int
+    xg_source: str
+    bins_x: int
+    bins_y: int
+    coverage: CoverageSummary
+
+
+class XTPlayerDict(TypedDict):
+    """Contribution of one player. ``total`` and ``average`` stay unrounded."""
+
+    jugador_id: str
+    jugador_name: str
+    total: float
+    average: float
+    matches: int
+    total_published: str
+    average_published: str
+    scope: str
+    torneo: str
+    equipo: str
+    partido: str | None
+    coverage: CoverageSummary
+    xg_source: str
+
+
+class XTRankingRowDict(TypedDict):
+    """One on-pitch player. ``value`` is the sum (match) or the average (tournament)."""
+
+    jugador_id: str
+    jugador_name: str
+    total: float
+    matches: int
+    average: float
+    value: float
+    value_published: str
+
+
+class XTRankingDict(TypedDict):
+    """Table returned by ``analyze_xt_ranking``."""
+
+    scope: str
+    torneo: str
+    equipo: str
+    partido: str | None
+    rows: list[XTRankingRowDict]
+    coverage: CoverageSummary
+
+
+class XTSurfaceResultDict(TypedDict):
+    """Return value of ``plot_xt_surface``."""
+
+    figure: Figure
+    bins_x: int
+    bins_y: int
+    n_matches: int
+    n_labels: int
+
+
+class XTActionsResultDict(TypedDict):
+    """Return value of ``plot_xt_actions``."""
+
+    figure: Figure
+    scope: str
+    footer: str
+    published: str
+    coverage: CoverageSummary
+    cobertura_incompleta: bool
+    n_passes: int
+    n_shots: int
+    jugador_id: NotRequired[str | None]
+    jugador_name: NotRequired[str | None]
+
+
+class XTRankingPlotResultDict(TypedDict):
+    """Return value of ``plot_xt_ranking``."""
+
+    figure: Figure
+    scope: str
+    labels: list[str]
+    coverage: CoverageSummary
+    cobertura_incompleta: bool

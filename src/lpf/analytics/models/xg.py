@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Protocol
 
 from sklearn.base import BaseEstimator
@@ -17,6 +18,11 @@ PITCH_WIDTH_M = 68.0
 PITCH_WIDTH_YARDS = 80.0
 GOAL_X_M = 105.0
 GOAL_Y_M = 34.0
+
+
+def saved_xg_model_path() -> Path:
+    """Path of the packaged xG estimator (``xg_model.joblib`` next to this module)."""
+    return Path(__file__).resolve().parent / "xg_model.joblib"
 
 
 class XGStrategy(Protocol):

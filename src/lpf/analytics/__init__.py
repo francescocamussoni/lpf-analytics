@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, cast
 
 from lpf.analytics.config import configure
 from lpf.analytics.models.plus_minus import PlusMinusModel
+from lpf.analytics.models.xt import ThreatChain
 from lpf.analytics.types import (
     HeatmapStatsDict,
     NetworkStatsDict,
@@ -32,6 +33,12 @@ from lpf.analytics.types import (
     ShotMapResultDict,
     ShotStatsDict,
     XGModelMetricsDict,
+    XTActionsResultDict,
+    XTFitMetricsDict,
+    XTPlayerDict,
+    XTRankingDict,
+    XTRankingPlotResultDict,
+    XTSurfaceResultDict,
 )
 
 if TYPE_CHECKING:
@@ -709,6 +716,219 @@ def plot_danger_pass_heatmap(
     )
 
 
+def _reject_xt_fit_selectors(**selectors: str | None) -> None:
+    present = [name for name, value in selectors.items() if value]
+    if present:
+        joined = ", ".join(present)
+        raise ValueError(
+            "fit_xt_chain does not accept "
+            f"{joined} (scope / alcance). "
+            "The chain is fit on every complete match."
+        )
+
+
+def fit_xt_chain(
+    *,
+    xg_model: BaseEstimator | None = None,
+    equipo: str | None = None,
+    partido: str | None = None,
+    torneo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    jugador: str | None = None,
+) -> tuple[ThreatChain, XTFitMetricsDict]:
+    """
+    Fit the 192-zone expected-threat chain on every complete match.
+
+    Adaptation Notes
+    ----------------
+    Singh's 16×12 grid, not Rudd's seven zones. No pressure, no carries,
+    no clearance-as-pass, no realized 0/1 goals, no per-match refit.
+    ``g_i`` sums each shot's xG; it is not the xG of the cell centre.
+    Does not call ``fit_xg_model``. See ``docs/expected_threat.md``.
+
+    Parameters
+    ----------
+    xg_model : BaseEstimator | None, optional
+        Estimator used for shot xG. When omitted, the packaged joblib is
+        loaded, or the logistic fallback if that file is missing.
+
+    Returns
+    -------
+    chain : ThreatChain
+        Frozen zone values.
+    metrics : XTFitMetricsDict
+        Match counts, action counts, ``xg_source`` and coverage.
+
+    Raises
+    ------
+    ValueError
+        If a club, match or tournament selector is provided.
+    RuntimeError
+        If there is no complete match, or the packaged xG file cannot be read.
+    """
+    _reject_xt_fit_selectors(
+        equipo=equipo,
+        partido=partido,
+        torneo=torneo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+    )
+    from lpf.analytics.analysis.xt_chain import XTChainAnalyzer
+
+    return XTChainAnalyzer().fit(xg_model=xg_model)
+
+
+def analyze_xt_player(
+    chain: ThreatChain,
+    equipo: str,
+    jugador: str,
+    *,
+    torneo: str,
+    partido: str | None = None,
+    xg_model: BaseEstimator | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> XTPlayerDict:
+    """
+    Return one player's expected-threat contribution from a frozen chain.
+
+    Adaptation Notes
+    ----------------
+    Same chain as ``fit_xt_chain`` / ``docs/expected_threat.md``. Does not
+    refit. A match returns the sum. A tournament divides by matches on the
+    pitch, not by every match in the tournament.
+
+    Raises
+    ------
+    ValueError
+        Unknown or ambiguous player, player never on the pitch, or a
+        ``passed`` chain queried without ``xg_model``.
+    RuntimeError
+        Saved xG fingerprint does not match the packaged file.
+    """
+    from lpf.analytics.analysis.xt_contribution import player_contribution
+
+    return player_contribution(
+        chain,
+        equipo,
+        jugador,
+        torneo=torneo,
+        partido=partido,
+        xg_model=xg_model,
+        rival=rival,
+        fecha=fecha,
+    )
+
+
+def analyze_xt_ranking(
+    chain: ThreatChain,
+    equipo: str,
+    *,
+    torneo: str,
+    partido: str | None = None,
+    xg_model: BaseEstimator | None = None,
+    jugador: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> XTRankingDict:
+    """
+    Rank on-pitch players. Order uses the unrounded total.
+
+    Adaptation Notes
+    ----------------
+    Same chain as ``fit_xt_chain`` / ``docs/expected_threat.md``. A player
+    on the pitch with no valued action is included at 0. Does not refit.
+    """
+    from lpf.analytics.analysis.xt_contribution import team_ranking
+
+    return team_ranking(
+        chain,
+        equipo,
+        torneo=torneo,
+        partido=partido,
+        xg_model=xg_model,
+        jugador=jugador,
+        rival=rival,
+        fecha=fecha,
+    )
+
+
+def plot_xt_surface(
+    chain: ThreatChain,
+    *,
+    equipo: str | None = None,
+    partido: str | None = None,
+    torneo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    jugador: str | None = None,
+) -> XTSurfaceResultDict:
+    """Draw the 16×12 surface. Does not recount events or write a PNG."""
+    from lpf.analytics.viz.xt import plot_xt_surface as _plot
+
+    return _plot(
+        chain,
+        equipo=equipo,
+        partido=partido,
+        torneo=torneo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+    )
+
+
+def plot_xt_actions(
+    chain: ThreatChain,
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str | None = None,
+    fecha: str | None = None,
+    jugador: str | None = None,
+    xg_model: BaseEstimator | None = None,
+) -> XTActionsResultDict:
+    """Draw valued passes and shots. Does not refit. Does not write a PNG."""
+    from lpf.analytics.viz.xt import plot_xt_actions as _plot
+
+    return _plot(
+        chain,
+        equipo,
+        torneo=torneo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+        xg_model=xg_model,
+    )
+
+
+def plot_xt_ranking(
+    chain: ThreatChain,
+    equipo: str,
+    *,
+    torneo: str,
+    rival: str | None = None,
+    fecha: str | None = None,
+    partido: str | None = None,
+    jugador: str | None = None,
+    xg_model: BaseEstimator | None = None,
+) -> XTRankingPlotResultDict:
+    """Draw the team ranking bars. Does not refit. Does not write a PNG."""
+    from lpf.analytics.viz.xt import plot_xt_ranking as _plot
+
+    return _plot(
+        chain,
+        equipo,
+        torneo=torneo,
+        rival=rival,
+        fecha=fecha,
+        partido=partido,
+        jugador=jugador,
+        xg_model=xg_model,
+    )
+
+
 __all__ = [
     "HeatmapStatsDict",
     "NetworkStatsDict",
@@ -725,7 +945,14 @@ __all__ = [
     "RadarStatsDict",
     "ShotMapResultDict",
     "ShotStatsDict",
+    "ThreatChain",
     "XGModelMetricsDict",
+    "XTActionsResultDict",
+    "XTFitMetricsDict",
+    "XTPlayerDict",
+    "XTRankingDict",
+    "XTRankingPlotResultDict",
+    "XTSurfaceResultDict",
     "analyze_pass_heatmap",
     "analyze_pass_network",
     "analyze_passes",
@@ -734,9 +961,12 @@ __all__ = [
     "analyze_radar",
     "analyze_radar_player",
     "analyze_shots",
+    "analyze_xt_player",
+    "analyze_xt_ranking",
     "configure",
     "fit_plus_minus",
     "fit_xg_model",
+    "fit_xt_chain",
     "plot_danger_pass_heatmap",
     "plot_pass_heatmap",
     "plot_pass_map_player",
@@ -744,4 +974,7 @@ __all__ = [
     "plot_radar_player",
     "plot_shot_map_player",
     "plot_shot_map_vs_rival",
+    "plot_xt_actions",
+    "plot_xt_ranking",
+    "plot_xt_surface",
 ]

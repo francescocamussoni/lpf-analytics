@@ -459,3 +459,73 @@ class TestRuntimePurity:
             DataLoader.get_instance().clear_cache()
 
         assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)
+
+    def test_xt_functions_do_not_write_or_network(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        pytest.importorskip("numpy")
+        import shutil
+
+        import lpf.analytics
+        from lpf.analytics.data.loader import DataLoader
+        from lpf.analytics.data.player_registry import PlayerRegistry
+        from lpf.analytics.models.xt import N_ZONES, ThreatChain
+        from lpf.core.coverage import CoverageSummary
+
+        src = Path(__file__).resolve().parents[1] / "fixtures" / "events" / "xt-torneo"
+        shutil.copytree(src, tmp_path / "events" / "xt-torneo")
+        lpf.analytics.configure(data_root=tmp_path)
+        DataLoader.get_instance().clear_cache()
+        PlayerRegistry.get_instance()._cache.clear()
+        zeros = tuple(0.0 for _ in range(N_ZONES))
+        eye = tuple(
+            tuple(1.0 if i == j else 0.0 for j in range(N_ZONES)) for i in range(N_ZONES)
+        )
+        chain = ThreatChain(
+            xt=zeros,
+            g=zeros,
+            n_actions=tuple(0 for _ in range(N_ZONES)),
+            A=eye,
+            xg_source="fallback",
+            xg_fingerprint="",
+            n_matches=1,
+            match_ids=("xt_match_001",),
+            n_excluded=0,
+            coverage=CoverageSummary(complete=1, partial=0, missing=0, unknown=0, total=1),
+        )
+        hits = _install_runtime_spies(monkeypatch, tmp_path)
+        try:
+            lpf.analytics.fit_xt_chain()
+            lpf.analytics.analyze_xt_player(
+                chain, "home-fc", "xt-h01", torneo="xt-torneo", partido="xt_match_001"
+            )
+            lpf.analytics.analyze_xt_ranking(
+                chain, "home-fc", torneo="xt-torneo", partido="xt_match_001"
+            )
+            surface = lpf.analytics.plot_xt_surface(chain)
+            actions = lpf.analytics.plot_xt_actions(
+                chain,
+                "home-fc",
+                torneo="xt-torneo",
+                rival="away-fc",
+                fecha="2026-05-01",
+                jugador="xt-h01",
+            )
+            bars = lpf.analytics.plot_xt_ranking(
+                chain,
+                "home-fc",
+                torneo="xt-torneo",
+                rival="away-fc",
+                fecha="2026-05-01",
+            )
+            import matplotlib.pyplot as plt
+
+            plt.close(surface["figure"])
+            plt.close(actions["figure"])
+            plt.close(bars["figure"])
+        finally:
+            DataLoader.get_instance().clear_cache()
+
+        assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)

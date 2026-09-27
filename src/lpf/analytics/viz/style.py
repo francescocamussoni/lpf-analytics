@@ -19,6 +19,14 @@ HEATMAP_TOP_PLAYERS: Final[int] = 12
 PITCH_BACKGROUND: Final[str] = "#0e1117"
 RADAR_FACE: Final[str] = PITCH_BACKGROUND
 
+# Expected-threat surface (16×12). Not a club colour and not HOME/AWAY or pass outcome.
+XT_BINS_X: Final[int] = 16
+XT_BINS_Y: Final[int] = 12
+XT_SURFACE_GREEN: Final[str] = "#3DDC97"
+XT_POSITIVE: Final[str] = "#7DFFB3"
+XT_NEGATIVE: Final[str] = "#E070A0"
+XT_ZERO: Final[str] = "#c7d5cc"
+
 FONT_FAMILY: Final[str] = "sans-serif"
 TITLE_SIZE: Final[int] = 24
 SUBTITLE_SIZE: Final[int] = 11
