@@ -14,8 +14,9 @@ from matplotlib.colors import to_rgba
 from matplotlib.text import Text
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.data.team_colors import team_color
+from lpf.analytics.models.pitch import PITCH_LENGTH
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.viz.pass_map import PassMap
 from lpf.analytics.viz.pass_network import PassNetwork
@@ -99,7 +100,7 @@ def _pitch_xs(figure) -> list[float]:
             if getattr(offsets, "size", 0) == 0:
                 continue
             for x, y in offsets:
-                if 0.0 <= float(x) <= 120.0 and 0.0 <= float(y) <= 80.0:
+                if 0.0 <= float(x) <= 105.0 and 0.0 <= float(y) <= 68.0:
                     xs.append(float(x))
     return xs
 
@@ -185,10 +186,10 @@ def test_pass_network_home_orientation_uses_shot_map_plot_x() -> None:
     result = _club()
     try:
         plotted = _pitch_xs(result["figure"])
-        expected = plot_x(to_statsbomb_x(40.0), venue="home")
-        unmirrored = to_statsbomb_x(40.0)
+        expected = plot_x(to_pitch_x(40.0), venue="home")
+        unmirrored = to_pitch_x(40.0)
         assert expected != pytest.approx(unmirrored)
-        assert expected > 60.0
+        assert expected > PITCH_LENGTH / 2
         assert any(abs(x - expected) < 8.0 for x in plotted)
         text = _figure_text(result["figure"])
         assert ATTACK_LABEL in text
@@ -200,9 +201,9 @@ def test_pass_network_away_orientation_is_not_mirrored() -> None:
     result = _club(equipo="away-fc", rival="home-fc")
     try:
         plotted = _pitch_xs(result["figure"])
-        expected = plot_x(to_statsbomb_x(30.0), venue="away")
-        mirrored_as_home = plot_x(to_statsbomb_x(30.0), venue="home")
-        assert expected == pytest.approx(to_statsbomb_x(30.0))
+        expected = plot_x(to_pitch_x(30.0), venue="away")
+        mirrored_as_home = plot_x(to_pitch_x(30.0), venue="home")
+        assert expected == pytest.approx(to_pitch_x(30.0))
         assert any(abs(x - expected) < 8.0 for x in plotted)
         assert not any(abs(x - mirrored_as_home) < 0.5 for x in plotted)
     finally:

@@ -27,6 +27,7 @@ from typing import Any
 from lpf.analytics.analysis.base import AnalysisResult, BaseAnalyzer
 from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import BOX_X_MIN, BOX_Y_MAX, BOX_Y_MIN, FINAL_THIRD_X
 from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy, XGStrategy
 from lpf.analytics.types import PlayerRadarStatsDict, RadarAxisDict
 from lpf.core.coverage import Coverage, CoverageSummary
@@ -34,10 +35,6 @@ from lpf.core.coverage import Coverage, CoverageSummary
 MIN_MINUTES = 400.0
 PRESSURE_WINDOW_S = 5.0
 LONG_BALL_PRESSURE_S = 3.0
-FINAL_THIRD_X = 80.0
-BOX_X_MIN = 102.0
-BOX_Y_MIN = 18.0
-BOX_Y_MAX = 62.0
 COHORT_SMALL = 8
 
 ON_BALL = frozenset(

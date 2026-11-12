@@ -66,8 +66,8 @@ class AnalyzerFactory:
 
             return PlusMinusAnalyzer()
         if kind == "xt":
-            from lpf.analytics.analysis.xt_chain import XTChainAnalyzer
+            from lpf.analytics.analysis.xt_surface import XTSurfaceAnalyzer
 
-            return XTChainAnalyzer()
+            return XTSurfaceAnalyzer()
 
         raise ValueError(f"Unknown analyzer kind: {kind}")

@@ -14,7 +14,7 @@ from matplotlib.colors import to_hex, to_rgb
 from mplsoccer import Pitch
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x, to_statsbomb_y
+from lpf.analytics.data.opta.qualifiers import to_pitch_x, to_pitch_y
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.viz.pass_heatmap import PassHeatmap
 from lpf.analytics.viz.shot_map import plot_x, plot_y
@@ -117,8 +117,8 @@ def test_home_fixture_mirrors_x(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Pitch, "bin_statistic", spy)
     result = PassHeatmap().fixture(**_MATCH, fecha="2026-06-10")
     try:
-        origin_x = to_statsbomb_x(30.0)
-        origin_y = to_statsbomb_y(40.0)
+        origin_x = to_pitch_x(30.0)
+        origin_y = to_pitch_y(40.0)
         assert origin_x is not None and origin_y is not None
         assert captured["x"][0] == plot_x(origin_x, venue="home")
         assert captured["y"][0] == plot_y(origin_y, venue="home")
@@ -137,7 +137,7 @@ def test_away_fixture_keeps_identity_x(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Pitch, "bin_statistic", spy)
     result = PassHeatmap().fixture(**_MATCH, fecha="2026-06-17")
     try:
-        origin_x = to_statsbomb_x(22.0)
+        origin_x = to_pitch_x(22.0)
         assert origin_x is not None
         assert origin_x in captured["x"]
         assert plot_x(origin_x, venue="home") not in captured["x"]

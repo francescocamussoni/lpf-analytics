@@ -5,23 +5,24 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-X_SCALE = 1.2
-Y_SCALE = 0.8
+from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
+
 OPTA_MAX = 100.0
+X_SCALE = PITCH_LENGTH / OPTA_MAX
+Y_SCALE = PITCH_WIDTH / OPTA_MAX
 
 
-def to_statsbomb_x(opta_x: float) -> float:
-    """Scale an Opta x coordinate (0–100) to StatsBomb yards (0–120)."""
+def to_pitch_x(opta_x: float) -> float:
+    """Scale an Opta x coordinate (0–100) to metres on a 105 m pitch."""
     return opta_x * X_SCALE
 
 
-def to_statsbomb_y(opta_y: float) -> float:
+def to_pitch_y(opta_y: float) -> float:
     """
-    Convert an Opta y coordinate (0–100) to StatsBomb yards (0–80).
+    Convert an Opta y coordinate (0–100) to metres on a 68 m pitch.
 
-    Opta's origin sits at the bottom-left of the pitch while StatsBomb's sits at
-    the top-left, so the axis is flipped as well as rescaled. Verified against
-    ``mplsoccer.Standardizer(pitch_from="opta", pitch_to="statsbomb")``.
+    Opta's origin sits at the bottom-left of the pitch. The canonical frame
+    keeps the origin at the top-left, so the axis is flipped as well as rescaled.
     """
     return (OPTA_MAX - opta_y) * Y_SCALE
 
@@ -48,13 +49,13 @@ def _float_value(value: str | None) -> float | None:
 def _scale_x(value: str | None) -> float | None:
     if value is None:
         return None
-    return to_statsbomb_x(float(value))
+    return to_pitch_x(float(value))
 
 
 def _scale_y(value: str | None) -> float | None:
     if value is None:
         return None
-    return to_statsbomb_y(float(value))
+    return to_pitch_y(float(value))
 
 
 def _player_id_list(value: str | None) -> tuple[str, ...]:

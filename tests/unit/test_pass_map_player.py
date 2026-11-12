@@ -13,8 +13,9 @@ from matplotlib.collections import PathCollection
 from matplotlib.patches import FancyArrow, FancyArrowPatch
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.data.team_colors import team_color
+from lpf.analytics.models.pitch import PITCH_LENGTH
 from lpf.analytics.viz.pass_map import PassMap
 from lpf.analytics.viz.shot_map import plot_x
 from lpf.analytics.viz.style import (
@@ -64,7 +65,7 @@ def _pitch_xs(figure) -> list[float]:
             if getattr(offsets, "size", 0) == 0:
                 continue
             for x, y in offsets:
-                if 0.0 <= float(x) <= 120.0 and 0.0 <= float(y) <= 80.0:
+                if 0.0 <= float(x) <= 105.0 and 0.0 <= float(y) <= 68.0:
                     xs.append(float(x))
         for patch in axes.patches:
             if isinstance(patch, (FancyArrow, FancyArrowPatch)):
@@ -137,10 +138,10 @@ def test_player_home_attacks_left() -> None:
     result = _player()
     try:
         plotted = _pitch_xs(result["figure"])
-        expected_start = plot_x(to_statsbomb_x(40.0), venue="home")
-        expected_fail = plot_x(to_statsbomb_x(55.0), venue="home")
-        throw_in = plot_x(to_statsbomb_x(5.0), venue="home")
-        assert expected_start > 60.0
+        expected_start = plot_x(to_pitch_x(40.0), venue="home")
+        expected_fail = plot_x(to_pitch_x(55.0), venue="home")
+        throw_in = plot_x(to_pitch_x(5.0), venue="home")
+        assert expected_start > PITCH_LENGTH / 2
         assert any(abs(x - expected_start) < 0.5 for x in plotted)
         assert any(abs(x - expected_fail) < 0.5 for x in plotted)
         assert not any(abs(x - throw_in) < 0.5 for x in plotted)

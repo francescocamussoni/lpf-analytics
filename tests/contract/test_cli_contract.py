@@ -220,23 +220,29 @@ class TestExpectedThreatSelectors:
         assert result.returncode != 0
         assert "scope" in (result.stdout + result.stderr).lower()
 
+    def test_xt_fit_rejects_xg_model(self) -> None:
+        result = _run("analyze", "xt-fit", "--xg-model", "model.joblib")
+        assert result.returncode != 0
+        assert "xg-model" in (result.stdout + result.stderr).lower()
+
     def test_xt_surface_rejects_partido(self) -> None:
-        result = _run("analyze", "xt-surface", "--model", "chain.json", "--partido", "1")
+        result = _run("analyze", "xt-surface", "--model", "surface.json", "--partido", "1")
         assert result.returncode != 0
         assert "scope" in (result.stdout + result.stderr).lower()
 
-    def test_xt_actions_rejects_rival_without_fecha(self) -> None:
-        result = _run(
-            "analyze",
-            "xt-actions",
-            "--model",
-            "chain.json",
-            "--torneo",
-            "xt-torneo",
-            "--equipo",
-            "home-fc",
-            "--rival",
-            "away-fc",
-        )
+    def test_xt_rating_requires_torneo(self) -> None:
+        result = _run("analyze", "xt-rating", "--model", "surface.json")
         assert result.returncode != 0
-        assert "fecha" in (result.stdout + result.stderr).lower()
+        assert "torneo" in (result.stdout + result.stderr).lower()
+
+    def test_xt_bars_requires_torneo(self) -> None:
+        result = _run("analyze", "xt-bars", "--model", "surface.json")
+        assert result.returncode != 0
+        assert "torneo" in (result.stdout + result.stderr).lower()
+
+    @pytest.mark.parametrize("command", ["xt-player", "xt-ranking", "xt-actions"])
+    def test_retired_commands_are_unknown(self, command: str) -> None:
+        result = _run("analyze", command)
+        assert result.returncode != 0
+        text = (result.stdout + result.stderr).lower()
+        assert "no such command" in text or "unknown" in text

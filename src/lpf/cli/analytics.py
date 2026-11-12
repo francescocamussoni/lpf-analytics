@@ -698,16 +698,16 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         )
         raise typer.Exit(code=0)
 
-    def _load_xt_chain(path: Path) -> Any:
-        from lpf.analytics import ThreatChain
+    def _load_xt_surface(path: Path) -> Any:
+        from lpf.analytics import ThreatSurface
 
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        return ThreatChain.from_dict(payload)
+        return ThreatSurface.from_dict(payload)
 
-    def _persist_xt_chain(chain: Any, path: Path) -> Path:
+    def _persist_xt_surface(surface: Any, path: Path) -> Path:
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(chain.to_dict()), encoding="utf-8")
+        destination.write_text(json.dumps(surface.to_dict()), encoding="utf-8")
         return destination
 
     def _save_xt_figure(figure: Any, path: Path | None) -> Path | None:
@@ -730,98 +730,69 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
-        """Fit the expected-threat chain. JSON only when --output is set."""
+        """Fit the position surface. JSON only when --output is set."""
+        if xg_model is not None:
+            raise ValueError("xt-fit does not accept --xg-model (scope / alcance)")
         if any((equipo, partido, torneo, rival, fecha, jugador)):
             raise ValueError(
                 "xt-fit does not accept equipo, partido, torneo, rival, fecha "
                 "or jugador (scope / alcance)"
             )
         _require_data_root()
-        from lpf.analytics import fit_xt_chain
+        from lpf.analytics import fit_xt_surface
 
-        passed = None
-        if xg_model is not None:
-            import joblib
-
-            passed = joblib.load(xg_model)
-        chain, metrics = fit_xt_chain(xg_model=passed)
-        output_path = _persist_xt_chain(chain, output) if output is not None else None
+        surface, metrics = fit_xt_surface()
+        output_path = _persist_xt_surface(surface, output) if output is not None else None
         _emit(
             ctx,
             build_envelope(
                 command="analyze xt-fit",
-                selectors={"xg_model": str(xg_model) if xg_model else None},
+                selectors={},
                 result=_result(metrics),
                 output_path=output_path,
             ),
         )
         raise typer.Exit(code=0)
 
-    @analyze_app.command("xt-player")
-    def analyze_xt_player_cmd(
+    @analyze_app.command("xt-rating")
+    def analyze_xt_rating_cmd(
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
-        equipo: Annotated[str, typer.Option("--equipo")],
-        jugador: Annotated[str, typer.Option("--jugador")],
-        partido: Annotated[str | None, typer.Option("--partido")] = None,
-    ) -> None:
-        """Print one player's contribution from a saved chain."""
-        _require_data_root()
-        from lpf.analytics import analyze_xt_player
-
-        row = analyze_xt_player(
-            _load_xt_chain(model),
-            equipo,
-            jugador,
-            torneo=torneo,
-            partido=partido,
-        )
-        _emit(
-            ctx,
-            build_envelope(
-                command="analyze xt-player",
-                selectors={
-                    "model": str(model),
-                    "torneo": torneo,
-                    "equipo": equipo,
-                    "jugador": jugador,
-                    "partido": partido,
-                },
-                result=_result(row),
-            ),
-        )
-        raise typer.Exit(code=0)
-
-    @analyze_app.command("xt-ranking")
-    def analyze_xt_ranking_cmd(
-        ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
-        torneo: Annotated[str, typer.Option("--torneo")],
-        equipo: Annotated[str, typer.Option("--equipo")],
-        partido: Annotated[str | None, typer.Option("--partido")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+        credit: Annotated[str, typer.Option("--credit")] = "added",
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
     ) -> None:
-        """Print the on-pitch ranking. Does not accept --jugador."""
+        """Print the tournament rating. A club limits the matches; a match does not."""
+        if credit not in {"added", "net"}:
+            raise ValueError("credit must be 'added' or 'net'")
+        if any((partido, rival, fecha)):
+            raise ValueError(
+                "xt-rating does not accept partido, rival or fecha (scope / alcance)"
+            )
         _require_data_root()
-        from lpf.analytics import analyze_xt_ranking
+        from lpf.analytics import analyze_xt_rating
 
-        table = analyze_xt_ranking(
-            _load_xt_chain(model),
-            equipo,
+        table = analyze_xt_rating(
+            _load_xt_surface(model),
             torneo=torneo,
-            partido=partido,
             jugador=jugador,
+            credit=credit,
+            equipo=equipo,
         )
         _emit(
             ctx,
             build_envelope(
-                command="analyze xt-ranking",
+                command="analyze xt-rating",
                 selectors={
                     "model": str(model),
                     "torneo": torneo,
+                    "jugador": jugador,
+                    "credit": credit,
                     "equipo": equipo,
-                    "partido": partido,
                 },
                 result=_result(table),
             ),
@@ -850,7 +821,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         from lpf.analytics import plot_xt_surface
 
         result = plot_xt_surface(
-            _load_xt_chain(model),
+            _load_xt_surface(model),
             equipo=equipo,
             partido=partido,
             torneo=torneo,
@@ -871,79 +842,37 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         )
         raise typer.Exit(code=0)
 
-    @analyze_app.command("xt-actions")
-    def analyze_xt_actions(
-        ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
-        torneo: Annotated[str, typer.Option("--torneo")],
-        equipo: Annotated[str, typer.Option("--equipo")],
-        rival: Annotated[str | None, typer.Option("--rival")] = None,
-        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
-        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
-    ) -> None:
-        """Draw valued actions. --rival and --fecha go together."""
-        if bool(rival) ^ bool(fecha):
-            raise ValueError("rival and fecha must be provided together (scope / alcance)")
-        _require_data_root()
-        import matplotlib.pyplot as plt
-
-        from lpf.analytics import plot_xt_actions
-
-        result = plot_xt_actions(
-            _load_xt_chain(model),
-            equipo,
-            torneo=torneo,
-            rival=rival,
-            fecha=fecha,
-            jugador=jugador,
-        )
-        output_path = _save_xt_figure(result["figure"], output)
-        plt.close(result["figure"])
-        _emit(
-            ctx,
-            build_envelope(
-                command="analyze xt-actions",
-                selectors={
-                    "model": str(model),
-                    "torneo": torneo,
-                    "equipo": equipo,
-                    "rival": rival,
-                    "fecha": fecha,
-                    "jugador": jugador,
-                },
-                result={"published": result["published"], "footer": result["footer"]},
-                output_path=output_path,
-            ),
-        )
-        raise typer.Exit(code=0)
-
     @analyze_app.command("xt-bars")
     def analyze_xt_bars(
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
-        equipo: Annotated[str, typer.Option("--equipo")],
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+        credit: Annotated[str, typer.Option("--credit")] = "added",
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
-        partido: Annotated[str | None, typer.Option("--partido")] = None,
-        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Draw ranking bars. Fixture is --rival plus --fecha, not --partido."""
+        """Draw the tournament rating. PNG only when --output is set."""
+        if credit not in {"added", "net"}:
+            raise ValueError("credit must be 'added' or 'net'")
+        if any((partido, rival, fecha)):
+            raise ValueError(
+                "xt-bars does not accept partido, rival or fecha (scope / alcance)"
+            )
         _require_data_root()
         import matplotlib.pyplot as plt
 
-        from lpf.analytics import plot_xt_ranking
+        from lpf.analytics import plot_xt_bars
 
-        result = plot_xt_ranking(
-            _load_xt_chain(model),
-            equipo,
+        result = plot_xt_bars(
+            _load_xt_surface(model),
             torneo=torneo,
-            rival=rival,
-            fecha=fecha,
-            partido=partido,
             jugador=jugador,
+            credit=credit,
+            equipo=equipo,
         )
         output_path = _save_xt_figure(result["figure"], output)
         plt.close(result["figure"])
@@ -954,11 +883,11 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 selectors={
                     "model": str(model),
                     "torneo": torneo,
+                    "jugador": jugador,
+                    "credit": credit,
                     "equipo": equipo,
-                    "rival": rival,
-                    "fecha": fecha,
                 },
-                result={"labels": result["labels"]},
+                result={"labels": result["labels"], "footer": result["footer"]},
                 output_path=output_path,
             ),
         )

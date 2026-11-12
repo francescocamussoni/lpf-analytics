@@ -13,7 +13,9 @@ from lpf.analytics.analysis.xg_model import (
     shot_feature_frame,
     shot_feature_row,
 )
+from lpf.analytics.data.opta.qualifiers import to_pitch_x, to_pitch_y
 from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import to_legacy
 from lpf.analytics.models.xg import (
     FallbackXGStrategy,
     ModelXGStrategy,
@@ -84,9 +86,18 @@ def test_prediction_row_matches_training_row():
 
 
 def test_goal_bearing_is_zero_when_central_and_wide_at_the_goal_line():
-    assert goal_bearing_degrees(108.0, 40.0) == pytest.approx(0.0)
-    assert goal_bearing_degrees(120.0, 0.0) == pytest.approx(90.0, abs=0.05)
-    assert shot_distance_m(108.0, 40.0) == pytest.approx(10.5)
+    assert goal_bearing_degrees(94.5, 34.0) == pytest.approx(0.0)
+    assert goal_bearing_degrees(105.0, 0.0) == pytest.approx(90.0, abs=0.05)
+    assert shot_distance_m(94.5, 34.0) == pytest.approx(10.5)
+
+
+def test_opta_point_keeps_metre_distance_and_legacy_frame():
+    """Opta (80, 50) stays 21 m from goal, and the fallback still sees (96, 40)."""
+    x, y = to_pitch_x(80.0), to_pitch_y(50.0)
+    assert (x, y) == pytest.approx((84.0, 34.0))
+    assert shot_distance_m(x, y) == pytest.approx(21.0)
+    assert goal_bearing_degrees(x, y) == pytest.approx(0.0)
+    assert to_legacy(x, y) == pytest.approx((96.0, 40.0))
 
 
 def test_model_strategy_scores_each_input_event():

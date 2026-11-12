@@ -25,8 +25,8 @@ def test_analyze_pass_heatmap_tournament_scope():
     )
     assert stats["total_passes"] == 4
     assert stats["scope"] == "tournament"
-    assert 0.0 <= stats["peak_zone_x"] <= 120.0
-    assert 0.0 <= stats["peak_zone_y"] <= 80.0
+    assert 0.0 <= stats["peak_zone_x"] <= 105.0
+    assert 0.0 <= stats["peak_zone_y"] <= 68.0
 
 
 def test_analyze_pass_heatmap_match_scope():
@@ -37,8 +37,8 @@ def test_analyze_pass_heatmap_match_scope():
     )
     assert stats["total_passes"] == 2
     assert stats["scope"] == "match"
-    assert 0.0 <= stats["peak_zone_x"] <= 120.0
-    assert 0.0 <= stats["peak_zone_y"] <= 80.0
+    assert 0.0 <= stats["peak_zone_x"] <= 105.0
+    assert 0.0 <= stats["peak_zone_y"] <= 68.0
 
 
 def test_analyze_pass_heatmap_neither_selector_raises():

@@ -33,7 +33,7 @@ No hay `--partido` ni `--jugador`.
 
 ## Orientación
 
-- Cruce: local ataca a la izquierda (`x` → `120−x`); visitante a la derecha.
+- Cruce: local ataca a la izquierda (`x` → `105−x`); visitante a la derecha.
 - Torneo: **siempre ataque a la derecha** (coordenadas canónicas, sin espejo de local).
 
 El color de las celdas es la paleta **primaria del club pedido**, no `HOME_COLOR` /

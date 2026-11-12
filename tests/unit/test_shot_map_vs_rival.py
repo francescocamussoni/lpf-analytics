@@ -12,7 +12,8 @@ import pytest
 from matplotlib.collections import PathCollection
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
+from lpf.analytics.models.pitch import PITCH_LENGTH
 from lpf.analytics.viz.shot_map import (
     ShotMap,
     format_legend_count,
@@ -67,7 +68,7 @@ def _shot_xs(figure) -> list[float]:
             if getattr(offsets, "size", 0) == 0:
                 continue
             for x, y in offsets:
-                if 0.0 <= float(x) <= 120.0 and 0.0 <= float(y) <= 80.0:
+                if 0.0 <= float(x) <= 105.0 and 0.0 <= float(y) <= 68.0:
                     xs.append(float(x))
     return xs
 
@@ -127,19 +128,19 @@ def test_vs_rival_home_attacks_left_away_attacks_right() -> None:
     try:
         plotted = _shot_xs(result["figure"])
         home_xs = {
-            plot_x(to_statsbomb_x(88.0), venue="home"),
-            plot_x(to_statsbomb_x(85.0), venue="home"),
+            plot_x(to_pitch_x(88.0), venue="home"),
+            plot_x(to_pitch_x(85.0), venue="home"),
         }
         away_xs = {
-            plot_x(to_statsbomb_x(90.0), venue="away"),
-            plot_x(to_statsbomb_x(82.0), venue="away"),
-            plot_x(to_statsbomb_x(78.0), venue="away"),
+            plot_x(to_pitch_x(90.0), venue="away"),
+            plot_x(to_pitch_x(82.0), venue="away"),
+            plot_x(to_pitch_x(78.0), venue="away"),
         }
-        unlocated = plot_x(to_statsbomb_x(0.0), venue="home")
+        unlocated = plot_x(to_pitch_x(0.0), venue="home")
         for expected in home_xs | away_xs:
             assert any(abs(x - expected) < 0.2 for x in plotted), expected
-        assert all(x < 60.0 for x in home_xs)
-        assert all(x > 60.0 for x in away_xs)
+        assert all(x < PITCH_LENGTH / 2 for x in home_xs)
+        assert all(x > PITCH_LENGTH / 2 for x in away_xs)
         assert not any(abs(x - unlocated) < 0.2 for x in plotted)
     finally:
         _close(result)

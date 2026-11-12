@@ -13,7 +13,7 @@ class CanonicalEvent:
     Analysis functions MUST consume only ``CanonicalEvent`` instances, never
     raw Opta ``type_id`` or ``qualifierId`` values.
 
-    Coordinates ``x`` and ``y`` are in StatsBomb pitch space (0–120 × 0–80).
+    Coordinates ``x`` and ``y`` are in metres on a 105×68 pitch (0–105 × 0–68).
     ``located`` is False when the source omitted ``x`` or ``y`` (do not treat
     a converted origin as a real pitch location).
     ``involved_player_ids`` lists Opta player ids on lineup / setup events

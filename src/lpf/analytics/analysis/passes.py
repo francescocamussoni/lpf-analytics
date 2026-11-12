@@ -7,12 +7,9 @@ from typing import Any
 
 from lpf.analytics.analysis.base import AnalysisResult, BaseAnalyzer
 from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import GOAL_X, GOAL_Y, PROGRESSIVE_THRESHOLD_M
 from lpf.analytics.types import PassStatsDict
 from lpf.core.coverage import CoverageSummary
-
-_GOAL_X = 120.0
-_GOAL_Y = 40.0
-_PROGRESSIVE_THRESHOLD_YARDS = 10.0
 
 
 class PassAnalyzer(BaseAnalyzer):
@@ -57,7 +54,7 @@ class PassAnalyzer(BaseAnalyzer):
             total_passes=total,
             completed=completed,
             completion_rate=completed / total if total else 0.0,
-            avg_length_yards=sum(lengths) / len(lengths) if lengths else 0.0,
+            avg_length_m=sum(lengths) / len(lengths) if lengths else 0.0,
             progressive_passes=progressive,
             jugador_id=jugador_id,
             jugador_name=jugador_name,
@@ -103,9 +100,9 @@ class PassAnalyzer(BaseAnalyzer):
             return False
         if not cls._is_completed(pass_event):
             return False
-        start_dist = math.hypot(_GOAL_X - pass_event.x, _GOAL_Y - pass_event.y)
+        start_dist = math.hypot(GOAL_X - pass_event.x, GOAL_Y - pass_event.y)
         end_dist = math.hypot(
-            _GOAL_X - pass_event.end_x,
-            _GOAL_Y - pass_event.end_y,
+            GOAL_X - pass_event.end_x,
+            GOAL_Y - pass_event.end_y,
         )
-        return (start_dist - end_dist) >= _PROGRESSIVE_THRESHOLD_YARDS
+        return (start_dist - end_dist) >= PROGRESSIVE_THRESHOLD_M

@@ -46,7 +46,7 @@ def test_pass_stats_dict_schema():
         "total_passes",
         "completed",
         "completion_rate",
-        "avg_length_yards",
+        "avg_length_m",
         "progressive_passes",
         "jugador_id",
         "jugador_name",

@@ -110,8 +110,8 @@ def test_scenario_6_pass_heatmap_tournament():
     )
     assert stats["total_passes"] > 0
     assert stats["scope"] == "tournament"
-    assert 0 <= stats["peak_zone_x"] <= 120
-    assert 0 <= stats["peak_zone_y"] <= 80
+    assert 0 <= stats["peak_zone_x"] <= 105
+    assert 0 <= stats["peak_zone_y"] <= 68
 
 
 def test_scenario_7_scope_violations():
@@ -145,8 +145,8 @@ def test_scenario_10_translation_smoke(real_data_root: Path):
     canonical_events = [translator.translate(event) for event in raw["events"]]
 
     assert all(isinstance(event.type_name, str) for event in canonical_events)
-    assert all(0 <= event.x <= 120 for event in canonical_events)
-    assert all(0 <= event.y <= 80 for event in canonical_events)
+    assert all(0 <= event.x <= 105 for event in canonical_events)
+    assert all(0 <= event.y <= 68 for event in canonical_events)
 
     passes = [event for event in canonical_events if event.type_name == "pass"]
     shots = [event for event in canonical_events if event.type_name == "shot"]

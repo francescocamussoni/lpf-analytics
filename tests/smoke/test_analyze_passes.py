@@ -26,7 +26,7 @@ def test_analyze_passes_returns_stats():
     )
     assert stats["total_passes"] == 2
     assert 0.0 <= stats["completion_rate"] <= 1.0
-    assert stats["avg_length_yards"] >= 0.0
+    assert stats["avg_length_m"] >= 0.0
     assert stats["progressive_passes"] >= 0
     assert stats["jugador_id"] is None
 

@@ -14,8 +14,9 @@ from matplotlib.colors import to_rgba
 
 import lpf.analytics
 from lpf.analytics.data.loader import DataLoader
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.data.team_colors import player_colors
+from lpf.analytics.models.pitch import PITCH_LENGTH
 from lpf.analytics.viz.shot_map import ShotMap, format_legend_count, format_legend_pair, plot_x
 from lpf.analytics.viz.style import (
     COVERAGE_INCOMPLETE_LABEL,
@@ -143,8 +144,8 @@ def test_player_legend_splits_home_and_away_colors() -> None:
 def test_player_home_and_away_colors_and_orientation() -> None:
     result = _player()
     try:
-        home_x = plot_x(to_statsbomb_x(88.0), venue="home")
-        away_x = plot_x(to_statsbomb_x(80.0), venue="away")
+        home_x = plot_x(to_pitch_x(88.0), venue="home")
+        away_x = plot_x(to_pitch_x(80.0), venue="away")
         palette = player_colors("home-fc")
         home_rgba = to_rgba(palette["home"])
         away_rgba = to_rgba(palette["away"])
@@ -159,11 +160,11 @@ def test_player_home_and_away_colors_and_orientation() -> None:
                 rgb = tuple(float(channel) for channel in color[:3])
                 if abs(float(x) - home_x) < 0.2:
                     assert rgb == pytest.approx(home_rgba[:3], abs=0.05)
-                    assert float(x) < 60.0
+                    assert float(x) < PITCH_LENGTH / 2
                     saw_home = True
                 if abs(float(x) - away_x) < 0.2:
                     assert rgb == pytest.approx(away_rgba[:3], abs=0.05)
-                    assert float(x) > 60.0
+                    assert float(x) > PITCH_LENGTH / 2
                     saw_away = True
         assert saw_home
         assert saw_away
@@ -183,8 +184,8 @@ def test_player_figure_uses_club_primary_and_secondary(
     )
     result = _player()
     try:
-        home_x = plot_x(to_statsbomb_x(88.0), venue="home")
-        away_x = plot_x(to_statsbomb_x(80.0), venue="away")
+        home_x = plot_x(to_pitch_x(88.0), venue="home")
+        away_x = plot_x(to_pitch_x(80.0), venue="away")
         saw_home = False
         saw_away = False
         for collection in _shot_collections(result["figure"]):

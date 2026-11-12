@@ -42,7 +42,7 @@ class PassStatsDict(TypedDict):
     total_passes: int
     completed: int
     completion_rate: float       # 0.0 – 1.0
-    avg_length_yards: float
+    avg_length_m: float
     progressive_passes: int
     jugador_id: str | None
     jugador_name: str | None
@@ -72,8 +72,8 @@ Retorno de [`analyze_pass_heatmap`](analyze_pass_heatmap.md).
 ```python
 class HeatmapStatsDict(TypedDict):
     total_passes: int
-    peak_zone_x: float   # 0 – 120
-    peak_zone_y: float   # 0 – 80
+    peak_zone_x: float   # 0 – 105
+    peak_zone_y: float   # 0 – 68
     scope: str           # "tournament" | "match"
 ```
 

@@ -31,7 +31,7 @@ class PassStatsDict(TypedDict):
     total_passes: int
     completed: int
     completion_rate: float
-    avg_length_yards: float
+    avg_length_m: float
     progressive_passes: int
     jugador_id: str | None
     jugador_name: str | None
@@ -236,58 +236,42 @@ class PassHeatmapResultDict(TypedDict):
 
 
 class XTFitMetricsDict(TypedDict):
-    """Metrics returned by ``fit_xt_chain``."""
+    """Metrics returned by ``fit_xt_surface``."""
 
     n_matches: int
     n_excluded: int
     n_passes: int
+    n_carries: int
     n_shots: int
-    n_losses: int
-    xg_source: str
+    n_goals: int
     bins_x: int
     bins_y: int
+    iterations: int
+    open_play: bool
     coverage: CoverageSummary
 
 
-class XTPlayerDict(TypedDict):
-    """Contribution of one player. ``total`` and ``average`` stay unrounded."""
+class XTRatingRowDict(TypedDict):
+    """One player above 400 minutes. ``rating`` and ``xt_added`` stay unrounded."""
 
     jugador_id: str
     jugador_name: str
-    total: float
-    average: float
-    matches: int
-    total_published: str
-    average_published: str
-    scope: str
+    minutes: float
+    possession: float
+    xt_added: float
+    rating: float
+    xt_added_published: str
+    rating_published: str
+
+
+class XTRatingDict(TypedDict):
+    """Table returned by ``analyze_xt_rating``."""
+
     torneo: str
-    equipo: str
-    partido: str | None
-    coverage: CoverageSummary
-    xg_source: str
-
-
-class XTRankingRowDict(TypedDict):
-    """One on-pitch player. ``value`` is the sum (match) or the average (tournament)."""
-
-    jugador_id: str
-    jugador_name: str
-    total: float
-    matches: int
-    average: float
-    value: float
-    value_published: str
-
-
-class XTRankingDict(TypedDict):
-    """Table returned by ``analyze_xt_ranking``."""
-
-    scope: str
-    torneo: str
-    equipo: str
-    partido: str | None
-    rows: list[XTRankingRowDict]
-    coverage: CoverageSummary
+    equipo: str | None
+    n_players: int
+    minutes_threshold: float
+    rows: list[XTRatingRowDict]
 
 
 class XTSurfaceResultDict(TypedDict):
@@ -300,26 +284,11 @@ class XTSurfaceResultDict(TypedDict):
     n_labels: int
 
 
-class XTActionsResultDict(TypedDict):
-    """Return value of ``plot_xt_actions``."""
+class XTBarsResultDict(TypedDict):
+    """Return value of ``plot_xt_bars``."""
 
     figure: Figure
-    scope: str
+    torneo: str
+    n_players: int
     footer: str
-    published: str
-    coverage: CoverageSummary
-    cobertura_incompleta: bool
-    n_passes: int
-    n_shots: int
-    jugador_id: NotRequired[str | None]
-    jugador_name: NotRequired[str | None]
-
-
-class XTRankingPlotResultDict(TypedDict):
-    """Return value of ``plot_xt_ranking``."""
-
-    figure: Figure
-    scope: str
     labels: list[str]
-    coverage: CoverageSummary
-    cobertura_incompleta: bool

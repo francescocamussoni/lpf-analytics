@@ -20,4 +20,4 @@ stats = lpf.analytics.analyze_passes(
 ValueError: partido is required for analyze_passes — pass statistics are restricted to a single match
 ```
 
-[`PassStatsDict`](types.md): `total_passes`, `completed`, `completion_rate`, `avg_length_yards`, `progressive_passes` (≥10 yardas hacia el arco), `jugador_id`, `jugador_name`, `coverage`.
+[`PassStatsDict`](types.md): `total_passes`, `completed`, `completion_rate`, `avg_length_m`, `progressive_passes` (≥8,75 m hacia el arco), `jugador_id`, `jugador_name`, `coverage`.

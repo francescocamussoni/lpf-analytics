@@ -13,7 +13,7 @@ from matplotlib.collections import PathCollection
 from matplotlib.text import Text
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.viz.pass_map import PassMap
 from lpf.analytics.viz.shot_map import ShotMap, plot_x
@@ -90,7 +90,7 @@ def _pitch_xs(figure) -> list[float]:
             if getattr(offsets, "size", 0) == 0:
                 continue
             for x, y in offsets:
-                if 0.0 <= float(x) <= 120.0 and 0.0 <= float(y) <= 80.0:
+                if 0.0 <= float(x) <= 105.0 and 0.0 <= float(y) <= 68.0:
                     xs.append(float(x))
     return xs
 
@@ -164,8 +164,8 @@ def test_pass_map_home_orientation_uses_shot_map_plot_x() -> None:
     result = _pass_player()
     try:
         plotted = _pitch_xs(result["figure"])
-        expected = plot_x(to_statsbomb_x(40.0), venue="home")
-        unmirrored = to_statsbomb_x(40.0)
+        expected = plot_x(to_pitch_x(40.0), venue="home")
+        unmirrored = to_pitch_x(40.0)
         assert expected != pytest.approx(unmirrored)
         assert any(abs(x - expected) < 0.5 for x in plotted)
         assert not any(abs(x - unmirrored) < 0.5 for x in plotted)

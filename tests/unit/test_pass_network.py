@@ -12,8 +12,9 @@ import pytest
 from matplotlib.collections import PathCollection
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x, to_statsbomb_y
+from lpf.analytics.data.opta.qualifiers import to_pitch_x, to_pitch_y
 from lpf.analytics.data.team_colors import team_color
+from lpf.analytics.models.pitch import PITCH_LENGTH
 from lpf.analytics.viz.pass_network import PassNetwork
 from lpf.analytics.viz.shot_map import plot_x, plot_y
 from lpf.analytics.viz.style import AWAY_COLOR, HOME_COLOR, UNLOCATED_LABEL
@@ -57,7 +58,7 @@ def _pitch_offsets(figure) -> list[tuple[float, float]]:
             if getattr(offsets, "size", 0) == 0:
                 continue
             for x, y in offsets:
-                if 0.0 <= float(x) <= 120.0 and 0.0 <= float(y) <= 80.0:
+                if 0.0 <= float(x) <= 105.0 and 0.0 <= float(y) <= 68.0:
                     points.append((float(x), float(y)))
     return points
 
@@ -172,7 +173,7 @@ def test_sub_set_piece_failed_and_rival_are_excluded() -> None:
         text = _figure_text(result["figure"])
         assert "pn-h12" not in text
         assert "pn-a01" not in text
-        throw_in_x = plot_x(to_statsbomb_x(5.0), venue="home")
+        throw_in_x = plot_x(to_pitch_x(5.0), venue="home")
         plotted = [x for x, _y in _pitch_offsets(result["figure"])]
         assert not any(abs(x - throw_in_x) < 0.5 for x in plotted)
         assert result["total_passes"] == 4
@@ -207,8 +208,8 @@ def test_network_uses_club_primary_not_home_away_palette() -> None:
 def test_home_node_origin_is_mirrored_left() -> None:
     result = _club()
     try:
-        expected = plot_x(to_statsbomb_x(40.0), venue="home")
-        assert expected > 60.0
+        expected = plot_x(to_pitch_x(40.0), venue="home")
+        assert expected > PITCH_LENGTH / 2
         xs = [x for x, _y in _pitch_offsets(result["figure"])]
         assert any(abs(x - expected) < 8.0 for x in xs)
     finally:
@@ -217,14 +218,14 @@ def test_home_node_origin_is_mirrored_left() -> None:
 
 def test_plot_y_mirrors_home_flanks_only() -> None:
     assert plot_y(20.0, venue="away") == pytest.approx(20.0)
-    assert plot_y(20.0, venue="home") == pytest.approx(60.0)
+    assert plot_y(20.0, venue="home") == pytest.approx(48.0)
 
 
 def test_away_node_origin_keeps_y() -> None:
     result = _club(equipo="away-fc", rival="home-fc")
     try:
-        expected_y = plot_y(to_statsbomb_y(40.0), venue="away")
-        unflipped = to_statsbomb_y(40.0)
+        expected_y = plot_y(to_pitch_y(40.0), venue="away")
+        unflipped = to_pitch_y(40.0)
         assert expected_y == pytest.approx(unflipped)
         ys = [y for _x, y in _pitch_offsets(result["figure"])]
         assert any(abs(y - expected_y) < 8.0 for y in ys)

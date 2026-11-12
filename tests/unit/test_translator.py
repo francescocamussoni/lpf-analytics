@@ -91,18 +91,18 @@ def test_coordinate_normalisation(translator: OptaTranslator):
             "qualifiers": [],
         }
     )
-    assert event.x == 60.0
-    assert event.y == 40.0
+    assert event.x == 52.5
+    assert event.y == 34.0
 
 
 @pytest.mark.parametrize(
     ("opta_y", "expected_y"),
-    [(0.0, 80.0), (25.0, 60.0), (75.0, 20.0), (100.0, 0.0)],
+    [(0.0, 68.0), (25.0, 51.0), (75.0, 17.0), (100.0, 0.0)],
 )
-def test_y_axis_is_flipped_for_statsbomb(
+def test_y_axis_is_flipped(
     translator: OptaTranslator, opta_y: float, expected_y: float
 ):
-    """Opta's origin is bottom-left, StatsBomb's is top-left, so y must invert."""
+    """Opta's origin is bottom-left and the metre frame's is top-left, so y inverts."""
     event = translator.translate(
         {
             "event_id": "4b",
@@ -118,7 +118,7 @@ def test_y_axis_is_flipped_for_statsbomb(
             "qualifiers": [],
         }
     )
-    assert event.y == expected_y
+    assert event.y == pytest.approx(expected_y)
 
 
 def test_fast_break_flag(translator: OptaTranslator):
@@ -178,8 +178,8 @@ def test_end_coordinates_from_qualifiers(translator: OptaTranslator):
             ],
         }
     )
-    assert event.end_x == 72.0
-    assert event.end_y == 36.0
+    assert event.end_x == pytest.approx(63.0)
+    assert event.end_y == pytest.approx(30.6)
 
 
 def test_attempt_type_ids_map_to_shot(translator: OptaTranslator):

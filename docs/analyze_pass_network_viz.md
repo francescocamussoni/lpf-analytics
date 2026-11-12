@@ -29,8 +29,8 @@ Cuatro obligatorios. El rival identifica el cruce; **no** se dibuja.
 
 `scope`: `"club-match"`. Lee un solo `*.events.json`.
 
-Orientación: local ataca a la izquierda (`x` y `end_x` → `120−x`), visitante a la
-derecha (`y` y `end_y` → `80−y`, para que 3 y 4 no intercambien banda). Nodos y
+Orientación: local ataca a la izquierda (`x` y `end_x` → `105−x`), visitante a la
+derecha (`y` y `end_y` → `68−y`, para que 3 y 4 no intercambien banda). Nodos y
 aristas usan el color **primario del club pedido**, no `HOME_COLOR` /
 `AWAY_COLOR` de los mapas vs rival.
 

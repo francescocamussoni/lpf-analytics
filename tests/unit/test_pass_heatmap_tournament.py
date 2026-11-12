@@ -12,7 +12,7 @@ import pytest
 from mplsoccer import Pitch
 
 import lpf.analytics
-from lpf.analytics.data.opta.qualifiers import to_statsbomb_x
+from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.viz.pass_heatmap import PassHeatmap
 from lpf.analytics.viz.shot_map import plot_x
 
@@ -58,8 +58,8 @@ def test_tournament_uses_identity_orientation(
         equipo="home-fc",
     )
     try:
-        home_x = to_statsbomb_x(30.0)
-        away_x = to_statsbomb_x(22.0)
+        home_x = to_pitch_x(30.0)
+        away_x = to_pitch_x(22.0)
         assert home_x is not None and away_x is not None
         assert captured["x"][0] == home_x
         assert away_x in captured["x"]

@@ -12,6 +12,7 @@ from lpf.analytics.analysis.heatmap_passes import is_heatmap_origin
 from lpf.analytics.data.loader import DataLoader, data_root_error
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.naming import display_name_from_slug, year_from_torneo
 from lpf.analytics.types import PassHeatmapResultDict
 from lpf.analytics.viz.crests import draw_crest
@@ -584,7 +585,9 @@ def _heatmap_pitch() -> Any:
     from mplsoccer import Pitch
 
     return Pitch(
-        pitch_type="statsbomb",
+        pitch_type="custom",
+        pitch_length=PITCH_LENGTH,
+        pitch_width=PITCH_WIDTH,
         pitch_color="#0e1117",
         line_color="#c7d5cc",
         linewidth=1.2,

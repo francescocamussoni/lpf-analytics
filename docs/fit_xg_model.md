@@ -53,7 +53,7 @@ stats = lpf.analytics.analyze_shots(
 
 | Feature | Descripción |
 |---------|-------------|
-| `distance_m` | Distancia euclídea al centro del arco, en metros (120×80 yardas reescaladas a 105×68) |
+| `distance_m` | Distancia euclídea al centro del arco, en metros, sobre la cancha 105×68 |
 | `angle_deg` | Orientación hacia el centro del arco: 0° de frente, 90° a la altura de la línea de gol |
 | `minute` | Minuto Opta, incluida la adición |
 | `is_home` | 1 si tira el local |

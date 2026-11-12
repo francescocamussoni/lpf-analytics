@@ -23,6 +23,7 @@ RADAR_FACE: Final[str] = PITCH_BACKGROUND
 XT_BINS_X: Final[int] = 16
 XT_BINS_Y: Final[int] = 12
 XT_SURFACE_GREEN: Final[str] = "#3DDC97"
+XT_RATING_BAR: Final[str] = XT_SURFACE_GREEN
 XT_POSITIVE: Final[str] = "#7DFFB3"
 XT_NEGATIVE: Final[str] = "#E070A0"
 XT_ZERO: Final[str] = "#c7d5cc"

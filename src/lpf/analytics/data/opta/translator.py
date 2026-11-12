@@ -8,8 +8,8 @@ from typing import Any
 from lpf.analytics.data.opta.event_types import SHOT_TYPE_IDS, EventTypeRegistry
 from lpf.analytics.data.opta.qualifiers import (
     QualifierMap,
-    to_statsbomb_x,
-    to_statsbomb_y,
+    to_pitch_x,
+    to_pitch_y,
 )
 from lpf.analytics.models.canonical_event import CanonicalEvent
 
@@ -29,9 +29,9 @@ class OptaTranslator:
     ----------------
     Reference data providers: StatsBomb (named JSON fields) and WyScout (string
     type codes). Opta uses numeric event and qualifier codes.
-    Coordinates are converted from 0–100 percentage space to StatsBomb
-    120 × 80 yards. The y axis is flipped during conversion because Opta's
-    origin is the bottom-left corner and StatsBomb's is the top-left.
+    Coordinates are converted from 0–100 percentage space to a 105 × 68 metre
+    pitch. The y axis is flipped during conversion because Opta's origin is
+    the bottom-left corner and the canonical frame's is the top-left.
 
     Opta reports coordinates in the acting team's attacking frame: ``x=100`` is
     always the goal that team is attacking, in either half. No period-based
@@ -50,7 +50,7 @@ class OptaTranslator:
         Returns
         -------
         CanonicalEvent
-            Normalised event in StatsBomb coordinate space.
+            Normalised event in the 105 × 68 metre frame.
 
         """
         type_id = int(raw["type_id"])
@@ -143,7 +143,7 @@ class OptaTranslator:
                 raw_x,
                 raw_y,
             )
-        return to_statsbomb_x(clamped_x), to_statsbomb_y(clamped_y)
+        return to_pitch_x(clamped_x), to_pitch_y(clamped_y)
 
     @staticmethod
     def _resolve_outcome(

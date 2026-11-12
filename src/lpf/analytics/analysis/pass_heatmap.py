@@ -9,11 +9,10 @@ from scipy.stats import gaussian_kde
 
 from lpf.analytics.analysis.base import AnalysisResult, BaseAnalyzer
 from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.types import HeatmapStatsDict
 from lpf.core.coverage import CoverageSummary
 
-_PITCH_LENGTH = 120.0
-_PITCH_WIDTH = 80.0
 _GRID_POINTS = 120
 
 
@@ -48,7 +47,7 @@ class HeatmapAnalyzer(BaseAnalyzer):
 
     @staticmethod
     def _default_peak() -> tuple[float, float]:
-        return _PITCH_LENGTH / 2.0, _PITCH_WIDTH / 2.0
+        return PITCH_LENGTH / 2.0, PITCH_WIDTH / 2.0
 
     @classmethod
     def _peak_from_kde(cls, xs: np.ndarray, ys: np.ndarray) -> tuple[float, float]:
@@ -60,8 +59,8 @@ class HeatmapAnalyzer(BaseAnalyzer):
         except np.linalg.LinAlgError:
             return float(np.mean(xs)), float(np.mean(ys))
 
-        grid_x = np.linspace(0.0, _PITCH_LENGTH, _GRID_POINTS)
-        grid_y = np.linspace(0.0, _PITCH_WIDTH, _GRID_POINTS)
+        grid_x = np.linspace(0.0, PITCH_LENGTH, _GRID_POINTS)
+        grid_y = np.linspace(0.0, PITCH_WIDTH, _GRID_POINTS)
         xx, yy = np.meshgrid(grid_x, grid_y)
         positions = np.vstack([xx.ravel(), yy.ravel()])
         density = kde(positions).reshape(xx.shape)

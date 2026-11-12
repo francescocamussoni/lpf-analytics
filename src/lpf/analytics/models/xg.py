@@ -9,15 +9,14 @@ from typing import Protocol
 from sklearn.base import BaseEstimator
 
 from lpf.analytics.models.canonical_event import CanonicalEvent
-
-GOAL_X = 120.0
-GOAL_Y = 40.0
-GOAL_WIDTH = 8.0
-PITCH_LENGTH_M = 105.0
-PITCH_WIDTH_M = 68.0
-PITCH_WIDTH_YARDS = 80.0
-GOAL_X_M = 105.0
-GOAL_Y_M = 34.0
+from lpf.analytics.models.pitch import (
+    GOAL_X,
+    GOAL_Y,
+    LEGACY_GOAL_WIDTH,
+    LEGACY_GOAL_X,
+    LEGACY_GOAL_Y,
+    to_legacy,
+)
 
 
 def saved_xg_model_path() -> Path:
@@ -33,32 +32,31 @@ class XGStrategy(Protocol):
 
 
 def _goal_angle(x: float, y: float) -> float:
-    """Return the angle in radians subtended by the goal mouth from ``(x, y)``."""
-    dx = max(GOAL_X - x, 0.05)
-    dy = y - GOAL_Y
-    numerator = dx * GOAL_WIDTH
-    denominator = dx**2 + dy**2 - (GOAL_WIDTH / 2) ** 2
+    """Return the angle in radians subtended by the goal mouth from ``(x, y)``.
+
+    ``x`` and ``y`` are in the legacy 120×80 frame the coefficients were fit on.
+    """
+    dx = max(LEGACY_GOAL_X - x, 0.05)
+    dy = y - LEGACY_GOAL_Y
+    numerator = dx * LEGACY_GOAL_WIDTH
+    denominator = dx**2 + dy**2 - (LEGACY_GOAL_WIDTH / 2) ** 2
     angle = math.atan2(numerator, denominator)
     return angle + math.pi if angle < 0 else angle
 
 
 def _shot_features(event: CanonicalEvent) -> tuple[float, float, int, int]:
-    distance = math.hypot(event.x - GOAL_X, event.y - GOAL_Y)
-    angle = _goal_angle(event.x, event.y)
+    """Legacy-frame features. Coefficients stay on the 120×80 fit."""
+    x, y = to_legacy(event.x, event.y)
+    distance = math.hypot(x - LEGACY_GOAL_X, y - LEGACY_GOAL_Y)
+    angle = _goal_angle(x, y)
     head = 1 if event.body_part == "head" else 0
     fast_break = 1 if event.fast_break else 0
     return distance, angle, head, fast_break
 
 
-def _to_meters(x: float, y: float) -> tuple[float, float]:
-    """Rescale StatsBomb yards (120×80) onto a 105×68 metre pitch."""
-    return x / GOAL_X * PITCH_LENGTH_M, y / PITCH_WIDTH_YARDS * PITCH_WIDTH_M
-
-
 def shot_distance_m(x: float, y: float) -> float:
     """Euclidean distance in metres from ``(x, y)`` to the goal centre."""
-    x_m, y_m = _to_meters(x, y)
-    return math.hypot(x_m - GOAL_X_M, y_m - GOAL_Y_M)
+    return math.hypot(x - GOAL_X, y - GOAL_Y)
 
 
 def goal_bearing_degrees(x: float, y: float) -> float:
@@ -67,9 +65,9 @@ def goal_bearing_degrees(x: float, y: float) -> float:
 
     0° is straight in front of the goal; 90° is level with the goal line.
     This is not the angle subtended by the goal mouth (``_goal_angle``).
+    ``x`` and ``y`` are already metres on the 105×68 pitch.
     """
-    x_m, y_m = _to_meters(x, y)
-    return math.degrees(math.atan2(abs(y_m - GOAL_Y_M), max(GOAL_X_M - x_m, 0.01)))
+    return math.degrees(math.atan2(abs(y - GOAL_Y), max(GOAL_X - x, 0.01)))
 
 
 #: Logistic coefficients fitted once on the 2025 Liga Profesional season
