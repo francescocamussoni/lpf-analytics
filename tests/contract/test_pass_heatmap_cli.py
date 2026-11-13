@@ -13,6 +13,23 @@ import pytest
 from lpf.cli.app import main
 
 _ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+_PH_COMPLETE = "2026/apertura/home-fc/away-fc/fecha-01/ph_complete.events.json"
+
+
+def _isolated_cruce(tmp_path: Path, relative: str) -> Path:
+    """Copy one canonical file so a fecha-01 folder resolves to a single match."""
+    root = tmp_path / "data"
+    source = _FIXTURES / "events" / relative
+    destination = root / "events" / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(source.read_bytes())
+    players = root / "players"
+    players.mkdir(parents=True, exist_ok=True)
+    for player_file in (_FIXTURES / "players").iterdir():
+        if player_file.is_file():
+            (players / player_file.name).write_bytes(player_file.read_bytes())
+    return root
 
 
 def _run(args: list[str]) -> None:
@@ -70,6 +87,7 @@ def test_pass_heatmap_json_envelope_without_output(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    data_root = _isolated_cruce(tmp_path, _PH_COMPLETE)
     monkeypatch.chdir(tmp_path)
     before = {path.resolve() for path in tmp_path.rglob("*") if path.is_file()}
     before |= {path.resolve() for path in fixture_data_root.rglob("*.png")}
@@ -78,17 +96,19 @@ def test_pass_heatmap_json_envelope_without_output(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(data_root),
             "analyze",
             "pass-heatmap",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-heatmap-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
             "--rival",
             "away-fc",
             "--fecha",
-            "2026-06-10",
+            "fecha-01",
         ]
     )
     payload = json.loads(capsys.readouterr().out)
@@ -125,8 +145,10 @@ def test_danger_pass_heatmap_json_tournament_envelope(
             str(fixture_data_root),
             "analyze",
             "danger-pass-heatmap",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-heatmap-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
         ]

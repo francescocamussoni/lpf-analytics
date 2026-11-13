@@ -29,7 +29,16 @@ def _json_from_main(capsys: pytest.CaptureFixture[str], argv: list[str]) -> dict
     [
         (["scrape", "status"], "scrape status"),
         (
-            ["analyze", "shots", "--equipo", "home-team", "--torneo", "test-torneo"],
+            [
+                "analyze",
+                "shots",
+                "--equipo",
+                "home-team",
+                "--anio",
+                "2026",
+                "--torneo",
+                "apertura",
+            ],
             "analyze shots",
         ),
         (
@@ -41,16 +50,30 @@ def _json_from_main(capsys: pytest.CaptureFixture[str], argv: list[str]) -> dict
             "analyze network",
         ),
         (
-            ["analyze", "heatmap", "--equipo", "home-team", "--torneo", "test-torneo"],
+            [
+                "analyze",
+                "heatmap",
+                "--equipo",
+                "home-team",
+                "--anio",
+                "2026",
+                "--torneo",
+                "apertura",
+            ],
             "analyze heatmap",
         ),
-        (["analyze", "radar", "--torneo", "test-torneo"], "analyze radar"),
+        (
+            ["analyze", "radar", "--anio", "2026", "--torneo", "apertura"],
+            "analyze radar",
+        ),
         (
             [
                 "analyze",
                 "player-radar",
+                "--anio",
+                "2026",
                 "--torneo",
-                "player-radar-torneo",
+                "apertura",
                 "--equipo",
                 "home-fc",
                 "--jugador",
