@@ -117,6 +117,12 @@ class TestCliGroups:
             "plus-minus-fit",
             "plus-minus-player",
             "plus-minus-ranking",
+            "xt-fit",
+            "action-xt-fit",
+            "action-xt-chains",
+            "action-xt-chain-plot",
+            "action-xt-rating",
+            "action-xt-bars",
         ):
             assert command in text, f"analyze subcommand {command} missing from help"
 

@@ -1,5 +1,7 @@
 # Amenaza esperada por posición
 
+> Producto hermano: [amenaza esperada basada en acciones](./action_expected_threat.md).
+
 El valor de una zona es la chance de que, desde esa celda, la pelota acabe en gol. No es la solución de una cadena de Markov. Se estima contando cómo se mueve y cómo se remata en juego abierto, y actualizando ese conteo cinco veces desde cero. La probabilidad de convertir un remate es el xG medio del modelo empaquetado.
 
 La grilla es de 16 por 12 sobre el marco de ataque 0–105 por 0–68 metros. El índice es \(k = i_x \cdot 12 + i_y\). \(i_x = 0\) es el arco propio y \(i_x = 15\) el arco rival. El borde 105 y el borde 68 caen en la última franja. Una coordenada fuera de ese rectángulo no entra y no se recorta.

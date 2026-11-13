@@ -15,9 +15,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from lpf.analytics.config import configure
+from lpf.analytics.models.action_xt import ActionThreatModel
 from lpf.analytics.models.plus_minus import PlusMinusModel
 from lpf.analytics.models.xt import ThreatSurface
 from lpf.analytics.types import (
+    ActionXTBarsResultDict,
+    ActionXTChainPlotResultDict,
+    ActionXTChainPlotsResultDict,
+    ActionXTChainsResultDict,
+    ActionXTFitMetricsDict,
+    ActionXTRatingDict,
     HeatmapStatsDict,
     NetworkStatsDict,
     PassHeatmapResultDict,
@@ -812,6 +819,145 @@ def plot_xt_bars(
     )
 
 
+def fit_action_xt(
+    *,
+    equipo: str | None = None,
+    partido: str | None = None,
+    torneo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    jugador: str | None = None,
+    random_state: int = 42,
+) -> tuple["ActionThreatModel", "ActionXTFitMetricsDict"]:
+    """Fit action-based expected threat on every complete match. Does not write a file."""
+    from lpf.analytics.analysis.action_xt_fit import fit_action_xt as _fit
+
+    return _fit(
+        equipo=equipo,
+        partido=partido,
+        torneo=torneo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+        random_state=random_state,
+    )
+
+
+def analyze_action_xt_chains(
+    model: "ActionThreatModel",
+    *,
+    torneo: str | None = None,
+    equipo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    partido: str | None = None,
+    jugador: str | None = None,
+    n: int = 10,
+    goal_end: bool | None = None,
+) -> "ActionXTChainsResultDict":
+    """Rank dangerous possession chains. Does not refit or write a file."""
+    from lpf.analytics.analysis.action_xt_chains import (
+        analyze_action_xt_chains as _analyze,
+    )
+
+    return _analyze(
+        model,
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        partido=partido,
+        jugador=jugador,
+        n=n,
+        goal_end=goal_end,
+    )
+
+
+def analyze_action_xt_rating(
+    model: "ActionThreatModel",
+    *,
+    torneo: str | None = None,
+    equipo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    partido: str | None = None,
+    jugador: str | None = None,
+) -> "ActionXTRatingDict":
+    """Rate players by action threat. Does not refit or write a file."""
+    from lpf.analytics.analysis.action_xt_rating import (
+        analyze_action_xt_rating as _rate,
+    )
+
+    return _rate(
+        model,
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        partido=partido,
+        jugador=jugador,
+    )
+
+
+def plot_action_xt_chain(
+    chain: object,
+    *,
+    club_slug: str | None = None,
+) -> "ActionXTChainPlotResultDict":
+    """Draw one action chain. Does not write a PNG."""
+    from lpf.analytics.viz.action_xt import plot_action_xt_chain as _plot
+
+    return _plot(chain, club_slug=club_slug)  # type: ignore[arg-type]
+
+
+def plot_action_xt_chain_ranks(
+    model: "ActionThreatModel",
+    *,
+    torneo: str | None = None,
+    equipo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    n: int = 10,
+    rank: int | None = None,
+    goal_end: bool | None = None,
+) -> "ActionXTChainPlotsResultDict":
+    """Draw one or many ranked chains. Does not write PNGs."""
+    from lpf.analytics.viz.action_xt import plot_action_xt_chain_ranks as _plot
+
+    return _plot(
+        model,
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        n=n,
+        rank=rank,
+        goal_end=goal_end,
+    )
+
+
+def plot_action_xt_bars(
+    model: "ActionThreatModel",
+    *,
+    torneo: str | None = None,
+    equipo: str | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+    jugador: str | None = None,
+) -> "ActionXTBarsResultDict":
+    """Draw action-threat player bars. Does not refit or write a PNG."""
+    from lpf.analytics.viz.action_xt import plot_action_xt_bars as _plot
+
+    return _plot(
+        model,
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        jugador=jugador,
+    )
+
+
 __all__ = [
     "HeatmapStatsDict",
     "NetworkStatsDict",
@@ -828,12 +974,21 @@ __all__ = [
     "RadarStatsDict",
     "ShotMapResultDict",
     "ShotStatsDict",
+    "ActionThreatModel",
+    "ActionXTBarsResultDict",
+    "ActionXTChainPlotResultDict",
+    "ActionXTChainPlotsResultDict",
+    "ActionXTChainsResultDict",
+    "ActionXTFitMetricsDict",
+    "ActionXTRatingDict",
     "ThreatSurface",
     "XGModelMetricsDict",
     "XTBarsResultDict",
     "XTFitMetricsDict",
     "XTRatingDict",
     "XTSurfaceResultDict",
+    "analyze_action_xt_chains",
+    "analyze_action_xt_rating",
     "analyze_pass_heatmap",
     "analyze_pass_network",
     "analyze_passes",
@@ -844,9 +999,13 @@ __all__ = [
     "analyze_shots",
     "analyze_xt_rating",
     "configure",
+    "fit_action_xt",
     "fit_plus_minus",
     "fit_xg_model",
     "fit_xt_surface",
+    "plot_action_xt_bars",
+    "plot_action_xt_chain",
+    "plot_action_xt_chain_ranks",
     "plot_danger_pass_heatmap",
     "plot_pass_heatmap",
     "plot_pass_map_player",

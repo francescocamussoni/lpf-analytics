@@ -718,6 +718,35 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         figure.savefig(destination)
         return destination
 
+    def _save_action_xt_chain_plots(
+        plots: list[dict[str, Any]],
+        path: Path | None,
+    ) -> Path | list[Path] | None:
+        """Save one PNG, or many as ``stem_rankNN.png`` / ``dir/rankNN_….png``."""
+        if path is None or not plots:
+            return None
+        if len(plots) == 1:
+            return _save_xt_figure(plots[0]["figure"], path)
+
+        destination = Path(path)
+        saved: list[Path] = []
+        if destination.suffix.lower() == ".png":
+            stem = destination.with_suffix("")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            for index, plot in enumerate(plots, start=1):
+                out = Path(f"{stem}_rank{index:02d}.png")
+                plot["figure"].savefig(out)
+                saved.append(out)
+            return saved
+
+        destination.mkdir(parents=True, exist_ok=True)
+        for index, plot in enumerate(plots, start=1):
+            safe = str(plot["chain_id"]).replace(":", "-").replace("/", "-")
+            out = destination / f"rank{index:02d}_{safe}.png"
+            plot["figure"].savefig(out)
+            saved.append(out)
+        return saved
+
     @analyze_app.command("xt-fit")
     def analyze_xt_fit(
         ctx: typer.Context,
@@ -886,6 +915,248 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                     "jugador": jugador,
                     "credit": credit,
                     "equipo": equipo,
+                },
+                result={"labels": result["labels"], "footer": result["footer"]},
+                output_path=output_path,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    def _load_action_xt_model(path: Path):
+        from lpf.analytics.models.action_xt import ActionThreatModel
+
+        return ActionThreatModel.from_bundle(path)
+
+    @analyze_app.command("action-xt-fit")
+    def analyze_action_xt_fit(
+        ctx: typer.Context,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        partido: Annotated[str | None, typer.Option("--partido")] = None,
+        torneo: Annotated[str | None, typer.Option("--torneo")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+    ) -> None:
+        """Fit action-based expected threat. Persist only with --output."""
+        if any((equipo, partido, torneo, rival, fecha, jugador)):
+            raise ValueError(
+                "action-xt-fit does not accept equipo, partido, torneo, rival, "
+                "fecha or jugador (scope / alcance)"
+            )
+        _require_data_root()
+        from lpf.analytics import fit_action_xt
+
+        model, metrics = fit_action_xt()
+        output_path = None
+        if output is not None:
+            output_path = model.to_bundle(output)
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze action-xt-fit",
+                selectors={},
+                result=_result(metrics),
+                output_path=output_path,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("action-xt-chains")
+    def analyze_action_xt_chains_cmd(
+        ctx: typer.Context,
+        model: Annotated[Path, typer.Option("--model")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        n: Annotated[int, typer.Option("--n")] = 10,
+        goal_end: Annotated[bool, typer.Option("--goal-end")] = False,
+    ) -> None:
+        """Print the most dangerous action chains."""
+        _require_data_root()
+        from lpf.analytics import analyze_action_xt_chains
+
+        table = analyze_action_xt_chains(
+            _load_action_xt_model(model),
+            torneo=torneo,
+            equipo=equipo,
+            rival=rival,
+            fecha=fecha,
+            n=n,
+            goal_end=True if goal_end else None,
+        )
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze action-xt-chains",
+                selectors={
+                    "model": str(model),
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
+                    "n": n,
+                    "goal_end": goal_end or None,
+                },
+                result=_result(table),
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("action-xt-chain-plot")
+    def analyze_action_xt_chain_plot(
+        ctx: typer.Context,
+        model: Annotated[Path, typer.Option("--model")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        rank: Annotated[int | None, typer.Option("--rank")] = None,
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        n: Annotated[int, typer.Option("--n")] = 10,
+        goal_end: Annotated[bool, typer.Option("--goal-end")] = False,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+    ) -> None:
+        """Draw ranked chain(s). With --goal-end and no --rank, plots all goals."""
+        _require_data_root()
+        import matplotlib.pyplot as plt
+
+        from lpf.analytics.viz.action_xt import plot_action_xt_chain_ranks
+
+        goal_filter = True if goal_end else None
+        plot_rank = rank
+        if plot_rank is None and not goal_end:
+            plot_rank = 1
+
+        bundle = plot_action_xt_chain_ranks(
+            _load_action_xt_model(model),
+            torneo=torneo,
+            equipo=equipo,
+            rival=rival,
+            fecha=fecha,
+            n=n,
+            rank=plot_rank,
+            goal_end=goal_filter,
+        )
+        saved = _save_action_xt_chain_plots(bundle["plots"], output)
+        for plot in bundle["plots"]:
+            plt.close(plot["figure"])
+        if isinstance(saved, list):
+            output_paths = [str(path) for path in saved]
+            envelope_output: Path | None = saved[0].parent if saved else None
+        elif saved is not None:
+            output_paths = [str(saved)]
+            envelope_output = saved
+        else:
+            output_paths = []
+            envelope_output = None
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze action-xt-chain-plot",
+                selectors={
+                    "model": str(model),
+                    "torneo": torneo,
+                    "rank": plot_rank,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
+                    "n": n,
+                    "goal_end": goal_filter,
+                },
+                result={
+                    "n_returned": bundle["n_returned"],
+                    "plots": [
+                        {
+                            "chain_id": plot["chain_id"],
+                            "danger_published": plot["danger_published"],
+                        }
+                        for plot in bundle["plots"]
+                    ],
+                    "output_paths": output_paths,
+                },
+                output_path=envelope_output,
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("action-xt-rating")
+    def analyze_action_xt_rating_cmd(
+        ctx: typer.Context,
+        model: Annotated[Path, typer.Option("--model")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+    ) -> None:
+        """Print action-threat player rating."""
+        _require_data_root()
+        from lpf.analytics import analyze_action_xt_rating
+
+        table = analyze_action_xt_rating(
+            _load_action_xt_model(model),
+            torneo=torneo,
+            equipo=equipo,
+            rival=rival,
+            fecha=fecha,
+            jugador=jugador,
+        )
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze action-xt-rating",
+                selectors={
+                    "model": str(model),
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
+                    "jugador": jugador,
+                },
+                result=_result(table),
+            ),
+        )
+        raise typer.Exit(code=0)
+
+    @analyze_app.command("action-xt-bars")
+    def analyze_action_xt_bars(
+        ctx: typer.Context,
+        model: Annotated[Path, typer.Option("--model")],
+        torneo: Annotated[str, typer.Option("--torneo")],
+        equipo: Annotated[str | None, typer.Option("--equipo")] = None,
+        rival: Annotated[str | None, typer.Option("--rival")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
+        jugador: Annotated[str | None, typer.Option("--jugador")] = None,
+        output: Annotated[Path | None, typer.Option("--output")] = None,
+    ) -> None:
+        """Draw action-threat player bars. PNG only when --output is set."""
+        _require_data_root()
+        import matplotlib.pyplot as plt
+
+        from lpf.analytics import plot_action_xt_bars
+
+        result = plot_action_xt_bars(
+            _load_action_xt_model(model),
+            torneo=torneo,
+            equipo=equipo,
+            rival=rival,
+            fecha=fecha,
+            jugador=jugador,
+        )
+        output_path = _save_xt_figure(result["figure"], output)
+        plt.close(result["figure"])
+        _emit(
+            ctx,
+            build_envelope(
+                command="analyze action-xt-bars",
+                selectors={
+                    "model": str(model),
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "rival": rival,
+                    "fecha": fecha,
+                    "jugador": jugador,
                 },
                 result={"labels": result["labels"], "footer": result["footer"]},
                 output_path=output_path,

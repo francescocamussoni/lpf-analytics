@@ -292,3 +292,91 @@ class XTBarsResultDict(TypedDict):
     n_players: int
     footer: str
     labels: list[str]
+
+
+class ActionXTFitMetricsDict(TypedDict):
+    """Metrics returned by ``fit_action_xt``."""
+
+    n_matches: int
+    n_excluded: int
+    n_chains: int
+    n_actions: int
+    winner: str
+    xg_source: str
+    importance: list[dict[str, float | str]]
+    holdout: dict[str, float]
+    coverage: CoverageSummary
+
+
+class ActionXTChainRowDict(TypedDict):
+    """One ranked possession chain."""
+
+    chain_id: str
+    match_id: str
+    torneo: str
+    team_id: str
+    start_minute: int
+    danger: float
+    danger_published: str
+    shot_end: bool
+    goal_end: bool
+    player_ids: list[str]
+
+
+class ActionXTChainsResultDict(TypedDict):
+    """Return value of ``analyze_action_xt_chains``."""
+
+    scope: str
+    n_requested: int
+    n_returned: int
+    chains: list[ActionXTChainRowDict]
+
+
+class ActionXTRatingRowDict(TypedDict):
+    """One player action-threat row."""
+
+    jugador_id: str
+    jugador_name: str
+    equipo: str | None
+    minutes: float
+    possession: float
+    threat_sum: float
+    rating: float
+    rating_published: str
+
+
+class ActionXTRatingDict(TypedDict):
+    """Table returned by ``analyze_action_xt_rating``."""
+
+    scope: str
+    torneo: str
+    equipo: str | None
+    n_players: int
+    minutes_threshold: float
+    rows: list[ActionXTRatingRowDict]
+
+
+class ActionXTChainPlotResultDict(TypedDict):
+    """Return value of ``plot_action_xt_chain``."""
+
+    figure: Figure
+    chain_id: str
+    danger_published: str
+    n_actions: int
+
+
+class ActionXTChainPlotsResultDict(TypedDict):
+    """Return value of ``plot_action_xt_chain_ranks`` (one or many figures)."""
+
+    n_returned: int
+    plots: list[ActionXTChainPlotResultDict]
+
+
+class ActionXTBarsResultDict(TypedDict):
+    """Return value of ``plot_action_xt_bars``."""
+
+    figure: Figure
+    torneo: str
+    n_players: int
+    footer: str
+    labels: list[str]

@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "winner": "xgboost",
+  "feature_names": [
+    "x0",
+    "y0",
+    "x1",
+    "y1",
+    "c0",
+    "c1",
+    "dx",
+    "dy",
+    "distance",
+    "is_cross",
+    "is_through_ball",
+    "is_long_ball",
+    "is_simple",
+    "is_carry",
+    "head_pass",
+    "is_foot",
+    "is_head_body",
+    "body_unknown",
+    "score_winning",
+    "score_drawing",
+    "score_losing",
+    "chain_length",
+    "cum_dx",
+    "prev_is_cross"
+  ],
+  "importance": [
+    {
+      "feature": "prev_is_cross",
+      "score": 0.24236682057380676
+    },
+    {
+      "feature": "x0",
+      "score": 0.23159772157669067
+    },
+    {
+      "feature": "c0",
+      "score": 0.11656524240970612
+    },
+    {
+      "feature": "is_carry",
+      "score": 0.09308161586523056
+    },
+    {
+      "feature": "x1",
+      "score": 0.07670663297176361
+    },
+    {
+      "feature": "c1",
+      "score": 0.07056597620248795
+    },
+    {
+      "feature": "body_unknown",
+      "score": 0.03536020591855049
+    },
+    {
+      "feature": "head_pass",
+      "score": 0.029515089467167854
+    },
+    {
+      "feature": "cum_dx",
+      "score": 0.02301618829369545
+    },
+    {
+      "feature": "is_through_ball",
+      "score": 0.017719916999340057
+    },
+    {
+      "feature": "is_long_ball",
+      "score": 0.01571616530418396
+    },
+    {
+      "feature": "chain_length",
+      "score": 0.014083239249885082
+    },
+    {
+      "feature": "is_cross",
+      "score": 0.011692590080201626
+    },
+    {
+      "feature": "distance",
+      "score": 0.008500185795128345
+    },
+    {
+      "feature": "dx",
+      "score": 0.007494794670492411
+    },
+    {
+      "feature": "dy",
+      "score": 0.005333954002708197
+    },
+    {
+      "feature": "y1",
+      "score": 0.0006836725515313447
+    },
+    {
+      "feature": "is_foot",
+      "score": 0.0
+    },
+    {
+      "feature": "is_head_body",
+      "score": 0.0
+    },
+    {
+      "feature": "is_simple",
+      "score": 0.0
+    },
+    {
+      "feature": "score_drawing",
+      "score": 0.0
+    },
+    {
+      "feature": "score_losing",
+      "score": 0.0
+    },
+    {
+      "feature": "score_winning",
+      "score": 0.0
+    },
+    {
+      "feature": "y0",
+      "score": 0.0
+    }
+  ],
+  "metrics": {
+    "holdout_mse": 0.0021006270367117832
+  },
+  "n_matches": 915,
+  "n_excluded": 0,
+  "n_chains": 242262,
+  "n_actions": 1839048,
+  "xg_source": "C:\\Users\\camus\\OneDrive\\Documentos\\Sports Analytics\\scrapping\\src\\lpf\\analytics\\models\\xg_model.joblib",
+  "coverage": {
+    "complete": 915,
+    "partial": 0,
+    "missing": 0
+  },
+  "random_state": 42,
+  "pass_type_priority": [
+    "cross",
+    "through_ball",
+    "long_ball",
+    "simple"
+  ],
+  "estimators": "action_xt_model.action_xt.joblib"
+}

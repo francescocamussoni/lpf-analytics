@@ -487,3 +487,32 @@ class TestRuntimePurity:
             DataLoader.get_instance().clear_cache()
 
         assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)
+
+    def test_action_xt_fit_does_not_write_or_network(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        pytest.importorskip("numpy")
+        pytest.importorskip("xgboost")
+        import shutil
+
+        import lpf.analytics
+        from lpf.analytics.data.loader import DataLoader
+
+        src = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures"
+            / "events"
+            / "action-xt-torneo"
+        )
+        shutil.copytree(src, tmp_path / "events" / "action-xt-torneo")
+        lpf.analytics.configure(data_root=tmp_path)
+        DataLoader.get_instance().clear_cache()
+        hits = _install_runtime_spies(monkeypatch, tmp_path)
+        try:
+            lpf.analytics.fit_action_xt(random_state=0)
+        finally:
+            DataLoader.get_instance().clear_cache()
+
+        assert hits == [], "FR-019 violations at runtime:\n" + "\n".join(hits)

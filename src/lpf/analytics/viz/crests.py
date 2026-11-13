@@ -84,5 +84,6 @@ def draw_crest(ax: Any, slug: str, x: float, y: float, zoom: float, *, data_root
             (x, y),
             xycoords=ax.transAxes,
             frameon=False,
+            clip_on=False,
         )
     )
