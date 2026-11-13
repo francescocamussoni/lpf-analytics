@@ -249,6 +249,55 @@ def test_empty_event_list_is_written_as_partial(tmp_path: Path) -> None:
     catalog.close()
 
 
+def test_complete_feed_replaces_partial_file(tmp_path: Path) -> None:
+    settings = build_settings(data_dir=tmp_path)
+    catalog = open_catalog(settings)
+    logger = RunLogger(settings, "partial-run", "logs/test.jsonl")
+    full_payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    empty_payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    empty_payload["liveData"]["event"] = []
+
+    first = process_one_match(
+        catalog,
+        settings,
+        logger,
+        match_url=MATCH_URL,
+        payload_override=empty_payload,
+    )
+    assert first.outcome == ProcessOutcome.OK
+    assert first.coverage == Coverage.PARTIAL
+
+    with patch(
+        "lpf.scraping.capture.process.capture_matchevent_payload",
+        return_value=full_payload,
+    ) as mock_capture:
+        second = process_one_match(
+            catalog,
+            settings,
+            logger,
+            match_url=MATCH_URL,
+            source_match_id=MATCH_ID,
+            season_slug=SEASON,
+        )
+
+    mock_capture.assert_called_once()
+    assert second.outcome == ProcessOutcome.OK
+    assert second.coverage == Coverage.COMPLETE
+    row = catalog.get_match(MATCH_ID)
+    assert row is not None
+    assert row["coverage"] == Coverage.COMPLETE.value
+    for team, rival in ((TEAM, RIVAL), (RIVAL, TEAM)):
+        delivery = json.loads(
+            _events_file(settings, team, rival).read_text(encoding="utf-8")
+        )
+        assert delivery["coverage"] == "complete"
+        assert delivery["events"]
+        perspective = catalog.get_perspective(MATCH_ID, team, rival)
+        assert perspective is not None
+        assert perspective["coverage"] == Coverage.COMPLETE.value
+    catalog.close()
+
+
 def test_legacy_events_without_placement_still_fetches(tmp_path: Path) -> None:
     settings = build_settings(data_dir=tmp_path)
     catalog = open_catalog(settings)

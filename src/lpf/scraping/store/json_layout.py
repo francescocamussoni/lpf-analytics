@@ -244,10 +244,12 @@ def write_perspective_events(
         and delivery_document.get("coverage") == "complete"
         and events_path.is_file()
     ):
-        raise CompleteFileExistsError(
-            f"Ya existe entrega complete para {source_match_id} "
-            f"en {anio}/{torneo}/{team_slug}/{rival_slug}/{jornada}"
-        )
+        existing = json.loads(events_path.read_text(encoding="utf-8"))
+        if isinstance(existing, dict) and existing.get("coverage") == "complete":
+            raise CompleteFileExistsError(
+                f"Ya existe entrega complete para {source_match_id} "
+                f"en {anio}/{torneo}/{team_slug}/{rival_slug}/{jornada}"
+            )
     _write_json(events_path, delivery_document)
     return events_path
 
