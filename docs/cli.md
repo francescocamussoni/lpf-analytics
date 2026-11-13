@@ -29,12 +29,16 @@ Los mismos nombres en ambos grupos (no existen `--season` ni `--team`):
 
 | Flag | Concepto | Ejemplo |
 |------|----------|---------|
-| `--torneo` | Slug de edición | `liga-profesional-argentina-2026` |
+| `--anio` | Año | `2025` |
+| `--torneo` | `apertura` o `clausura`; exige `--anio` | `apertura` |
 | `--equipo` | Slug de club; **repetible** en scrape | `rosario-central` |
 | `--partido` | `source_match_id`; repetible en `analyze network` | `1cozui22l093mgdx7d0il5bf8` |
-| `--rival` | Slug del rival (`shot-map` vs rival; `pass-map`; `pass-network`; heatmaps de pases) | `away-fc` |
-| `--fecha` | Día del cruce `YYYY-MM-DD` (`shot-map` vs rival; `pass-map`; `pass-network`; heatmaps de pases) | `2026-04-10` |
+| `--rival` | Slug del rival (`shot-map` vs rival; `pass-map`; `pass-network`; heatmaps de pases) | `river-plate` |
+| `--fecha` | Jornada: `fecha-05`, `octavos`, `cuartos`, `semifinal` o `final` | `fecha-05` |
 | `--jugador` | Opta id o nombre (`shots`, `passes`, `shot-map` jugador, `pass-map`) | `Di María` |
+
+`--torneo` sin `--anio` es un error. En `squads`, `crests`, `birthdays` y `status`, `--torneo`
+sigue siendo el slug de edición (`liga-profesional-argentina-2026`) o, en los tres primeros, el año.
 
 ## `lpf scrape`
 
@@ -46,7 +50,7 @@ Extra `scraping`. Torneos allowlisted: recurso empaquetado en `lpf.scraping.reso
 Enumera torneos y partidos; no captura feeds.
 
 ```powershell
-lpf scrape discover [--torneo SLUG] [--equipo SLUG]
+lpf scrape discover [--anio AÑO] [--torneo apertura|clausura] [--equipo SLUG]
 ```
 
 `--equipo` repetible filtra qué partidos se upsertan en el catálogo.
@@ -56,7 +60,7 @@ lpf scrape discover [--torneo SLUG] [--equipo SLUG]
 Captura incremental: discover → huecos → feed `matchevent`. (Antes: `lpf scrape run`.)
 
 ```powershell
-lpf scrape events [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N] [--delay SEG]
+lpf scrape events [--anio AÑO] [--torneo apertura|clausura] [--equipo SLUG] [--match-url URL] [--workers N] [--delay SEG]
 ```
 
 | Opción | Default | Descripción |
@@ -67,8 +71,8 @@ lpf scrape events [--torneo SLUG] [--equipo SLUG] [--match-url URL] [--workers N
 
 **Perspectivas**
 
-- Sin `--equipo`: cada partido finalizado genera dos rutas espejo (`equipo/rival/fecha` y
-  `rival/equipo/fecha`).
+- Sin `--equipo`: cada partido finalizado genera dos rutas espejo (`equipo/rival/jornada` y
+  `rival/equipo/jornada`).
 - Con `--equipo`: solo perspectivas donde el club listado participa.
 - Con dos `--equipo` del mismo partido: ambas perspectivas en una sola captura.
 - Idempotencia: una perspectiva `complete` no vuelve a descargar el feed.
@@ -111,7 +115,7 @@ Progreso stderr: `FETCH` / `OK` / `FAIL squads {año}`.
 
 Ingesta de **apoyo**: mismas Season, imágenes de club tamaño medio (no fotos de jugador, no
 screenshot de página). Escribe `crests/{slug}.{ext}` con el **mismo slug** que
-`events/{torneo}/{slug}/` (`contestantClubName`, no `CA …`). No escribe `players/` ni `events/`.
+`events/{año}/{torneo}/{slug}/` (`contestantClubName`, no `CA …`). No escribe `players/` ni `events/`.
 
 ```powershell
 lpf scrape crests [--torneo SLUG_O_AÑO] [--delay SEG] [--refresh]
@@ -160,7 +164,7 @@ Pipeline: `events` → `squads` → `birthdays` → `crests`. Se corta en el **p
 salida ≠ 0** (no en un FAIL parcial de partidos: `events` incomplete sigue saliendo 0).
 
 ```powershell
-lpf scrape full [--torneo SLUG] [--equipo SLUG] [--workers N] [--delay SEG] [--refresh]
+lpf scrape full [--anio AÑO] [--torneo apertura|clausura] [--equipo SLUG] [--workers N] [--delay SEG] [--refresh]
 ```
 
 `--equipo` solo aplica a `events` y `birthdays`. `squads` y `crests` siguen siendo de toda la
@@ -178,34 +182,35 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 
 | Subcomando | API | Selectores |
 |------------|-----|------------|
-| `shots` | `analyze_shots` | Stats únicamente (no dibuja). `--equipo` obligatorio; `--torneo` / `--partido` / `--jugador` opcionales |
-| `shot-map` | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `--torneo` y `--equipo`. XOR: `--rival` + `--fecha`, o `--jugador`. `--output` opcional (PNG) |
-| `pass-map` | `plot_pass_map_player` | `--torneo --equipo --rival --fecha --jugador` obligatorios. Sin `--partido`. `--output` opcional (PNG) |
-| `pass-network` | `plot_pass_network` | `--torneo --equipo --rival --fecha` obligatorios. `--umbral` opcional (default 1; no es selector de partido). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
-| `pass-heatmap` | `plot_pass_heatmap` | `--torneo --equipo` obligatorios. `--rival` y `--fecha` juntos (cruce) o ninguno (torneo). `--bins-x` / `--bins-y` opcionales (default 6 y 5). `--jugadores` opcional (barplot). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
+| `shots` | `analyze_shots` | Stats únicamente (no dibuja). `--equipo` obligatorio; `--anio` / `--torneo` / `--partido` / `--jugador` opcionales |
+| `shot-map` | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `--anio`, `--torneo` y `--equipo`. XOR: `--rival` (`--fecha` si el cruce de fase regular no es único), o `--jugador`. `--output` opcional (PNG) |
+| `pass-map` | `plot_pass_map_player` | `--anio --torneo --equipo --rival --jugador` obligatorios. `--fecha` si hay más de una jornada regular. Sin `--partido`. `--output` opcional (PNG) |
+| `pass-network` | `plot_pass_network` | `--anio --torneo --equipo --rival` obligatorios. `--fecha` si hay más de una jornada regular. `--umbral` opcional (default 1; no es selector de partido). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
+| `pass-heatmap` | `plot_pass_heatmap` | `--anio --torneo --equipo` obligatorios. `--rival` (y `--fecha` si el cruce regular no es único) o ninguno (torneo). `--bins-x` / `--bins-y` opcionales (default 6 y 5). `--jugadores` opcional (barplot). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
 | `danger-pass-heatmap` | `plot_danger_pass_heatmap` | Mismos flags que `pass-heatmap` |
-| `passes` | `analyze_passes` | `--equipo` y `--partido` obligatorios; `--torneo` / `--jugador` opcionales |
-| `network` | `analyze_pass_network` | Stats únicamente (no dibuja). `--equipo` y `--partido` (repetible); `--torneo` opcional |
-| `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--torneo` y/o `--partido` |
-| `radar` | `analyze_radar` | `--torneo` obligatorio; `--equipo` opcional (selectores) |
-| `player-radar` | `plot_radar_player` | `--torneo --equipo --jugador` obligatorios. Sin `--rival`/`--fecha`/`--partido`. `--output` opcional (PNG) |
+| `passes` | `analyze_passes` | `--equipo` y `--partido` obligatorios; `--anio` / `--torneo` / `--jugador` opcionales |
+| `network` | `analyze_pass_network` | Stats únicamente (no dibuja). `--equipo` y `--partido` (repetible); `--anio` / `--torneo` opcionales |
+| `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--anio` / `--torneo` y/o `--partido` |
+| `radar` | `analyze_radar` | `--anio` y `--torneo` obligatorios; `--equipo` opcional (selectores) |
+| `player-radar` | `plot_radar_player` | `--anio --torneo --equipo --jugador` obligatorios. Sin `--rival`/`--fecha`/`--partido`. `--output` opcional (PNG) |
 | `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el pipeline |
 
 ```powershell
-lpf --json analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026
-lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
-lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Di María"
-lpf --json analyze pass-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14 --jugador "Di María"
-lpf --json analyze pass-network --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
-lpf --json analyze pass-heatmap --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival banfield --fecha 2026-03-14
-lpf --json analyze danger-pass-heatmap --torneo liga-profesional-argentina-2026 --equipo rosario-central
+lpf --json analyze shots --equipo rosario-central --anio 2025 --torneo apertura
+lpf --json analyze shot-map --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
+lpf --json analyze shot-map --anio 2025 --torneo apertura --equipo rosario-central --jugador "Di María"
+lpf --json analyze pass-map --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate --jugador "Di María"
+lpf --json analyze pass-network --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
+lpf --json analyze pass-heatmap --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
+lpf --json analyze danger-pass-heatmap --anio 2025 --torneo apertura --equipo rosario-central
 lpf --json analyze passes --equipo rosario-central --partido 1cozui22l093mgdx7d0il5bf8
 lpf analyze xg-fit --output xg_model.joblib
 ```
 
 Mezclar `--jugador` con `--rival` o `--fecha` en `shot-map` sale ≠ 0 (alcance inválido).
-`pass-map` exige los cinco flags a la vez. `pass-network` exige los cuatro del cruce
-(sin `--jugador`). Detalle: [analyze_shot_map.md](analyze_shot_map.md),
+`pass-map` exige `--anio`, `--torneo`, `--equipo`, `--rival` y `--jugador`. `pass-network` exige
+`--anio`, `--torneo`, `--equipo` y `--rival` (sin `--jugador`). Sin `--fecha`, un solo cruce de
+fase regular contra ese rival se usa solo. Detalle: [analyze_shot_map.md](analyze_shot_map.md),
 [analyze_pass_map.md](analyze_pass_map.md),
 [analyze_pass_network_viz.md](analyze_pass_network_viz.md).
 Stats de red por id: [analyze_pass_network.md](analyze_pass_network.md).
@@ -231,8 +236,8 @@ El mensaje de error de raíz de datos incluye la ruta resuelta y el origen (`exp
 lpf --json scrape status
 lpf --json scrape squads --torneo 2026
 lpf --json scrape birthdays --torneo 2025 --workers 4
-lpf --json analyze radar --torneo liga-profesional-argentina-2026
-lpf --json analyze player-radar --torneo liga-profesional-argentina-2026 --equipo rosario-central --jugador "Malcorra"
+lpf --json analyze radar --anio 2025 --torneo apertura
+lpf --json analyze player-radar --anio 2025 --torneo apertura --equipo rosario-central --jugador "Malcorra"
 ```
 
 El documento incluye `command`, `status`, `data_root` (`path` + `origin`), `selectors` y
@@ -250,13 +255,13 @@ también `kind`, `bins_x` y `bins_y` (en `result`, no en `selectors`). En
 
 ```powershell
 # Un club
-lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
+lpf scrape events --anio 2025 --torneo apertura --equipo rosario-central --workers 1
 
 # Ambos clubes de un partido
-lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --equipo banfield
+lpf scrape events --anio 2025 --torneo apertura --equipo rosario-central --equipo banfield
 
 # Liga completa (espejos automáticos)
-lpf scrape events --torneo liga-profesional-argentina-2026 --workers 2 --delay 2
+lpf scrape events --anio 2025 --workers 2 --delay 2
 
 # Pipeline completo (events → squads → birthdays → crests)
 lpf scrape full --workers 4
@@ -267,14 +272,14 @@ lpf scrape birthdays --workers 4
 lpf scrape crests
 
 # Análisis sin repetir la ruta (usa LPF_DATA_ROOT o ./data)
-lpf --json analyze radar --torneo liga-profesional-argentina-2026
+lpf --json analyze radar --anio 2025 --torneo apertura
 
-# Mapa vs rival (sin PNG salvo --output)
-lpf --json analyze shot-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival river-plate --fecha 2026-02-01
+# Mapa vs rival (sin PNG salvo --output). Un solo cruce de fase regular no lleva --fecha.
+lpf --json analyze shot-map --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
 
 # Mapa de pases de un jugador en un partido (sin PNG salvo --output)
-lpf --json analyze pass-map --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival river-plate --fecha 2026-02-01 --jugador "Di María"
+lpf --json analyze pass-map --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate --jugador "Di María"
 
 # Red de pases del club en un partido (sin PNG salvo --output)
-lpf --json analyze pass-network --torneo liga-profesional-argentina-2026 --equipo rosario-central --rival river-plate --fecha 2026-02-01
+lpf --json analyze pass-network --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
 ```

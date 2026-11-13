@@ -6,7 +6,6 @@ Raíz por defecto: `data/` en el directorio de trabajo. Se cambia con `--data-di
 ```text
 data/
 ├── events/            # JSON normalizado (lo lee el análisis)
-├── raw/               # snapshot crudo (matchevent por partido; squads/ por año)
 ├── players/           # planteles JSONP — `scrape squads`; fechas: `scrape birthdays`
 ├── crests/            # escudos por slug — los escribe `lpf scrape crests`
 ├── catalog.sqlite     # catálogo incremental de partidos (privado de la ingesta)
@@ -15,16 +14,14 @@ data/
 ```
 
 El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador). No abre
-`catalog.sqlite`, `raw/` ni `crests/` en esta versión.
+`catalog.sqlite` ni `crests/` en esta versión. Analítica no lee el árbol
+`liga-profesional-argentina-{año}`.
 
 ## Lo que escribe la ingesta
 
 | Ruta | Contenido | Productor |
 |------|-----------|-----------|
 | `events/` | Entrega `{match_id}.events.json` | `lpf scrape events` |
-| `raw/{torneo}/…` | Snapshot `{match_id}.matchevent.json` | `lpf scrape events` |
-| `raw/squads/` | Cuerpo crudo `players_{año}.json` del feed squads | `lpf scrape squads` |
-| `raw/squads/club/` | Payload elegido de ficha de club `{año}/{contestantId}.json` | `lpf scrape birthdays` |
 | `players/` | JSONP `players_{año}.json` para `PlayerRegistry` (`dateOfBirth` lo añade `birthdays`) | `lpf scrape squads` + `lpf scrape birthdays` |
 | `crests/` | `{slug}.{ext}` (marca del club, con transparencia si la fuente la trae) | `lpf scrape crests` |
 | `catalog.sqlite` | Partidos, perspectivas y corridas de **eventos** | `lpf scrape events` / `discover` |
@@ -34,19 +31,19 @@ El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador)
 ### Patrón canónico
 
 ```text
-events/{torneo}/{equipo}/{rival}/{fecha}/{match_id}.events.json
-raw/{torneo}/{equipo}/{rival}/{fecha}/{match_id}.matchevent.json
+events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json
 ```
 
 | Segmento | Significado |
 |----------|-------------|
-| `torneo` | Slug de la edición |
+| `año` | Año del calendario |
+| `torneo` | `apertura` o `clausura` |
 | `equipo` | Club “dueño” de la perspectiva |
 | `rival` | Oponente |
-| `fecha` | Día del partido (`YYYY-MM-DD`) |
+| `jornada` | `fecha-NN` (dos dígitos), `octavos`, `cuartos`, `semifinal` o `final` |
 | `match_id` | Identificador estable en la fuente (`source_match_id`) |
 
-La fecha evita colisiones cuando el mismo par se enfrenta más de una vez.
+La jornada distingue cruces repetidos del mismo par. No se escribe `{match_id}.matchevent.json`.
 
 ### Slugs de club
 
@@ -57,24 +54,24 @@ Ejemplo: `Rosario Central` → `rosario-central`.
 
 ### Perspectivas espejo
 
-Partido Rosario Central vs Banfield (2025-03-10), sin filtro `--equipo`:
+Partido Rosario Central vs Banfield, sin filtro `--equipo`:
 
 ```text
-events/.../rosario-central/banfield/2025-03-10/{id}.events.json
-events/.../banfield/rosario-central/2025-03-10/{id}.events.json
+events/2025/apertura/rosario-central/banfield/fecha-05/{id}.events.json
+events/2025/apertura/banfield/rosario-central/fecha-05/{id}.events.json
 ```
 
-El raw es idéntico entre espejos; el delivery actualiza `provenance.raw_relpath` y
-`storage_perspective` por ruta. Los JSON `complete` existentes no se sobrescriben.
+Hay dos copias por partido, una por club. El contenido de eventos es el mismo. Cambia
+`storage_perspective`. Los JSON `complete` existentes no se sobrescriben.
 
 ### JSON de entrega
 
-Cada `{match_id}.events.json` incluye metadatos del partido (`kickoff_date`, equipos, marcador),
-array `events`, `provenance` (URL, hash del raw, ruta relativa), `coverage` /
-`coverage_reason` cuando la corrida los materializó, y opcionalmente `storage_perspective`.
+Cada `{match_id}.events.json` incluye metadatos del partido (`anio`, `torneo`, `jornada`,
+`kickoff_date`, equipos, marcador), array `events`, `provenance` (URL de la ficha y momento
+de la captura), `coverage` / `coverage_reason` cuando la corrida los materializó, y
+opcionalmente `storage_perspective`.
 
-Árboles escritos por versiones anteriores siguen siendo legibles. Layouts no canónicos se
-omitirán con un aviso al cargar.
+Analítica no lee el árbol `liga-profesional-argentina-{año}`.
 
 ## `players/` — planteles (apoyo)
 
@@ -87,8 +84,6 @@ escribe.
 
 ```text
 players/players_{año}.json
-raw/squads/players_{año}.json              # crudo del feed de Player Stats; privado de ingesta
-raw/squads/club/{año}/{contestantId}.json  # payload rico de ficha de club; no lo lee el análisis
 ```
 
 El año es el del desplegable Season en Player Stats (cuatro dígitos), no el slug completo del
@@ -119,7 +114,7 @@ legado `ca-rosario-central.png` se **renombra** a `rosario-central.png` cuando f
 canónico. Analytics lee `crests/{slug}.png` para los mapas.
 
 ```text
-crests/{slug}.png   # ej. rosario-central.png  (igual que events/.../rosario-central/)
+crests/{slug}.png   # ej. rosario-central.png  (igual que events/{año}/{torneo}/rosario-central/)
 ```
 
 `scrape events` no escribe `players/` ni `crests/` ni fechas de club. No versionar el corpus: `data/` está en
