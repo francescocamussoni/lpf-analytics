@@ -53,8 +53,10 @@ def test_fixture_cycle_status_then_shots_without_repeating_path(
                 "shots",
                 "--equipo",
                 "home-team",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert analyze_exit.value.code == 0

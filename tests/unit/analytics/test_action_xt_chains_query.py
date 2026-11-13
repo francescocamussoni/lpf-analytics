@@ -8,16 +8,19 @@ from pathlib import Path
 import pytest
 
 import lpf.analytics as analytics
-
-_FIXTURES = (
-    Path(__file__).resolve().parents[2] / "fixtures" / "events" / "action-xt-torneo"
-)
+from event_layout import configure_matches
 
 
 @pytest.fixture()
 def fitted(tmp_path: Path):
-    shutil.copytree(_FIXTURES, tmp_path / "events" / "action-xt-torneo")
-    analytics.configure(data_root=tmp_path)
+    configure_matches(tmp_path, "axt_match_001")
+    model, _ = analytics.fit_action_xt(random_state=42)
+    return model
+
+
+@pytest.fixture()
+def fitted_tournament(tmp_path: Path):
+    configure_matches(tmp_path, "axt_match_001", "axt_match_002")
     model, _ = analytics.fit_action_xt(random_state=42)
     return model
 
@@ -25,10 +28,10 @@ def fitted(tmp_path: Path):
 def test_match_top_n(fitted) -> None:
     table = analytics.analyze_action_xt_chains(
         fitted,
-        torneo="action-xt-torneo",
+        anio=2026,
+        torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-08-01",
         n=3,
     )
     assert table["scope"] == "match"
@@ -41,17 +44,17 @@ def test_n_must_be_positive(fitted) -> None:
     with pytest.raises(ValueError, match="positive"):
         analytics.analyze_action_xt_chains(
             fitted,
-            torneo="action-xt-torneo",
+            anio=2026,
+            torneo="apertura",
             equipo="home-fc",
             rival="away-fc",
-            fecha="2026-08-01",
             n=0,
         )
 
 
-def test_tournament_scope(fitted) -> None:
+def test_tournament_scope(fitted_tournament) -> None:
     table = analytics.analyze_action_xt_chains(
-        fitted, torneo="action-xt-torneo", n=10
+        fitted_tournament, anio=2026, torneo="apertura", n=10
     )
     assert table["scope"] == "tournament"
     assert table["n_returned"] >= 1
@@ -65,10 +68,10 @@ def test_club_without_tournament_fails(fitted) -> None:
 def test_goal_end_filter_only_goals(fitted) -> None:
     table = analytics.analyze_action_xt_chains(
         fitted,
-        torneo="action-xt-torneo",
+        anio=2026,
+        torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-08-01",
         n=20,
         goal_end=True,
     )
@@ -81,10 +84,10 @@ def test_plot_goal_end_multi_or_empty(fitted) -> None:
     try:
         bundle = plot_action_xt_chain_ranks(
             fitted,
-            torneo="action-xt-torneo",
+            anio=2026,
+            torneo="apertura",
             equipo="home-fc",
             rival="away-fc",
-            fecha="2026-08-01",
             n=20,
             goal_end=True,
         )

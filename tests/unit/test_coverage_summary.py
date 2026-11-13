@@ -19,7 +19,7 @@ from lpf.core.coverage import (
 )
 
 _EVENTS = Path(__file__).resolve().parents[1] / "fixtures" / "events"
-_MIX = _EVENTS / "coverage-mix-torneo" / "alpha-fc" / "beta-fc"
+_MIX = _EVENTS / "2026" / "apertura" / "alpha-fc" / "beta-fc" / "fecha-01"
 
 
 def test_total_equals_sum_of_four_counts() -> None:
@@ -70,24 +70,12 @@ def test_aggregate_canonical_coverage_mix_fixtures() -> None:
     """Four canonical mix files → one count in each bucket, total 4."""
     documents = [
         json.loads(
-            (
-                _MIX / "2026-03-01" / "cov_complete.events.json"
-            ).read_text(encoding="utf-8")
+            (_MIX / "cov_complete.events.json").read_text(encoding="utf-8")
         ),
+        json.loads((_MIX / "cov_partial.events.json").read_text(encoding="utf-8")),
+        json.loads((_MIX / "cov_missing.events.json").read_text(encoding="utf-8")),
         json.loads(
-            (
-                _MIX / "2026-03-02" / "cov_partial.events.json"
-            ).read_text(encoding="utf-8")
-        ),
-        json.loads(
-            (
-                _MIX / "2026-03-03" / "cov_missing.events.json"
-            ).read_text(encoding="utf-8")
-        ),
-        json.loads(
-            (
-                _MIX / "2026-03-04" / "cov_no_field.events.json"
-            ).read_text(encoding="utf-8")
+            (_MIX / "cov_no_field.events.json").read_text(encoding="utf-8")
         ),
     ]
     summary = aggregate_coverage([read_coverage(doc) for doc in documents])

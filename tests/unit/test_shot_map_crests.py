@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -19,8 +21,8 @@ from lpf.core.paths import crests_dir
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'sm_complete')
 
 
 def _hole_rectangles(figure) -> list[Rectangle]:
@@ -61,11 +63,10 @@ def test_vs_rival_missing_crest_is_visible_hole_not_another_club(
 
     monkeypatch.setattr(plt, "imread", spy_imread)
 
-    result = ShotMap().vs_rival(
-        torneo="shot-map-torneo",
+    result = lpf.analytics.plot_shot_map_vs_rival(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-04-10",
     )
     try:
         assert result["figure"] is not None

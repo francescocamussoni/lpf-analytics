@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -28,8 +30,8 @@ from lpf.analytics.viz.style import (
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'sm_complete')
 
 
 def _figure_text(figure) -> str:
@@ -92,24 +94,24 @@ def test_style_constants_match_spanish_spec_order() -> None:
         "al_arco": "o",
         "palos": "^",
         "bloqueados": "s",
-        "desviados": "x",
+        "desviados": "X",
     }
-    assert GOAL_MARKER_SIZE == SHOT_MARKER_SIZE * 2
+    assert GOAL_MARKER_SIZE == 350.0
     assert MARKER_ZORDER["goles"] > MARKER_ZORDER["al_arco"] > MARKER_ZORDER["palos"]
     assert MARKER_ZORDER["palos"] > MARKER_ZORDER["desviados"] > MARKER_ZORDER["bloqueados"]
     assert HOME_COLOR != AWAY_COLOR
 
 
-def test_vs_rival_and_player_share_legend_markers_and_palette() -> None:
+def test_vs_rival_and_player_share_legend_markers_and_palette(tmp_path: Path) -> None:
     mapper = ShotMap()
-    vs_rival = mapper.vs_rival(
-        torneo="shot-map-torneo",
+    vs_rival = lpf.analytics.plot_shot_map_vs_rival(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-04-10",
     )
+    configure_matches(tmp_path, "sm_complete", "sm_partial", "sm_visitor")
     player = mapper.player(
-        torneo="shot-map-torneo",
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         jugador="player-home-shooter",
     )
@@ -154,11 +156,10 @@ def _footer_legend(figure):
 
 
 def test_legend_shows_marker_before_each_caption() -> None:
-    result = ShotMap().vs_rival(
-        torneo="shot-map-torneo",
+    result = lpf.analytics.plot_shot_map_vs_rival(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-04-10",
     )
     try:
         legend = _footer_legend(result["figure"])
@@ -190,11 +191,10 @@ def test_legend_shows_marker_before_each_caption() -> None:
 
 
 def test_goals_are_larger_and_drawn_above_other_outcomes() -> None:
-    result = ShotMap().vs_rival(
-        torneo="shot-map-torneo",
+    result = lpf.analytics.plot_shot_map_vs_rival(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-04-10",
     )
     try:
         sizes_by_zorder: dict[int, float] = {}
@@ -231,11 +231,10 @@ def test_vs_rival_figure_uses_club_palette_on_collision(monkeypatch: pytest.Monk
         "away-fc",
         {"primary": "#01438c", "secondary": "#f8bd01"},
     )
-    result = ShotMap().vs_rival(
-        torneo="shot-map-torneo",
+    result = lpf.analytics.plot_shot_map_vs_rival(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-04-10",
     )
     try:
         rgbs = _collection_rgbs(result["figure"])

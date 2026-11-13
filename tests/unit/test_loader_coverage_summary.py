@@ -23,7 +23,7 @@ def test_tournament_scope_includes_legacy_paths_as_unknown() -> None:
     loader = DataLoader.get_instance()
     summary = loader.summarize_coverage(torneo="coverage-mix-torneo")
     assert summary == CoverageSummary(
-        complete=1, partial=1, missing=1, unknown=3, total=6
+        complete=0, partial=0, missing=0, unknown=2, total=2
     )
     assert summary.total == (
         summary.complete + summary.partial + summary.missing + summary.unknown
@@ -33,19 +33,19 @@ def test_tournament_scope_includes_legacy_paths_as_unknown() -> None:
 def test_team_scope_excludes_three_segment_paths() -> None:
     loader = DataLoader.get_instance()
     summary = loader.summarize_coverage(
-        equipo="alpha-fc", torneo="coverage-mix-torneo"
+        anio="2026", equipo="alpha-fc", torneo="apertura"
     )
-    # 4 canonical (incl. no-field unknown) + 4-seg legacy; 3-seg has no team.
     assert summary == CoverageSummary(
-        complete=1, partial=1, missing=1, unknown=2, total=5
+        complete=1, partial=1, missing=1, unknown=1, total=4
     )
 
 
 def test_match_scope_is_total_one() -> None:
     loader = DataLoader.get_instance()
     summary = loader.summarize_coverage(
+        anio="2026",
         equipo="alpha-fc",
-        torneo="coverage-mix-torneo",
+        torneo="apertura",
         partido="cov_partial",
     )
     assert summary == CoverageSummary(
@@ -56,8 +56,9 @@ def test_match_scope_is_total_one() -> None:
 def test_partidos_list_selects_subset() -> None:
     loader = DataLoader.get_instance()
     summary = loader.summarize_coverage(
+        anio="2026",
         equipo="alpha-fc",
-        torneo="coverage-mix-torneo",
+        torneo="apertura",
         partidos=["cov_complete", "cov_missing"],
     )
     assert summary == CoverageSummary(
@@ -68,7 +69,7 @@ def test_partidos_list_selects_subset() -> None:
 def test_existing_test_torneo_is_all_complete() -> None:
     loader = DataLoader.get_instance()
     summary = loader.summarize_coverage(
-        equipo="home-team", torneo="test-torneo"
+        anio="2026", equipo="home-team", torneo="apertura"
     )
     assert summary.complete == 2
     assert summary.partial == 0
@@ -79,9 +80,9 @@ def test_existing_test_torneo_is_all_complete() -> None:
 
 
 def test_canonical_copy_wins_over_legacy_same_id(tmp_path: Path) -> None:
-    events = tmp_path / "data" / "events" / "dup-torneo"
+    events = tmp_path / "data" / "events" / "2026" / "apertura"
     canonical = (
-        events / "home-team" / "away-team" / "2026-04-01" / "same_id.events.json"
+        events / "home-team" / "away-team" / "fecha-01" / "same_id.events.json"
     )
     legacy = events / "home-team" / "away-team" / "same_id.events.json"
     canonical.parent.mkdir(parents=True, exist_ok=True)
@@ -94,7 +95,7 @@ def test_canonical_copy_wins_over_legacy_same_id(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     lpf.analytics.configure(data_root=tmp_path / "data")
-    summary = DataLoader.get_instance().summarize_coverage(torneo="dup-torneo")
+    summary = DataLoader.get_instance().summarize_coverage(anio="2026", torneo="apertura")
     assert summary == CoverageSummary(
         complete=1, partial=0, missing=0, unknown=0, total=1
     )

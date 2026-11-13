@@ -21,7 +21,7 @@ def setup_config(fixture_data_root: Path):
 def test_analyze_pass_heatmap_tournament_scope():
     stats = lpf.analytics.analyze_pass_heatmap(
         equipo="home-team",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["total_passes"] == 4
     assert stats["scope"] == "tournament"
@@ -33,7 +33,7 @@ def test_analyze_pass_heatmap_match_scope():
     stats = lpf.analytics.analyze_pass_heatmap(
         equipo="home-team",
         partido="test_match_001",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["total_passes"] == 2
     assert stats["scope"] == "match"
@@ -50,6 +50,7 @@ def test_analyze_pass_heatmap_mismatched_torneo_raises():
     with pytest.raises(FileNotFoundError, match="does not involve"):
         lpf.analytics.analyze_pass_heatmap(
             equipo="home-team",
+            anio=2026,
             torneo="nonexistent-torneo",
             partido="test_match_001",
         )
@@ -65,7 +66,7 @@ def test_analyze_pass_heatmap_is_stats_without_figure_or_bins() -> None:
 
     stats = lpf.analytics.analyze_pass_heatmap(
         equipo="home-team",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert "figure" not in stats
     assert "bins_x" not in stats
@@ -102,8 +103,10 @@ def test_analyze_heatmap_cli_has_partido_not_bins(
                 "heatmap",
                 "--equipo",
                 "home-team",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert run_info.value.code in (0, None)

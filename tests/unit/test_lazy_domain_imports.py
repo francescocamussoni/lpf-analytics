@@ -96,7 +96,7 @@ class TestLazyDomainImports:
     def test_import_lpf_does_not_load_matplotlib_or_mplsoccer(self) -> None:
         _check_no_forbidden_modules("import lpf")
 
-    def test_import_lpf_analytics_does_not_load_matplotlib_or_mplsoccer(self) -> None:
+    def test_import_analytics_package_does_not_load_matplotlib_or_mplsoccer(self) -> None:
         _check_no_forbidden_modules("import lpf.analytics")
 
     def test_plot_shot_map_bindings_do_not_load_matplotlib(self) -> None:

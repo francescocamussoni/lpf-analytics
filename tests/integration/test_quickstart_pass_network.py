@@ -6,6 +6,8 @@ umbral=2, CLI without PNG, and ``analyze network`` remaining stats-only.
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 import json
 from pathlib import Path
 
@@ -22,15 +24,15 @@ from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.viz.style import AWAY_COLOR, HOME_COLOR
 from lpf.cli.app import main
 
-_TORNEO = "pass-network-torneo"
+_TORNEO = "apertura"
 _EQUIPO = "home-fc"
 _RIVAL = "away-fc"
-_FECHA = "2026-06-10"
+_FECHA = "fecha-01"
 
 
 @pytest.fixture(autouse=True)
-def _configure(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pn_complete')
 
 
 def _png_files(*roots: Path) -> set[Path]:
@@ -63,6 +65,7 @@ def _node_rgbs(figure) -> list[tuple[float, float, float]]:
 
 def _plot(**kwargs: object) -> dict:
     params: dict[str, object] = {
+        "anio": 2026,
         "torneo": _TORNEO,
         "rival": _RIVAL,
         "fecha": _FECHA,
@@ -138,9 +141,11 @@ def test_quickstart_3_cli_json_without_png(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(tmp_path / "data"),
             "analyze",
             "pass-network",
+            "--anio",
+            "2026",
             "--torneo",
             _TORNEO,
             "--equipo",
@@ -167,10 +172,11 @@ def test_quickstart_4_analyze_network_stays_stats(
     fixture_data_root: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    lpf.analytics.configure(data_root=fixture_data_root)
     stats = lpf.analytics.analyze_pass_network(
         equipo="home-team",
         partidos=["test_match_001"],
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["matches_aggregated"] == 1
     assert stats["nodes"]
@@ -191,8 +197,10 @@ def test_quickstart_4_analyze_network_stays_stats(
             "network",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
             "--partido",
             "test_match_001",
         ],

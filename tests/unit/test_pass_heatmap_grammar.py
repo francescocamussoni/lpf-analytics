@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -25,8 +27,8 @@ from lpf.analytics.viz.style import (
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _close(result: dict) -> None:
@@ -57,14 +59,13 @@ def _figure_text(figure) -> str:
 def test_shared_type_sizes_and_spanish_stamps() -> None:
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         figure = result["figure"]
         assert _fontsize_for(figure, "Home FC") == TITLE_SIZE
-        assert _fontsize_for(figure, "2026-06-10") == SUBTITLE_SIZE
+        assert _fontsize_for(figure, "fecha 1") == SUBTITLE_SIZE
         assert _fontsize_for(figure, "9 pases") == FOOTER_SIZE
         text = _figure_text(figure)
         assert f"1 {UNLOCATED_LABEL}" in text
@@ -74,10 +75,11 @@ def test_shared_type_sizes_and_spanish_stamps() -> None:
         _close(result)
 
 
-def test_tournament_incomplete_coverage_stamp() -> None:
+def test_tournament_incomplete_coverage_stamp(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "ph_complete", "ph_visitor")
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
     )
     try:
         text = _figure_text(result["figure"])
@@ -90,9 +92,8 @@ def test_tournament_incomplete_coverage_stamp() -> None:
 def test_heatmap_has_horizontal_count_colorbar() -> None:
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         text = _figure_text(result["figure"])
@@ -106,16 +107,14 @@ def test_heatmap_has_horizontal_count_colorbar() -> None:
 def test_heatmap_player_bars_use_drawn_origins() -> None:
     general = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
         jugadores=True,
     )
     danger = lpf.analytics.plot_danger_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
         jugadores=True,
     )
     try:
@@ -133,9 +132,8 @@ def test_heatmap_player_bars_use_drawn_origins() -> None:
 def test_heatmap_cells_not_home_away_fill() -> None:
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         meshes = [

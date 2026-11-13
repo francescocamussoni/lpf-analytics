@@ -302,6 +302,7 @@ class TestOptionalExtras:
             "scikit-learn",
             "scipy",
             "networkx",
+            "xgboost",
         }
 
     def test_cli_extra_lists_typer(self) -> None:

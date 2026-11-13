@@ -14,16 +14,17 @@ _FIXTURES = (
 
 
 def test_plot_action_xt_chain_smoke(tmp_path: Path) -> None:
-    shutil.copytree(_FIXTURES, tmp_path / "events" / "action-xt-torneo")
-    analytics.configure(data_root=tmp_path)
+    from event_layout import configure_matches
+
+    configure_matches(tmp_path, "axt_match_001")
     model, _ = analytics.fit_action_xt(random_state=0)
     result = plot_action_xt_chain_rank(
         model,
         rank=1,
-        torneo="action-xt-torneo",
+        anio=2026,
+        torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-08-01",
         n=5,
     )
     assert result["figure"] is not None
@@ -33,10 +34,10 @@ def test_plot_action_xt_chain_smoke(tmp_path: Path) -> None:
 
     bundle = plot_action_xt_chain_ranks(
         model,
-        torneo="action-xt-torneo",
+        anio=2026,
+        torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-08-01",
         n=2,
         rank=None,
         goal_end=None,

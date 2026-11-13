@@ -356,24 +356,25 @@ class TestRuntimePurity:
         DataLoader.get_instance().clear_cache()
         hits = _install_runtime_spies(monkeypatch, fixture_data_root)
         try:
-            lpf.analytics.analyze_shots(equipo="home-team", torneo="test-torneo")
+            lpf.analytics.analyze_shots(equipo="home-team", anio=2026, torneo="apertura")
             lpf.analytics.analyze_passes(
                 equipo="home-team",
                 partido="test_match_001",
-                torneo="test-torneo",
+                anio=2026, torneo="apertura",
             )
             lpf.analytics.analyze_pass_network(
                 equipo="home-team",
                 partidos=["test_match_001"],
-                torneo="test-torneo",
+                anio=2026, torneo="apertura",
             )
             lpf.analytics.analyze_pass_heatmap(
-                equipo="home-team", torneo="test-torneo"
+                equipo="home-team", anio=2026, torneo="apertura"
             )
-            lpf.analytics.analyze_radar(torneo="test-torneo")
+            lpf.analytics.analyze_radar(anio=2026, torneo="apertura")
             radar = lpf.analytics.plot_radar_player(
                 "home-fc",
-                torneo="player-radar-torneo",
+                anio=2026,
+                torneo="apertura",
                 jugador="R. Striker",
             )
             radar["figure"].clf()
@@ -401,7 +402,7 @@ class TestRuntimePurity:
             stats = lpf.analytics.analyze_pass_network(
                 equipo="home-team",
                 partidos=["test_match_001", "test_match_002"],
-                torneo="test-torneo",
+                anio=2026, torneo="apertura",
             )
             assert stats["matches_aggregated"] == 2
             assert "figure" not in stats
@@ -443,18 +444,15 @@ class TestRuntimePurity:
         import lpf.analytics
         from lpf.analytics.data.loader import DataLoader
 
-        src = (
-            Path(__file__).resolve().parents[1]
-            / "fixtures"
-            / "events"
-            / "plus-minus-torneo"
+        from event_layout import configure_matches
+
+        root = configure_matches(
+            tmp_path, "pm_match_001", "pm_match_002", "pm_match_003"
         )
-        shutil.copytree(src, tmp_path / "events" / "plus-minus-torneo")
-        lpf.analytics.configure(data_root=tmp_path)
         DataLoader.get_instance().clear_cache()
-        hits = _install_runtime_spies(monkeypatch, tmp_path)
+        hits = _install_runtime_spies(monkeypatch, root)
         try:
-            lpf.analytics.fit_plus_minus(torneo="plus-minus-torneo", random_state=42)
+            lpf.analytics.fit_plus_minus(random_state=42)
         finally:
             DataLoader.get_instance().clear_cache()
 
@@ -471,15 +469,17 @@ class TestRuntimePurity:
         import lpf.analytics
         from lpf.analytics.data.loader import DataLoader
 
-        src = Path(__file__).resolve().parents[1] / "fixtures" / "events" / "xt-torneo"
-        shutil.copytree(src, tmp_path / "events" / "xt-torneo")
-        lpf.analytics.configure(data_root=tmp_path)
+        from event_layout import configure_matches
+
+        root = configure_matches(
+            tmp_path, "xt_match_001", "xt_match_002", "xt_match_100", "xt_match_500"
+        )
         DataLoader.get_instance().clear_cache()
-        hits = _install_runtime_spies(monkeypatch, tmp_path)
+        hits = _install_runtime_spies(monkeypatch, root)
         try:
             surface, _metrics = lpf.analytics.fit_xt_surface()
-            lpf.analytics.analyze_xt_rating(surface, torneo="xt-torneo")
-            bars = lpf.analytics.plot_xt_bars(surface, torneo="xt-torneo")
+            lpf.analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura")
+            bars = lpf.analytics.plot_xt_bars(surface, anio=2026, torneo="apertura")
             import matplotlib.pyplot as plt
 
             plt.close(bars["figure"])
@@ -500,14 +500,9 @@ class TestRuntimePurity:
         import lpf.analytics
         from lpf.analytics.data.loader import DataLoader
 
-        src = (
-            Path(__file__).resolve().parents[1]
-            / "fixtures"
-            / "events"
-            / "action-xt-torneo"
-        )
-        shutil.copytree(src, tmp_path / "events" / "action-xt-torneo")
-        lpf.analytics.configure(data_root=tmp_path)
+        from event_layout import configure_matches
+
+        configure_matches(tmp_path, "axt_match_001", "axt_match_002")
         DataLoader.get_instance().clear_cache()
         hits = _install_runtime_spies(monkeypatch, tmp_path)
         try:

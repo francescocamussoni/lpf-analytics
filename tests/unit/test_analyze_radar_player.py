@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -15,20 +17,17 @@ from lpf.analytics.types import PlayerRadarResultDict, PlayerRadarStatsDict
 
 
 @pytest.fixture(autouse=True)
-def setup_config(fixture_data_root: Path):
-    lpf.analytics.configure(data_root=fixture_data_root)
-    DataLoader.get_instance().clear_cache()
-    yield
-    DataLoader.get_instance().clear_cache()
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pr_match_001', 'pr_match_002', 'pr_match_003', 'pr_match_004', 'pr_match_005', 'pr_match_006')
 
 
 def test_eligible_for_tournament_covers_fixture_field_players():
     from lpf.analytics.analysis.player_radar import PlayerRadarAnalyzer
 
     loader = DataLoader.get_instance()
-    coverage = loader.summarize_coverage(torneo="player-radar-torneo")
+    coverage = loader.summarize_coverage(anio="2026", torneo="apertura")
     rows = PlayerRadarAnalyzer().eligible_for_tournament(
-        torneo="player-radar-torneo",
+        anio=2026, torneo="apertura",
         coverage=coverage,
     )
     assert rows
@@ -37,7 +36,7 @@ def test_eligible_for_tournament_covers_fixture_field_players():
     assert all(row["minutes"] >= 400 for row in rows)
     club = PlayerRadarAnalyzer().eligible_for_club(
         equipo="home-fc",
-        torneo="player-radar-torneo",
+        anio=2026, torneo="apertura",
         coverage=coverage,
     )
     club_ids = {(row["equipo"], row["jugador_id"]) for row in club}
@@ -48,7 +47,7 @@ def test_eligible_for_tournament_covers_fixture_field_players():
 def test_analyze_radar_player_schema():
     stats = lpf.analytics.analyze_radar_player(
         "home-fc",
-        torneo="player-radar-torneo",
+        anio=2026, torneo="apertura",
         jugador="R. Striker",
     )
     for key in PlayerRadarStatsDict.__annotations__:
@@ -70,12 +69,12 @@ def test_plot_reuses_stats_axes():
 
     stats = lpf.analytics.analyze_radar_player(
         "home-fc",
-        torneo="player-radar-torneo",
+        anio=2026, torneo="apertura",
         jugador="R. Striker",
     )
     viz = lpf.analytics.plot_radar_player(
         "home-fc",
-        torneo="player-radar-torneo",
+        anio=2026, torneo="apertura",
         jugador="R. Striker",
     )
     assert viz["axes"] == stats["axes"]

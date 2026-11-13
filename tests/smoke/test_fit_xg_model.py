@@ -83,7 +83,10 @@ def _write_xg_fixture(data_root: Path, n_matches: int = 5, shots_per_match: int 
             "source": "scoresway-matchevent",
             "source_match_id": match_id,
             "source_tournament_id": "test-tournament-id",
-            "season_slug": "test-torneo",
+            "season_slug": "apertura",
+            "anio": "2026",
+            "torneo": "apertura",
+            "jornada": "fecha-01",
             "kickoff_date": kickoff_date,
             "home_team": "Home Team",
             "away_team": "Away Team",
@@ -93,10 +96,11 @@ def _write_xg_fixture(data_root: Path, n_matches: int = 5, shots_per_match: int 
         path = (
             data_root
             / "events"
-            / "test-torneo"
+            / "2026"
+            / "apertura"
             / "home-team"
             / "away-team"
-            / kickoff_date
+            / "fecha-01"
             / f"{match_id}.events.json"
         )
         path.parent.mkdir(parents=True, exist_ok=True)

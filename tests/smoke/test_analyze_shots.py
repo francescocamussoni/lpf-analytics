@@ -30,7 +30,7 @@ def test_analyze_shots_team_scope():
 def test_analyze_shots_tournament_scope():
     stats = lpf.analytics.analyze_shots(
         equipo="home-team",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["scope"] == "tournament"
     assert stats["total_shots"] >= 0
@@ -39,7 +39,7 @@ def test_analyze_shots_tournament_scope():
 def test_analyze_shots_match_scope():
     stats = lpf.analytics.analyze_shots(
         equipo="home-team",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
         partido="test_match_001",
         xg_model=None,
     )
@@ -56,7 +56,7 @@ def test_analyze_shots_unknown_equipo_raises():
 def test_analyze_shots_player_scope_by_id():
     stats = lpf.analytics.analyze_shots(
         equipo="home-team",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
         partido="test_match_001",
         jugador="player-home-004",
     )

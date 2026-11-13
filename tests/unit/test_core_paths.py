@@ -130,13 +130,17 @@ class TestCanonicalPathConstruction:
 
 
 # ---------------------------------------------------------------------------
-# Layout recognisers — canonical (5 segments)
+# Layout recognisers — canonical year layout (6 segments)
 # ---------------------------------------------------------------------------
 
 class TestIsCanonicalLayout:
-    def test_canonical_five_segment(self) -> None:
-        parts = (_TORNEO, _TEAM, _RIVAL, _FECHA, f"{_MATCH_ID}.events.json")
+    def test_canonical_year_layout(self) -> None:
+        parts = ("2026", "apertura", _TEAM, _RIVAL, "fecha-01", f"{_MATCH_ID}.events.json")
         assert is_canonical_layout(parts) is True
+
+    def test_date_path_is_not_canonical(self) -> None:
+        parts = (_TORNEO, _TEAM, _RIVAL, _FECHA, f"{_MATCH_ID}.events.json")
+        assert is_canonical_layout(parts) is False
 
     def test_not_canonical_when_four_segments(self) -> None:
         parts = (_TORNEO, _TEAM, _RIVAL, f"{_MATCH_ID}.events.json")
@@ -214,8 +218,10 @@ class TestIsLegacyDateLayout:
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("parts,expected_canonical,expected_no_date,expected_legacy", [
-    # canonical
-    ((_TORNEO, _TEAM, _RIVAL, _FECHA, "f.events.json"), True, False, False),
+    # year layout
+    (("2026", "apertura", _TEAM, _RIVAL, "fecha-01", "f.events.json"), True, False, False),
+    # old 5-segment date path
+    ((_TORNEO, _TEAM, _RIVAL, _FECHA, "f.events.json"), False, False, False),
     # perspective without date
     ((_TORNEO, _TEAM, _RIVAL, "f.events.json"), False, True, False),
     # legacy date

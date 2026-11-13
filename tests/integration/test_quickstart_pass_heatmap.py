@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -14,8 +16,8 @@ import lpf.analytics
 
 
 @pytest.fixture(autouse=True)
-def _configure(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _close(result: dict) -> None:
@@ -27,9 +29,8 @@ def _close(result: dict) -> None:
 def test_quickstart_fixture_default_grid() -> None:
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         assert result["scope"] == "club-match"
@@ -41,44 +42,54 @@ def test_quickstart_fixture_default_grid() -> None:
         _close(result)
 
 
-def test_quickstart_tournament_and_xor() -> None:
+def test_quickstart_tournament_and_xor(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "ph_complete", "ph_visitor")
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
     )
     try:
         assert result["scope"] == "club-tournament"
         assert result["matches_aggregated"] >= 2
     finally:
         _close(result)
-    with pytest.raises(ValueError):
+    configure_matches(tmp_path, "ph_complete")
+    cruce = lpf.analytics.plot_pass_heatmap(
+        "home-fc",
+        anio=2026,
+        torneo="apertura",
+        rival="away-fc",
+    )
+    try:
+        assert cruce["scope"] == "club-match"
+    finally:
+        _close(cruce)
+    with pytest.raises(ValueError, match="fecha solo acota"):
         lpf.analytics.plot_pass_heatmap(
             "home-fc",
-            torneo="pass-heatmap-torneo",
-            rival="away-fc",
+            anio=2026,
+            torneo="apertura",
+            fecha="fecha-01",
         )
 
 
 def test_quickstart_bins_and_danger() -> None:
     default = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     other = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
         bins_x=8,
         bins_y=4,
     )
     danger = lpf.analytics.plot_danger_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         assert other["total_passes"] == default["total_passes"]
@@ -86,10 +97,9 @@ def test_quickstart_bins_and_danger() -> None:
         with pytest.raises(ValueError):
             lpf.analytics.plot_pass_heatmap(
                 "home-fc",
-                torneo="pass-heatmap-torneo",
+                anio=2026, torneo="apertura",
                 rival="away-fc",
-                fecha="2026-06-10",
-                bins_x=0,
+                        bins_x=0,
             )
         assert danger["kind"] == "danger_passes"
         assert danger["total_passes"] <= default["total_passes"]

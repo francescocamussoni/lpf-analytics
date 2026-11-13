@@ -19,31 +19,12 @@ from lpf.core.paths import (
 
 _EVENTS = Path(__file__).resolve().parents[1] / "fixtures" / "events"
 _TORNEO = "coverage-mix-torneo"
+_YEAR = _EVENTS / "2026" / "apertura" / "alpha-fc" / "beta-fc" / "fecha-01"
 _CANONICAL = {
-    "complete": _EVENTS
-    / _TORNEO
-    / "alpha-fc"
-    / "beta-fc"
-    / "2026-03-01"
-    / "cov_complete.events.json",
-    "partial": _EVENTS
-    / _TORNEO
-    / "alpha-fc"
-    / "beta-fc"
-    / "2026-03-02"
-    / "cov_partial.events.json",
-    "missing": _EVENTS
-    / _TORNEO
-    / "alpha-fc"
-    / "beta-fc"
-    / "2026-03-03"
-    / "cov_missing.events.json",
-    "no_field": _EVENTS
-    / _TORNEO
-    / "alpha-fc"
-    / "beta-fc"
-    / "2026-03-04"
-    / "cov_no_field.events.json",
+    "complete": _YEAR / "cov_complete.events.json",
+    "partial": _YEAR / "cov_partial.events.json",
+    "missing": _YEAR / "cov_missing.events.json",
+    "no_field": _YEAR / "cov_no_field.events.json",
 }
 _FOUR_SEG = (
     _EVENTS / _TORNEO / "alpha-fc" / "beta-fc" / "legacy_four.events.json"

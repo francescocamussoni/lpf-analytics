@@ -22,7 +22,7 @@ def test_analyze_pass_network_single_match():
     stats = lpf.analytics.analyze_pass_network(
         equipo="home-team",
         partidos=["test_match_001"],
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert len(stats["nodes"]) > 0
     assert stats["matches_aggregated"] == 1
@@ -37,7 +37,7 @@ def test_analyze_pass_network_is_stats_not_figure():
     stats = lpf.analytics.analyze_pass_network(
         equipo="home-team",
         partidos=["test_match_001"],
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert set(stats) >= {
         "nodes",
@@ -56,7 +56,7 @@ def test_analyze_pass_network_multi_match_aggregation():
     stats = lpf.analytics.analyze_pass_network(
         equipo="home-team",
         partidos=["test_match_001", "test_match_002"],
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["matches_aggregated"] == 2
     assert stats["top_connections"][0][2] == 2

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -30,13 +32,13 @@ _PLAYER = "player-home-shooter"
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'sm_complete', 'sm_partial', 'sm_visitor')
 
 
 def _player(*, jugador: str = _PLAYER) -> dict:
     return ShotMap().player(
-        torneo="shot-map-torneo",
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         jugador=jugador,
     )
@@ -229,26 +231,28 @@ def test_player_reads_only_that_club_and_tournament(
 
     def spy_find(
         self: DataLoader,
-        season_slug: str | None = None,
+        anio: str | None = None,
+        torneo: str | None = None,
         team: str | None = None,
-        *,
         rival: str | None = None,
-        kickoff_date: str | None = None,
+        jornada: str | None = None,
     ) -> list:
         find_calls.append(
             {
-                "season_slug": season_slug,
+                "anio": anio,
+                "torneo": torneo,
                 "team": team,
                 "rival": rival,
-                "kickoff_date": kickoff_date,
+                "jornada": jornada,
             }
         )
         return original_find(
             self,
-            season_slug,
-            team,
+            anio=anio,
+            torneo=torneo,
+            team=team,
             rival=rival,
-            kickoff_date=kickoff_date,
+            jornada=jornada,
         )
 
     monkeypatch.setattr(Path, "read_text", spy_read)
@@ -259,7 +263,8 @@ def test_player_reads_only_that_club_and_tournament(
         unique = {path for path in events_reads}
         assert unique
         for path in unique:
-            assert "shot-map-torneo" in path.parts
+            assert "2026" in path.parts
+            assert "apertura" in path.parts
             assert "home-fc" in path.parts
             assert "test-torneo" not in path.parts
             assert "coverage-mix-torneo" not in path.parts
@@ -271,9 +276,10 @@ def test_player_reads_only_that_club_and_tournament(
         }
         assert find_calls
         scoped = find_calls[0]
-        assert scoped["season_slug"] == "shot-map-torneo"
+        assert scoped["anio"] == "2026"
+        assert scoped["torneo"] == "apertura"
         assert scoped["team"] == "home-fc"
         assert scoped["rival"] is None
-        assert scoped["kickoff_date"] is None
+        assert scoped["jornada"] is None
     finally:
         _close(result)

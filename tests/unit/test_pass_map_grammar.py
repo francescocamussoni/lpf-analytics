@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -29,25 +31,24 @@ from lpf.analytics.viz.style import (
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pm_complete')
 
 
 def _pass_player(**kwargs: str) -> dict:
     params = {
-        "torneo": "pass-map-torneo",
+        "anio": 2026, "torneo": "apertura",
         "equipo": "home-fc",
         "rival": "away-fc",
-        "fecha": "2026-06-10",
         "jugador": "player-pass-map-001",
     }
     params.update(kwargs)
-    return PassMap().player(**params)
+    return lpf.analytics.plot_pass_map_player(**params)
 
 
 def _shot_player() -> dict:
     return ShotMap().player(
-        torneo="shot-map-torneo",
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         jugador="player-home-shooter",
     )
@@ -143,8 +144,9 @@ def test_pass_map_reuses_shot_map_type_tokens_on_the_figure() -> None:
         plt.close(result["figure"])
 
 
-def test_pass_map_and_shot_map_player_share_figure_size_and_title_scale() -> None:
+def test_pass_map_and_shot_map_player_share_figure_size_and_title_scale(tmp_path: Path) -> None:
     passes = _pass_player()
+    configure_matches(tmp_path, "sm_complete")
     shots = _shot_player()
     try:
         assert tuple(passes["figure"].get_size_inches()) == tuple(
@@ -173,9 +175,11 @@ def test_pass_map_home_orientation_uses_shot_map_plot_x() -> None:
         plt.close(result["figure"])
 
 
-def test_pass_map_stamps_use_the_same_spanish_labels_as_shot_maps() -> None:
+def test_pass_map_stamps_use_the_same_spanish_labels_as_shot_maps(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "pm_complete")
     complete = _pass_player()
-    partial = _pass_player(fecha="2026-06-17")
+    configure_matches(tmp_path, "pm_partial")
+    partial = _pass_player()
     try:
         complete_text = _figure_text(complete["figure"])
         partial_text = _figure_text(partial["figure"])

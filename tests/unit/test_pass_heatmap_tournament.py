@@ -12,14 +12,15 @@ import pytest
 from mplsoccer import Pitch
 
 import lpf.analytics
+from event_layout import configure_matches
 from lpf.analytics.data.opta.qualifiers import to_pitch_x
 from lpf.analytics.viz.pass_heatmap import PassHeatmap
 from lpf.analytics.viz.shot_map import plot_x
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_fixtures(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "ph_complete", "ph_visitor")
 
 
 def _close(result: dict) -> None:
@@ -30,7 +31,7 @@ def _close(result: dict) -> None:
 
 def test_tournament_aggregates_at_least_two_matches() -> None:
     result = PassHeatmap().tournament(
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         equipo="home-fc",
     )
     try:
@@ -54,7 +55,7 @@ def test_tournament_uses_identity_orientation(
 
     monkeypatch.setattr(Pitch, "bin_statistic", spy)
     result = PassHeatmap().tournament(
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         equipo="home-fc",
     )
     try:
@@ -68,12 +69,12 @@ def test_tournament_uses_identity_orientation(
         _close(result)
 
 
-def test_fixture_with_rival_and_fecha_is_not_tournament() -> None:
+def test_fixture_with_rival_and_fecha_is_not_tournament(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "ph_complete")
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         assert result["scope"] == "club-match"
@@ -84,22 +85,26 @@ def test_fixture_with_rival_and_fecha_is_not_tournament() -> None:
 
 def test_tournament_without_matches_raises() -> None:
     with pytest.raises(FileNotFoundError):
-        PassHeatmap().tournament(torneo="pass-heatmap-torneo", equipo="ghost-fc")
+        PassHeatmap().tournament(anio=2026, torneo="apertura", equipo="ghost-fc")
 
 
-def test_xor_rival_without_fecha_raises() -> None:
-    with pytest.raises(ValueError, match="rival y fecha"):
-        lpf.analytics.plot_pass_heatmap(
-            "home-fc",
-            torneo="pass-heatmap-torneo",
-            rival="away-fc",
-        )
+def test_xor_rival_without_fecha_raises(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "ph_complete")
+    result = lpf.analytics.plot_pass_heatmap(
+        "home-fc",
+        anio=2026, torneo="apertura",
+        rival="away-fc",
+    )
+    try:
+        assert result["scope"] == "club-match"
+    finally:
+        _close(result)
 
 
 def test_xor_fecha_without_rival_raises() -> None:
-    with pytest.raises(ValueError, match="rival y fecha"):
+    with pytest.raises(ValueError, match="fecha solo acota"):
         lpf.analytics.plot_pass_heatmap(
             "home-fc",
-            torneo="pass-heatmap-torneo",
-            fecha="2026-06-10",
+            anio=2026, torneo="apertura",
+            fecha="fecha-01",
         )

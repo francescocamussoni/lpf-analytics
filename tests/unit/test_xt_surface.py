@@ -16,16 +16,14 @@ from lpf.analytics.data.loader import DataLoader
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.xt import zone_index
 
-_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "events" / "xt-torneo"
-
-
 @pytest.fixture
 def xt_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    shutil.copytree(_FIXTURES, tmp_path / "events" / "xt-torneo")
+    from event_layout import configure_matches
+
     monkeypatch.delenv("LPF_DATA_ROOT", raising=False)
-    analytics.configure(data_root=tmp_path)
-    DataLoader.get_instance().clear_cache()
-    return tmp_path
+    return configure_matches(
+        tmp_path, "xt_match_001", "xt_match_002", "xt_match_100", "xt_match_500"
+    )
 
 
 def test_fit_counts_open_play_once(xt_root: Path) -> None:
@@ -280,11 +278,16 @@ def test_fit_counts_a_carry_in_the_grid(
         "lpf.analytics.analysis.xt_surface._packaged_xg",
         lambda: _FixedXG(0.0),
     )
-    folder = tmp_path / "events" / "carry-torneo" / "home-fc" / "away-fc" / "2026-09-01"
+    folder = (
+        tmp_path / "events" / "2026" / "apertura" / "home-fc" / "away-fc" / "fecha-01"
+    )
     folder.mkdir(parents=True)
     payload = {
         "source_match_id": "carry_match",
-        "season_slug": "carry-torneo",
+        "season_slug": "apertura",
+        "anio": "2026",
+        "torneo": "apertura",
+        "jornada": "fecha-01",
         "kickoff_date": "2026-09-01",
         "home_team": "Home FC",
         "away_team": "Away FC",
@@ -329,9 +332,9 @@ def test_fit_counts_a_carry_in_the_grid(
     surface, metrics = analytics.fit_xt_surface()
     assert metrics["n_passes"] == 1
     assert metrics["n_carries"] == 1
-    # Opta (40, 50) -> StatsBomb (48, 40); Opta (70, 50) -> (84, 40).
-    start = zone_index(48.0, 40.0)
-    end = zone_index(84.0, 40.0)
+    # Opta (40, 50) -> 42 x 34 m; Opta (70, 50) -> 73.5 x 34 m.
+    start = zone_index(42.0, 34.0)
+    end = zone_index(73.5, 34.0)
     assert start is not None and end is not None and start != end
     assert surface.move_count[start] == 1
     assert surface.transition[start][end] == pytest.approx(1.0)

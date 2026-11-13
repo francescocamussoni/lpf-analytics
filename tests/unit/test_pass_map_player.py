@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -27,20 +29,19 @@ from lpf.analytics.viz.style import (
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pm_complete')
 
 
 def _player(**kwargs: str) -> dict:
     params = {
-        "torneo": "pass-map-torneo",
+        "anio": 2026, "torneo": "apertura",
         "equipo": "home-fc",
         "rival": "away-fc",
-        "fecha": "2026-06-10",
         "jugador": "player-pass-map-001",
     }
     params.update(kwargs)
-    return PassMap().player(**params)
+    return lpf.analytics.plot_pass_map_player(**params)
 
 
 def _figure_text(figure) -> str:
@@ -194,12 +195,13 @@ def test_player_missing_match_raises() -> None:
 
 
 def test_player_invalid_date_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(FileNotFoundError):
         _player(fecha="10-06-2026")
 
 
-def test_player_partial_match_stamps_incomplete_coverage() -> None:
-    result = _player(fecha="2026-06-17")
+def test_player_partial_match_stamps_incomplete_coverage(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "pm_partial")
+    result = _player()
     try:
         assert result["cobertura_incompleta"] is True
         assert COVERAGE_INCOMPLETE_LABEL in _figure_text(result["figure"])

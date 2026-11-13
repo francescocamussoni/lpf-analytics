@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import pytest
@@ -12,17 +14,17 @@ from lpf.analytics.data.loader import DataLoader
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _match_events() -> tuple[list, str]:
     loader = DataLoader.get_instance()
     matches = loader.find_matches(
-        "pass-heatmap-torneo",
-        "home-fc",
+        anio="2026",
+        torneo="apertura",
+        team="home-fc",
         rival="away-fc",
-        kickoff_date="2026-06-10",
     )
     meta = matches[0]
     events = loader.load_full_match_events(meta)

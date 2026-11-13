@@ -108,7 +108,7 @@ def test_no_data_for_known_equipo_in_missing_torneo(
 
     with pytest.raises(DataRootError, match="No event data") as excinfo:
         DataLoader.get_instance().load_events_with_rival(
-            "home-team", torneo="nonexistent-torneo"
+            "home-team", torneo="nonexistent-torneo", anio="2026"
         )
 
     message = str(excinfo.value)
@@ -143,8 +143,10 @@ def test_cli_empty_root_reports_origin_on_stderr(
                 str(empty),
                 "analyze",
                 "radar",
+                "--anio",
+                "2026",
                 "--torneo",
-                "liga-profesional-argentina-2026",
+                "apertura",
             ]
         )
 

@@ -77,8 +77,10 @@ def test_scenario_2_shots_json_on_fixtures(
                 "shots",
                 "--equipo",
                 "home-team",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0

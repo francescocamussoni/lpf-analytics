@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -15,8 +17,8 @@ from lpf.analytics.viz.style import HEATMAP_BINS_X, HEATMAP_BINS_Y
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _close(result: dict) -> None:
@@ -27,9 +29,8 @@ def _close(result: dict) -> None:
 
 def _cruce(**kwargs: object) -> dict:
     params: dict = {
-        "torneo": "pass-heatmap-torneo",
+        "anio": 2026, "torneo": "apertura",
         "rival": "away-fc",
-        "fecha": "2026-06-10",
     }
     params.update(kwargs)
     return lpf.analytics.plot_pass_heatmap("home-fc", **params)

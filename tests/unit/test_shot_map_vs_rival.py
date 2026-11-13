@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -31,19 +33,18 @@ _EN_DASH = "\u2013"
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'sm_complete')
 
 
-def _vs_rival(*, fecha: str = "2026-04-10", **kwargs: str) -> dict:
+def _vs_rival(**kwargs: str) -> dict:
     params = {
-        "torneo": "shot-map-torneo",
+        "anio": 2026, "torneo": "apertura",
         "equipo": "home-fc",
         "rival": "away-fc",
-        "fecha": fecha,
     }
     params.update(kwargs)
-    return ShotMap().vs_rival(**params)
+    return lpf.analytics.plot_shot_map_vs_rival(**params)
 
 
 def _figure_text(figure) -> str:
@@ -146,8 +147,9 @@ def test_vs_rival_home_attacks_left_away_attacks_right() -> None:
         _close(result)
 
 
-def test_vs_rival_missing_score_shows_sd_and_incomplete_stamp() -> None:
-    result = _vs_rival(fecha="2026-04-17")
+def test_vs_rival_missing_score_shows_sd_and_incomplete_stamp(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "sm_partial")
+    result = _vs_rival()
     try:
         assert result["scores"]["score_home"] is None
         assert result["scores"]["score_away"] is None
@@ -169,5 +171,5 @@ def test_vs_rival_missing_match_raises() -> None:
 
 
 def test_vs_rival_invalid_date_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(FileNotFoundError):
         _vs_rival(fecha="10-04-2026")

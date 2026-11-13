@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -20,14 +19,6 @@ def _write_year_xg_fixture(data_root: Path) -> None:
     from smoke.test_fit_xg_model import _write_xg_fixture
 
     _write_xg_fixture(data_root)
-    legacy = data_root / "events" / "test-torneo"
-    destination = (
-        data_root / "events" / "2026" / "apertura" / "home-team" / "away-team" / "fecha-01"
-    )
-    destination.mkdir(parents=True, exist_ok=True)
-    for path in legacy.rglob("*.events.json"):
-        (destination / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
-    shutil.rmtree(legacy)
 
 _ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
 

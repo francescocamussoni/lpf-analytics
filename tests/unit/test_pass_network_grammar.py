@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -48,19 +50,18 @@ _TYPE_TOKENS = frozenset(
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pn_complete')
 
 
 def _club(**kwargs: object) -> dict:
     params: dict[str, object] = {
-        "torneo": "pass-network-torneo",
+        "anio": 2026, "torneo": "apertura",
         "equipo": "home-fc",
         "rival": "away-fc",
-        "fecha": "2026-06-10",
     }
     params.update(kwargs)
-    return PassNetwork().club(**params)  # type: ignore[arg-type]
+    return lpf.analytics.plot_pass_network(**params)  # type: ignore[arg-type]
 
 
 def _figure_text(figure) -> str:
@@ -157,13 +158,13 @@ def test_pass_network_reuses_shot_map_type_tokens() -> None:
         plt.close(result["figure"])
 
 
-def test_pass_network_and_pass_map_share_figure_size_and_title_scale() -> None:
+def test_pass_network_and_pass_map_share_figure_size_and_title_scale(tmp_path: Path) -> None:
     network = _club()
-    passes = PassMap().player(
-        torneo="pass-map-torneo",
+    configure_matches(tmp_path, "pm_complete")
+    passes = lpf.analytics.plot_pass_map_player(
+        anio=2026, torneo="apertura",
         equipo="home-fc",
         rival="away-fc",
-        fecha="2026-06-10",
         jugador="player-pass-map-001",
     )
     try:
@@ -210,9 +211,10 @@ def test_pass_network_away_orientation_is_not_mirrored() -> None:
         plt.close(result["figure"])
 
 
-def test_pass_network_stamps_use_the_same_spanish_labels_as_pass_maps() -> None:
+def test_pass_network_stamps_use_the_same_spanish_labels_as_pass_maps(tmp_path: Path) -> None:
     complete = _club()
-    partial = _club(fecha="2026-06-17")
+    configure_matches(tmp_path, "pn_partial")
+    partial = _club()
     try:
         complete_text = _figure_text(complete["figure"])
         partial_text = _figure_text(partial["figure"])

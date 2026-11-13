@@ -101,8 +101,10 @@ def test_cli_flag_beats_env_for_scrape_and_analyze(
             "shots",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ],
     )
     expected = flag_root.resolve()
@@ -129,8 +131,10 @@ def test_cli_env_beats_default_for_scrape_and_analyze(
             "shots",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ],
     )
     expected = env_root.resolve()
@@ -157,8 +161,10 @@ def test_cli_default_is_cwd_data_for_scrape_and_analyze(
             "shots",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ],
     )
     expected = default_root.resolve()

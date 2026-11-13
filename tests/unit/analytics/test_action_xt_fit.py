@@ -8,17 +8,12 @@ from pathlib import Path
 import pytest
 
 import lpf.analytics as analytics
-
-_FIXTURES = (
-    Path(__file__).resolve().parents[2] / "fixtures" / "events" / "action-xt-torneo"
-)
+from event_layout import configure_matches
 
 
 @pytest.fixture()
 def action_xt_root(tmp_path: Path) -> Path:
-    shutil.copytree(_FIXTURES, tmp_path / "events" / "action-xt-torneo")
-    analytics.configure(data_root=tmp_path)
-    return tmp_path
+    return configure_matches(tmp_path, "axt_match_001", "axt_match_002")
 
 
 def test_fit_rejects_selectors(action_xt_root: Path) -> None:

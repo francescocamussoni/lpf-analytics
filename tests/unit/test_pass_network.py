@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -21,19 +23,18 @@ from lpf.analytics.viz.style import AWAY_COLOR, HOME_COLOR, UNLOCATED_LABEL
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pn_complete')
 
 
 def _club(**kwargs: object) -> dict:
     params: dict[str, object] = {
-        "torneo": "pass-network-torneo",
+        "anio": 2026, "torneo": "apertura",
         "equipo": "home-fc",
         "rival": "away-fc",
-        "fecha": "2026-06-10",
     }
     params.update(kwargs)
-    return PassNetwork().club(**params)  # type: ignore[arg-type]
+    return lpf.analytics.plot_pass_network(**params)  # type: ignore[arg-type]
 
 
 def _figure_text(figure) -> str:
@@ -248,6 +249,7 @@ def test_umbral_below_one_raises() -> None:
         _club(umbral=0)
 
 
-def test_missing_starting_xi_raises() -> None:
+def test_missing_starting_xi_raises(tmp_path: Path) -> None:
+    configure_matches(tmp_path, "pm_complete")
     with pytest.raises(ValueError):
-        _club(torneo="pass-map-torneo", fecha="2026-06-10")
+        _club()

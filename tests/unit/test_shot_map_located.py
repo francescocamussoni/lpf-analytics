@@ -11,18 +11,20 @@ from lpf.analytics.data.opta.translator import OptaTranslator
 _EVENTS = Path(__file__).resolve().parents[1] / "fixtures" / "events"
 _COMPLETE = (
     _EVENTS
-    / "shot-map-torneo"
+    / "2026"
+    / "apertura"
     / "home-fc"
     / "away-fc"
-    / "2026-04-10"
+    / "fecha-01"
     / "sm_complete.events.json"
 )
 _PARTIAL = (
     _EVENTS
-    / "shot-map-torneo"
+    / "2026"
+    / "apertura"
     / "home-fc"
     / "away-fc"
-    / "2026-04-17"
+    / "fecha-01"
     / "sm_partial.events.json"
 )
 

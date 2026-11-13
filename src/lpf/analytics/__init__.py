@@ -15,7 +15,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from lpf.analytics.config import configure
-from lpf.analytics.models.action_xt import ActionThreatModel
 from lpf.analytics.models.plus_minus import PlusMinusModel
 from lpf.analytics.models.xt import ThreatSurface
 from lpf.analytics.types import (
@@ -1068,3 +1067,12 @@ __all__ = [
     "plot_xt_bars",
     "plot_xt_surface",
 ]
+
+
+def __getattr__(name: str) -> object:
+    """Load the action-threat model only when a caller asks for it."""
+    if name == "ActionThreatModel":
+        from lpf.analytics.models.action_xt import ActionThreatModel
+
+        return ActionThreatModel
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

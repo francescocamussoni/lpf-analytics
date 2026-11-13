@@ -22,7 +22,7 @@ def test_analyze_passes_returns_stats():
     stats = lpf.analytics.analyze_passes(
         equipo="home-team",
         partido="test_match_001",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["total_passes"] == 2
     assert 0.0 <= stats["completion_rate"] <= 1.0
@@ -40,7 +40,7 @@ def test_analyze_passes_completion_rate_bounds():
     stats = lpf.analytics.analyze_passes(
         equipo="home-team",
         partido="test_match_001",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
     )
     assert 0.0 <= stats["completion_rate"] <= 1.0
     assert stats["completed"] <= stats["total_passes"]
@@ -50,7 +50,7 @@ def test_analyze_passes_player_scope_by_id():
     stats = lpf.analytics.analyze_passes(
         equipo="home-team",
         partido="test_match_001",
-        torneo="test-torneo",
+        anio=2026, torneo="apertura",
         jugador="player-home-001",
     )
     assert stats["total_passes"] == 1
@@ -62,7 +62,7 @@ def test_analyze_passes_counts_set_piece_restarts():
     stats = lpf.analytics.analyze_passes(
         equipo="home-fc",
         partido="pm_complete",
-        torneo="pass-map-torneo",
+        anio=2026, torneo="apertura",
     )
     assert stats["total_passes"] == 7
     assert stats["completed"] >= 1

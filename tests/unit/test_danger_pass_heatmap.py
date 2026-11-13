@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -14,8 +16,8 @@ import lpf.analytics
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _close(result: dict) -> None:
@@ -39,15 +41,13 @@ def _figure_text(figure) -> str:
 def test_danger_heatmap_kind_header_and_subset() -> None:
     general = lpf.analytics.plot_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     danger = lpf.analytics.plot_danger_pass_heatmap(
         "home-fc",
-        torneo="pass-heatmap-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
         assert danger["kind"] == "danger_passes"

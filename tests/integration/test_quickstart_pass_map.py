@@ -6,6 +6,8 @@ missing --jugador, missing fixture, and ``analyze passes`` remaining stats-only.
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 import json
 from pathlib import Path
 
@@ -25,17 +27,17 @@ from lpf.analytics.viz.style import (
 )
 from lpf.cli.app import main
 
-_TORNEO = "pass-map-torneo"
+_TORNEO = "apertura"
 _EQUIPO = "home-fc"
 _RIVAL = "away-fc"
-_FECHA = "2026-06-10"
+_FECHA = "fecha-01"
 _JUGADOR = "player-pass-map-001"
 _PARTIDO = "pm_complete"
 
 
 @pytest.fixture(autouse=True)
-def _configure(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pm_complete')
 
 
 def _figure_text(figure) -> str:
@@ -75,6 +77,7 @@ def test_quickstart_1_api_player_match_does_not_write_png(
 
     result = lpf.analytics.plot_pass_map_player(
         _EQUIPO,
+        anio=2026,
         torneo=_TORNEO,
         rival=_RIVAL,
         fecha=_FECHA,
@@ -118,9 +121,11 @@ def test_quickstart_2_cli_json_without_png(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(tmp_path / "data"),
             "analyze",
             "pass-map",
+            "--anio",
+            "2026",
             "--torneo",
             _TORNEO,
             "--equipo",
@@ -147,15 +152,18 @@ def test_quickstart_2_cli_json_without_png(
 
 def test_quickstart_3_missing_jugador_is_cli_error(
     fixture_data_root: Path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit) as excinfo:
         main(
             [
                 "--data-dir",
-                str(fixture_data_root),
+                str(tmp_path / "data"),
                 "analyze",
                 "pass-map",
+                "--anio",
+                "2026",
                 "--torneo",
                 _TORNEO,
                 "--equipo",
@@ -175,11 +183,13 @@ def test_quickstart_3_missing_jugador_is_cli_error(
 
 def test_quickstart_3_missing_fixture_is_explicit(
     fixture_data_root: Path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(FileNotFoundError, match="2099-01-01"):
         lpf.analytics.plot_pass_map_player(
             _EQUIPO,
+            anio=2026,
             torneo=_TORNEO,
             rival=_RIVAL,
             fecha="2099-01-01",
@@ -190,9 +200,11 @@ def test_quickstart_3_missing_fixture_is_explicit(
         main(
             [
                 "--data-dir",
-                str(fixture_data_root),
+                str(tmp_path / "data"),
                 "analyze",
                 "pass-map",
+                "--anio",
+                "2026",
                 "--torneo",
                 _TORNEO,
                 "--equipo",
@@ -214,11 +226,13 @@ def test_quickstart_3_missing_fixture_is_explicit(
 
 def test_quickstart_3_analyze_passes_stays_stats(
     fixture_data_root: Path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     stats = lpf.analytics.analyze_passes(
         equipo=_EQUIPO,
         partido=_PARTIDO,
+        anio=2026,
         torneo=_TORNEO,
     )
     assert stats["total_passes"] == 7
@@ -230,13 +244,15 @@ def test_quickstart_3_analyze_passes_stays_stats(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(tmp_path / "data"),
             "analyze",
             "passes",
             "--equipo",
             _EQUIPO,
             "--partido",
             _PARTIDO,
+            "--anio",
+            "2026",
             "--torneo",
             _TORNEO,
         ],

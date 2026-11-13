@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -15,19 +17,15 @@ from lpf.analytics.data.loader import DataLoader
 
 
 @pytest.fixture(autouse=True)
-def setup_config(fixture_data_root: Path):
-    lpf.analytics.configure(data_root=fixture_data_root)
-    DataLoader.get_instance().clear_cache()
-    yield
-    DataLoader.get_instance().clear_cache()
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'pm_complete')
 
 
 def test_plot_pass_map_player_returns_figure() -> None:
     result = lpf.analytics.plot_pass_map_player(
         "home-fc",
-        torneo="pass-map-torneo",
+        anio=2026, torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
         jugador="player-pass-map-001",
     )
     try:

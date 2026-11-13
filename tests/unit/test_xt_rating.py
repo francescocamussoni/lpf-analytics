@@ -13,7 +13,7 @@ from lpf.analytics.data.loader import DataLoader
 from lpf.analytics.models.xt import N_ZONES, ThreatSurface, format_published, zone_index
 from lpf.core.coverage import CoverageSummary
 
-_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "events" / "xt-torneo"
+from event_layout import configure_matches
 
 
 def _zeros() -> ThreatSurface:
@@ -38,11 +38,10 @@ def _zeros() -> ThreatSurface:
 
 @pytest.fixture
 def xt_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    shutil.copytree(_FIXTURES, tmp_path / "events" / "xt-torneo")
     monkeypatch.delenv("LPF_DATA_ROOT", raising=False)
-    analytics.configure(data_root=tmp_path)
-    DataLoader.get_instance().clear_cache()
-    return tmp_path
+    return configure_matches(
+        tmp_path, "xt_match_001", "xt_match_002", "xt_match_100", "xt_match_500"
+    )
 
 
 def test_rating_weights_possession_by_minutes(xt_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,9 +55,9 @@ def test_rating_weights_possession_by_minutes(xt_root: Path, monkeypatch: pytest
     monkeypatch.setattr(analytics, "fit_xt_surface", _spy)
     surface, _metrics = real()
     calls["n"] = 0
-    table = analytics.analyze_xt_rating(surface, torneo="xt-torneo")
+    table = analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura")
     assert calls["n"] == 0
-    assert table["torneo"] == "xt-torneo"
+    assert table["torneo"] == "apertura"
     assert table["minutes_threshold"] == 400
     row = next(item for item in table["rows"] if item["jugador_id"] == "xt-h01")
     assert row["minutes"] == pytest.approx(600)
@@ -81,15 +80,15 @@ def test_rating_weights_possession_by_minutes(xt_root: Path, monkeypatch: pytest
     )
     assert [item["jugador_id"] for item in table["rows"]] == [item["jugador_id"] for item in ordered]
     with pytest.raises(ValueError):
-        analytics.analyze_xt_rating(surface, torneo="xt-torneo", partido="xt_match_001")
+        analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", partido="xt_match_001")
     with pytest.raises(ValueError):
-        analytics.analyze_xt_rating(surface, torneo="xt-torneo", jugador="xt-exact")
+        analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", jugador="xt-exact")
 
 
 def test_equipo_keeps_only_that_club(xt_root: Path) -> None:
     surface = _zeros()
-    home = analytics.analyze_xt_rating(surface, torneo="xt-torneo", equipo="home-fc")
-    away = analytics.analyze_xt_rating(surface, torneo="xt-torneo", equipo="away-fc")
+    home = analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", equipo="home-fc")
+    away = analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", equipo="away-fc")
     home_ids = {row["jugador_id"] for row in home["rows"]}
     away_ids = {row["jugador_id"] for row in away["rows"]}
     assert home["equipo"] == "home-fc"
@@ -99,19 +98,22 @@ def test_equipo_keeps_only_that_club(xt_root: Path) -> None:
     row = next(item for item in home["rows"] if item["jugador_id"] == "xt-h01")
     assert row["minutes"] == pytest.approx(600)
     with pytest.raises(ValueError, match="equipo"):
-        analytics.analyze_xt_rating(surface, torneo="xt-torneo", equipo="nadie")
+        analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", equipo="nadie")
 
 
 def test_named_player_with_zero_possession_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    season = tmp_path / "events" / "empty-torneo" / "home-fc" / "away-fc" / "2026-08-01"
+    season = tmp_path / "events" / "2026" / "apertura" / "home-fc" / "away-fc" / "fecha-01"
     season.mkdir(parents=True)
     xi_h = ",".join(["xt-empty"] + [f"xt-h{i:02d}" for i in range(2, 12)])
     xi_a = ",".join(f"xt-a{i:02d}" for i in range(1, 12))
     payload = {
         "source_match_id": "xt_match_empty",
-        "season_slug": "empty-torneo",
+        "season_slug": "apertura",
+        "anio": "2026",
+        "torneo": "apertura",
+        "jornada": "fecha-01",
         "kickoff_date": "2026-08-01",
         "home_team": "Home FC",
         "away_team": "Away FC",
@@ -171,7 +173,9 @@ def test_named_player_with_zero_possession_raises(
     analytics.configure(data_root=tmp_path)
     DataLoader.get_instance().clear_cache()
     with pytest.raises(ValueError):
-        analytics.analyze_xt_rating(_zeros(), torneo="empty-torneo", jugador="xt-empty")
+        analytics.analyze_xt_rating(
+            _zeros(), anio=2026, torneo="apertura", jugador="xt-empty"
+        )
 
 
 def _surface_at(zone: int, value: float) -> ThreatSurface:
@@ -199,13 +203,16 @@ def _surface_at(zone: int, value: float) -> ThreatSurface:
 def _install_match(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict[str, object]]
 ) -> None:
-    season = tmp_path / "events" / "credit-torneo" / "home-fc" / "away-fc" / "2026-08-01"
+    season = tmp_path / "events" / "2026" / "apertura" / "home-fc" / "away-fc" / "fecha-01"
     season.mkdir(parents=True)
     xi_h = ",".join(["xt-empty", "xt-mate"] + [f"xt-h{i:02d}" for i in range(3, 12)])
     xi_a = ",".join(f"xt-a{i:02d}" for i in range(1, 12))
     payload = {
         "source_match_id": "xt_match_credit",
-        "season_slug": "credit-torneo",
+        "season_slug": "apertura",
+        "anio": "2026",
+        "torneo": "apertura",
+        "jornada": "fecha-01",
         "kickoff_date": "2026-08-01",
         "home_team": "Home FC",
         "away_team": "Away FC",
@@ -288,18 +295,18 @@ def test_net_credit_subtracts_a_failed_pass(
             }
         ],
     )
-    zone = zone_index(12.0, 40.0)
+    zone = zone_index(10.5, 34.0)
     assert zone is not None
     surface = _surface_at(zone, 0.4)
-    added = analytics.analyze_xt_rating(surface, torneo="credit-torneo", jugador="xt-empty")
+    added = analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura", jugador="xt-empty")
     net = analytics.analyze_xt_rating(
-        surface, torneo="credit-torneo", jugador="xt-empty", credit="net"
+        surface, anio=2026, torneo="apertura", jugador="xt-empty", credit="net"
     )
     assert added["rows"][0]["xt_added"] == pytest.approx(0.0)
     assert net["rows"][0]["xt_added"] == pytest.approx(-0.4)
     with pytest.raises(ValueError, match="credit"):
         analytics.analyze_xt_rating(
-            surface, torneo="credit-torneo", jugador="xt-empty", credit="gross"
+            surface, anio=2026, torneo="apertura", jugador="xt-empty", credit="gross"
         )
 
 
@@ -342,9 +349,9 @@ def test_carry_credits_the_next_player(
             },
         ],
     )
-    start = zone_index(12.0, 40.0)
-    middle = zone_index(48.0, 40.0)
-    end = zone_index(96.0, 40.0)
+    start = zone_index(10.5, 34.0)
+    middle = zone_index(42.0, 34.0)
+    end = zone_index(84.0, 34.0)
     assert start is not None and middle is not None and end is not None
     xt = [0.0] * N_ZONES
     xt[start] = 0.2
@@ -367,7 +374,7 @@ def test_carry_credits_the_next_player(
         n_excluded=0,
         coverage=CoverageSummary(complete=1, partial=0, missing=0, unknown=0, total=1),
     )
-    table = analytics.analyze_xt_rating(surface, torneo="credit-torneo")
+    table = analytics.analyze_xt_rating(surface, anio=2026, torneo="apertura")
     by_id = {item["jugador_id"]: item for item in table["rows"]}
     assert by_id["xt-empty"]["xt_added"] == pytest.approx(0.0)
     assert by_id["xt-mate"]["xt_added"] == pytest.approx(0.4)

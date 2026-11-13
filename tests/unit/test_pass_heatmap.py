@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from event_layout import configure_matches
+
 from pathlib import Path
 
 import matplotlib
@@ -28,21 +30,20 @@ from lpf.analytics.viz.style import (
 )
 
 _FIXTURE = {
-    "torneo": "pass-heatmap-torneo",
+    "anio": 2026, "torneo": "apertura",
     "equipo": "home-fc",
     "rival": "away-fc",
-    "fecha": "2026-06-10",
 }
 _MATCH = {
-    "torneo": "pass-heatmap-torneo",
+    "anio": 2026, "torneo": "apertura",
     "equipo": "home-fc",
     "rival": "away-fc",
 }
 
 
 @pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _configure_year_layout(tmp_path: Path) -> None:
+    configure_matches(tmp_path, 'ph_complete')
 
 
 def _close(result: dict) -> None:
@@ -115,7 +116,7 @@ def test_home_fixture_mirrors_x(monkeypatch: pytest.MonkeyPatch) -> None:
         return original(self, x, y, *args, **kwargs)
 
     monkeypatch.setattr(Pitch, "bin_statistic", spy)
-    result = PassHeatmap().fixture(**_MATCH, fecha="2026-06-10")
+    result = PassHeatmap().fixture(**_MATCH)
     try:
         origin_x = to_pitch_x(30.0)
         origin_y = to_pitch_y(40.0)
@@ -126,7 +127,10 @@ def test_home_fixture_mirrors_x(monkeypatch: pytest.MonkeyPatch) -> None:
         _close(result)
 
 
-def test_away_fixture_keeps_identity_x(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_away_fixture_keeps_identity_x(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    configure_matches(tmp_path, "ph_visitor")
     captured: dict[str, list[float]] = {}
     original = Pitch.bin_statistic
 
@@ -135,7 +139,7 @@ def test_away_fixture_keeps_identity_x(monkeypatch: pytest.MonkeyPatch) -> None:
         return original(self, x, y, *args, **kwargs)
 
     monkeypatch.setattr(Pitch, "bin_statistic", spy)
-    result = PassHeatmap().fixture(**_MATCH, fecha="2026-06-17")
+    result = PassHeatmap().fixture(**_MATCH)
     try:
         origin_x = to_pitch_x(22.0)
         assert origin_x is not None
@@ -151,5 +155,5 @@ def test_missing_fixture_raises_file_not_found() -> None:
 
 
 def test_invalid_fecha_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="fecha inválida"):
+    with pytest.raises(FileNotFoundError):
         PassHeatmap().fixture(**_MATCH, fecha="10-06-2026")

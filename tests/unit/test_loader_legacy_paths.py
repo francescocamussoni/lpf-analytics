@@ -26,14 +26,24 @@ def test_find_matches_skips_legacy_layouts_with_warning(
     events = root / "events"
     canonical = (
         events
-        / "test-torneo"
+        / "2026"
+        / "apertura"
         / "home-team"
         / "away-team"
-        / "2026-01-01"
+        / "fecha-01"
         / "test_match_001.events.json"
     )
     canonical.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(sample_events_file, canonical)
+    dated = (
+        events
+        / "test-torneo"
+        / "home-team"
+        / "away-team"
+        / "2026-01-01"
+        / "dated.events.json"
+    )
+    _write_events(dated)
 
     four_seg = events / "test-torneo" / "home-team" / "away-team" / "old.events.json"
     three_seg = events / "test-torneo" / "2026-01-01" / "legacy.events.json"
@@ -48,6 +58,8 @@ def test_find_matches_skips_legacy_layouts_with_warning(
     assert [m.match_id for m in matches] == ["test_match_001"]
     assert "4 segments" in caplog.text
     assert "3 segments" in caplog.text
+    assert "5 segments" in caplog.text
+    assert "dated.events.json" in caplog.text
     assert "old.events.json" in caplog.text
     assert "legacy.events.json" in caplog.text
 
@@ -61,10 +73,11 @@ def test_find_matches_skips_unrecognised_segment_counts(
     events = root / "events"
     canonical = (
         events
-        / "test-torneo"
+        / "2026"
+        / "apertura"
         / "home-team"
         / "away-team"
-        / "2026-01-01"
+        / "fecha-01"
         / "test_match_001.events.json"
     )
     canonical.parent.mkdir(parents=True, exist_ok=True)

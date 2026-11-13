@@ -52,8 +52,10 @@ def test_scenario_3_shared_env_root_status_then_radar(
             "--json",
             "analyze",
             "radar",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ],
     )
 
@@ -115,8 +117,10 @@ def test_scenario_3d_empty_root_exits_1_without_stats(
                 str(empty),
                 "analyze",
                 "radar",
+                "--anio",
+                "2026",
                 "--torneo",
-                "liga-profesional-argentina-2026",
+                "apertura",
             ]
         )
     captured = capsys.readouterr()
@@ -144,8 +148,10 @@ def test_scenario_4_analyze_finds_seeded_events_via_default_data(
             "shots",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ],
     )
     assert payload["data_root"]["origin"] == "default"
