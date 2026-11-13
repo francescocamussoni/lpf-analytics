@@ -184,6 +184,7 @@ def fit_action_xt(
             torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
+            anio=meta.anio,
         )
         n_chains += len(chains)
         for chain in chains:

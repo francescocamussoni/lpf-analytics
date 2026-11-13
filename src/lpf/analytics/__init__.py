@@ -139,7 +139,9 @@ def analyze_shots(
     )
 
     strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
-    coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
+    coverage = loader.summarize_coverage(
+        anio=year, equipo=equipo, torneo=torneo, partido=partido
+    )
 
     analyzer = ShotAnalyzer()
     stats = analyzer.run(
@@ -214,7 +216,9 @@ def analyze_passes(
         partido,
         year,
     )
-    coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
+    coverage = loader.summarize_coverage(
+        anio=year, equipo=equipo, torneo=torneo, partido=partido
+    )
 
     analyzer = PassAnalyzer()
     stats = analyzer.run(
@@ -282,7 +286,10 @@ def analyze_pass_network(
         years.append(int(meta.anio) if meta.anio.isdigit() else int(meta.kickoff_date[:4]))
 
     coverage = loader.summarize_coverage(
-        equipo=equipo, torneo=torneo, partidos=partidos
+        anio=None if anio is None else str(anio),
+        equipo=equipo,
+        torneo=torneo,
+        partidos=partidos,
     )
 
     analyzer = NetworkAnalyzer()
@@ -354,7 +361,9 @@ def analyze_pass_heatmap(
     else:
         events, scope = loader.load_events_for_equipo(equipo, torneo=torneo, anio=year)
 
-    coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
+    coverage = loader.summarize_coverage(
+        anio=year, equipo=equipo, torneo=torneo, partido=partido
+    )
 
     analyzer = HeatmapAnalyzer()
     stats = analyzer.run(
@@ -447,7 +456,10 @@ def fit_plus_minus(
     loader = DataLoader.get_instance()
     if torneo:
         loader.require_torneo(torneo)
-    coverage = loader.summarize_coverage(torneo=torneo)
+    phase = torneo in {"apertura", "clausura"}
+    coverage = loader.summarize_coverage(
+        torneo=None if phase else torneo
+    )
     analyzer = PlusMinusAnalyzer()
     return analyzer.fit(torneo=torneo, coverage=coverage, random_state=random_state)
 
@@ -529,7 +541,7 @@ def analyze_radar(
     loader.require_torneo(torneo, anio=str(anio))
 
     team_events, match_counts = loader.load_tournament_team_data(torneo, anio=str(anio))
-    coverage = loader.summarize_coverage(torneo=torneo)
+    coverage = loader.summarize_coverage(anio=str(anio), torneo=torneo)
     analyzer = RadarAnalyzer()
     stats = analyzer.run(
         team_events,
@@ -580,7 +592,7 @@ def analyze_radar_player(
 
     loader = DataLoader.get_instance()
     loader.require_torneo(torneo, anio=str(anio))
-    coverage = loader.summarize_coverage(torneo=torneo, equipo=equipo)
+    coverage = loader.summarize_coverage(anio=str(anio), torneo=torneo, equipo=equipo)
     strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
     analyzer = PlayerRadarAnalyzer(xg_strategy=strategy)
     return analyzer.compute(
@@ -656,7 +668,7 @@ def plot_pass_map_player(
     meta = DataLoader.get_instance().resolve_fixture(
         anio=str(anio), torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
-    return PassMap().player(meta=meta, jugador=jugador)
+    return PassMap().player(meta=meta, jugador=jugador, equipo=equipo)
 
 
 def plot_pass_network(
@@ -680,7 +692,7 @@ def plot_pass_network(
     meta = DataLoader.get_instance().resolve_fixture(
         anio=str(anio), torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
-    return PassNetwork().club(meta=meta, umbral=umbral)
+    return PassNetwork().club(meta=meta, equipo=equipo, umbral=umbral)
 
 
 def plot_pass_heatmap(

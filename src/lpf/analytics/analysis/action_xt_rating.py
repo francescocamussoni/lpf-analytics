@@ -35,16 +35,16 @@ def _teams(events: list[CanonicalEvent]) -> tuple[str, str]:
     return home, away
 
 
-def _player_display_names(player_ids: set[str], *, torneo: str, kickoff_years: set[int]) -> dict[str, str]:
-    """Resolve Opta ids to squad ``matchName`` for the season and kickoff years."""
+def _player_display_names(
+    player_ids: set[str], *, anio: str | int | None, kickoff_years: set[int]
+) -> dict[str, str]:
+    """Resolve Opta ids to squad ``matchName`` for the season year and kickoffs."""
     from lpf.analytics.data.player_registry import PlayerRegistry
-    from lpf.analytics.naming import year_from_torneo
 
     registry = PlayerRegistry.get_instance()
     years = set(kickoff_years)
-    season_year = year_from_torneo(torneo)
-    if season_year is not None:
-        years.add(season_year)
+    if anio is not None and str(anio).isdigit():
+        years.add(int(anio))
     for year in sorted(years):
         try:
             registry.load(year)
@@ -146,6 +146,7 @@ def analyze_action_xt_rating(
             torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
+            anio=meta.anio,
         )
         score_actions(model, chains)
         shares = _possession_shares(events)
@@ -202,7 +203,7 @@ def analyze_action_xt_rating(
 
     rows: list[ActionXTRatingRowDict] = []
     players = set(threat) | set(minutes)
-    names = _player_display_names(players, torneo=torneo or "", kickoff_years=kickoff_years)
+    names = _player_display_names(players, anio=anio, kickoff_years=kickoff_years)
     for pid in players:
         total = threat.get(pid, 0.0)
         played_total = minutes.get(pid, 0.0)

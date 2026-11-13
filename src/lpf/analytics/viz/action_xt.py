@@ -19,7 +19,6 @@ from lpf.analytics.analysis.action_xt_chains import (
 from lpf.analytics.models.action_xt import ActionThreatModel
 from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.models.xt import format_published
-from lpf.analytics.naming import year_from_torneo
 from lpf.analytics.types import (
     ActionXTBarsResultDict,
     ActionXTChainPlotResultDict,
@@ -419,7 +418,7 @@ def plot_action_xt_chain(
     from lpf.analytics.data.team_colors import team_palette
 
     slug = club_slug or "unknown"
-    year = year_from_torneo(chain.torneo)
+    year = int(chain.anio) if str(chain.anio).isdigit() else None
     palette = team_palette(slug)
     pass_color = palette["primary"]
     shot_color = palette["secondary"] if palette["secondary"] != pass_color else "#e74c3c"
@@ -570,7 +569,7 @@ def plot_action_xt_chain(
     ax_head.text(
         0.5,
         0.33,
-        _league_line(chain.torneo),
+        _league_line(chain.anio),
         ha="center",
         va="center",
         color="#c7d5cc",

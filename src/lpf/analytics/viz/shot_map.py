@@ -12,7 +12,7 @@ from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.data.team_colors import player_colors, vs_rival_colors
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
-from lpf.analytics.naming import display_name_from_slug, year_from_torneo
+from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import ShotMapResultDict, ShotMapScoresDict
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.shot_outcomes import ShotOutcomeClassifier
@@ -108,11 +108,11 @@ def _cobertura_incompleta(summary: CoverageSummary) -> bool:
     return (summary.partial + summary.missing + summary.unknown) > 0
 
 
-def _league_line(torneo: str) -> str:
-    year = year_from_torneo(torneo)
-    if year is not None:
-        return f"{LEAGUE_NAME} — {year}"
-    return display_name_from_slug(torneo)
+def _league_line(anio: str | int | None) -> str:
+    text = "" if anio is None else str(anio)
+    if len(text) == 4 and text.isdigit():
+        return f"{LEAGUE_NAME} — {int(text)}"
+    return LEAGUE_NAME
 
 
 def _stamp_incomplete_coverage(ax_head: Any) -> None:
@@ -277,7 +277,7 @@ def _draw_vs_rival(
     away_name: str,
     home_slug: str,
     away_slug: str,
-    torneo: str,
+    anio: str,
 ) -> Any:
 
     home_color, away_color = vs_rival_colors(home_slug, away_slug)
@@ -325,7 +325,7 @@ def _draw_vs_rival(
     ax_head.text(
         0.5,
         0.22,
-        _league_line(torneo),
+        _league_line(anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -358,7 +358,7 @@ def _draw_player(
     sin_ubicacion: int,
     cobertura_incompleta: bool,
     jugador_name: str,
-    torneo: str,
+    anio: str | int,
     equipo: str,
 ) -> Any:
     fig, ax_head, ax_pitch, ax_foot, pitch = _new_shot_map_axes()
@@ -401,7 +401,7 @@ def _draw_player(
     ax_head.text(
         0.5,
         0.22,
-        _league_line(torneo),
+        _league_line(anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -438,7 +438,6 @@ class ShotMap:
         """Map both clubs in one match. Home attacks left, away right."""
         loader = DataLoader.get_instance()
         equipo = meta.team
-        torneo = meta.torneo
         payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
@@ -507,7 +506,7 @@ class ShotMap:
             away_name=away_name,
             home_slug=home_slug,
             away_slug=away_slug,
-            torneo=torneo,
+            anio=meta.anio,
         )
         return ShotMapResultDict(
             figure=figure,
@@ -611,7 +610,7 @@ class ShotMap:
             sin_ubicacion=sin_ubicacion,
             cobertura_incompleta=incomplete,
             jugador_name=jugador_name,
-            torneo=torneo,
+            anio=anio,
             equipo=equipo,
         )
         return ShotMapResultDict(

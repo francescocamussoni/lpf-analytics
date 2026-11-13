@@ -72,6 +72,7 @@ class PossessionChain:
     shot_end: bool
     goal_end: bool
     shot_xg: float
+    anio: str = ""
     actions: list[ValuedAction] = field(default_factory=list)
 
     @property
@@ -131,6 +132,7 @@ def isolate_chains(
     torneo: str,
     fecha: str | None,
     xg_by_event: dict[str, float],
+    anio: str = "",
 ) -> list[PossessionChain]:
     """Isolate open-play chains and attach packaged xG on shot endings."""
     home, away = _teams(events)
@@ -187,6 +189,7 @@ def isolate_chains(
                     shot_end=False,
                     goal_end=False,
                     shot_xg=0.0,
+                    anio=anio,
                 )
             feats = action_feature_row(
                 x0=event.x,
@@ -244,6 +247,7 @@ def isolate_chains(
                     shot_end=False,
                     goal_end=False,
                     shot_xg=0.0,
+                    anio=anio,
                 )
             xg = float(xg_by_event.get(event.event_id, 0.0))
             current.shot_end = True
@@ -548,6 +552,7 @@ def _collect_scored_chains(
             torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
+            anio=meta.anio,
         )
         score_actions(model, chains)
         club_id = None

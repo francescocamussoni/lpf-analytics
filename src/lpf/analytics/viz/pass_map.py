@@ -44,15 +44,14 @@ class PassMap:
         *,
         meta: MatchMeta,
         jugador: str,
+        equipo: str,
     ) -> PassMapResultDict:
         """Draw one player's passes in one fixture. Does not write files."""
         from lpf.analytics.data.player_registry import PlayerRegistry
         from lpf.analytics.naming import display_name_from_slug
 
         loader = DataLoader.get_instance()
-        equipo = meta.team
-        rival = meta.rival
-        torneo = meta.torneo
+        rival = meta.opponent_of(equipo)
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
         if venues is None:
@@ -116,7 +115,7 @@ class PassMap:
             sin_ubicacion=sin_ubicacion,
             cobertura_incompleta=incomplete,
             jugador_name=jugador_name,
-            torneo=torneo,
+            anio=meta.anio,
             equipo=equipo,
             club_venue=club_venue,
             home_name=display_name_from_slug(home_slug),
@@ -156,7 +155,7 @@ def _draw_player_passes(
     sin_ubicacion: int,
     cobertura_incompleta: bool,
     jugador_name: str,
-    torneo: str,
+    anio: str,
     equipo: str,
     club_venue: str,
     home_name: str,
@@ -203,7 +202,7 @@ def _draw_player_passes(
     ax_head.text(
         0.5,
         0.33,
-        _league_line(torneo),
+        _league_line(anio),
         ha="center",
         va="center",
         color="#c7d5cc",

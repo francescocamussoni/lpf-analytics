@@ -258,6 +258,7 @@ class DataLoader:
     def summarize_coverage(
         self,
         *,
+        anio: str | None = None,
         equipo: str | None = None,
         torneo: str | None = None,
         partido: str | None = None,
@@ -279,13 +280,13 @@ class DataLoader:
 
         if match_ids is not None:
             scoped = self._coverage_from_located_ids(
-                match_ids, torneo=torneo, equipo=equipo
+                match_ids, anio=anio, torneo=torneo, equipo=equipo
             )
             if scoped is not None:
                 return scoped
 
         return self._coverage_from_index(
-            self._index_for_selectors(torneo, equipo),
+            self._index_for_selectors(anio, torneo, equipo),
             equipo=equipo,
             torneo=torneo,
             match_ids=match_ids,
@@ -321,13 +322,22 @@ class DataLoader:
 
     def require_torneo(self, torneo: str, *, anio: str | None = None) -> list[str]:
         """Return known season slugs, raising if *torneo* is not among them."""
+        events_root = self._events_root()
         if anio is not None:
-            phase = self._events_root() / anio / torneo
+            phase = events_root / anio / torneo
             if not phase.is_dir():
                 raise data_root_error(
                     f"Unknown torneo '{torneo}' for anio '{anio}'."
                 )
             return [torneo]
+        if torneo in {"apertura", "clausura"}:
+            years = sorted(
+                year.name
+                for year in events_root.iterdir()
+                if year.is_dir() and (year / torneo).is_dir()
+            )
+            if years:
+                return years
         available = self.list_torneos()
         if torneo not in available:
             raise data_root_error(
@@ -336,29 +346,57 @@ class DataLoader:
             )
         return available
 
-    def list_teams(self, torneo: str | None = None) -> list[str]:
-        """Return unique team slugs, optionally scoped to one tournament.
+    def list_teams(
+        self, torneo: str | None = None, *, anio: str | None = None
+    ) -> list[str]:
+        """Return unique team slugs, optionally scoped to one year and phase.
 
         Slugs come from directory names under ``events/``, not from parsing
-        every ``*.events.json``.
+        every ``*.events.json``. Year layout is
+        ``events/{anio}/{torneo}/{equipo}/{rival}``.
         """
         events_root = self._events_root()
-        season_dirs: list[Path]
-        if torneo:
-            season_dir = events_root / torneo
-            season_dirs = [season_dir] if season_dir.is_dir() else []
-        else:
-            season_dirs = [path for path in events_root.iterdir() if path.is_dir()]
-
         teams: set[str] = set()
-        for season_dir in season_dirs:
-            for child in season_dir.iterdir():
+
+        def add_club_dir(phase: Path) -> None:
+            if not phase.is_dir():
+                return
+            for child in phase.iterdir():
                 if not child.is_dir() or _DATE_DIR.match(child.name):
                     continue
                 teams.add(child.name)
                 for rival_dir in child.iterdir():
                     if rival_dir.is_dir() and not _DATE_DIR.match(rival_dir.name):
                         teams.add(rival_dir.name)
+
+        def year_dirs() -> list[Path]:
+            if anio is not None:
+                year = events_root / anio
+                return [year] if year.is_dir() else []
+            return sorted(
+                path
+                for path in events_root.iterdir()
+                if path.is_dir() and len(path.name) == 4 and path.name.isdigit()
+            )
+
+        if anio or (torneo in {"apertura", "clausura"}):
+            for year in year_dirs():
+                if torneo:
+                    add_club_dir(year / torneo)
+                else:
+                    for phase in year.iterdir():
+                        if phase.is_dir():
+                            add_club_dir(phase)
+            if teams or anio:
+                return sorted(teams)
+
+        if torneo:
+            add_club_dir(events_root / torneo)
+            return sorted(teams)
+
+        for season in events_root.iterdir():
+            if season.is_dir():
+                add_club_dir(season)
         return sorted(teams)
 
     def load_events_for_equipo(
@@ -738,6 +776,7 @@ class DataLoader:
         self,
         match_ids: set[str],
         *,
+        anio: str | None,
         torneo: str | None,
         equipo: str | None,
     ) -> CoverageSummary | None:
@@ -745,7 +784,9 @@ class DataLoader:
         found: list[MatchMeta] = []
         for match_id in match_ids:
             found.extend(
-                self._locate_partido(match_id, anio=None, torneo=torneo, equipo=equipo)
+                self._locate_partido(
+                    match_id, anio=anio, torneo=torneo, equipo=equipo
+                )
             )
         if {meta.match_id for meta in found} != match_ids:
             return None
@@ -852,28 +893,65 @@ class DataLoader:
             matches.append(meta)
         return matches
 
-    def _scan_roots(
-        self, season_slug: str | None, team: str | None
-    ) -> list[Path]:
+    def _year_dirs(self, anio: str | None) -> list[Path]:
         events_root = self._events_root()
-        if season_slug and team:
-            path = events_root / season_slug / team
-            return [path] if path.is_dir() else []
-        if season_slug:
-            path = events_root / season_slug
-            return [path] if path.is_dir() else []
+        if anio is not None:
+            year = events_root / anio
+            return [year] if year.is_dir() else []
+        return sorted(
+            path
+            for path in events_root.iterdir()
+            if path.is_dir() and len(path.name) == 4 and path.name.isdigit()
+        )
+
+    def _scan_roots(
+        self, anio: str | None, torneo: str | None, team: str | None
+    ) -> list[Path]:
+        """Roots for coverage. Canonical files live under ``events/{anio}/``."""
+        events_root = self._events_root()
+        years = self._year_dirs(anio)
+        roots: list[Path] = []
+        if torneo and team:
+            roots = [
+                year / torneo / team
+                for year in years
+                if (year / torneo / team).is_dir()
+            ]
+        elif torneo:
+            roots = [year / torneo for year in years if (year / torneo).is_dir()]
+        elif team:
+            for year in years:
+                for phase in year.iterdir():
+                    club = phase / team
+                    if phase.is_dir() and club.is_dir():
+                        roots.append(club)
+        elif anio:
+            roots = list(years)
+        else:
+            return [events_root]
+
+        if roots:
+            return roots
+        if torneo and team:
+            legacy = events_root / torneo / team
+            return [legacy] if legacy.is_dir() else []
+        if torneo:
+            legacy = events_root / torneo
+            return [legacy] if legacy.is_dir() else []
         if team:
             return sorted(
                 season / team
                 for season in events_root.iterdir()
-                if season.is_dir() and (season / team).is_dir()
+                if season.is_dir()
+                and not (len(season.name) == 4 and season.name.isdigit())
+                and (season / team).is_dir()
             )
         return [events_root]
 
     def _index_for_selectors(
-        self, season_slug: str | None, team: str | None
+        self, anio: str | None, torneo: str | None, team: str | None
     ) -> _EventsIndex:
-        roots = self._scan_roots(season_slug, team)
+        roots = self._scan_roots(anio, torneo, team)
         if not roots:
             return _EventsIndex(
                 root=self._events_root(), canonical=[], others=[]

@@ -95,6 +95,7 @@ class PassNetwork:
         self,
         *,
         meta: MatchMeta,
+        equipo: str,
         umbral: int = 1,
     ) -> PassNetworkResultDict:
         """Draw the club's passing network for one fixture. Does not write files.
@@ -102,7 +103,7 @@ class PassNetwork:
         ``umbral`` is an integer ≥ 1 (not a match selector). There is no
         ``partido`` or ``jugador`` parameter.
         """
-        built = self._build(meta=meta, umbral=umbral)
+        built = self._build(meta=meta, equipo=equipo, umbral=umbral)
         drawn = [edge for edge in built.edges if edge.drawn]
         index = centralisation_index([node.given for node in built.nodes])
         return PassNetworkResultDict(
@@ -122,12 +123,12 @@ class PassNetwork:
         self,
         *,
         meta: MatchMeta,
+        equipo: str,
         umbral: int,
     ) -> _BuiltNetwork:
         threshold = _require_umbral(umbral)
         loader = DataLoader.get_instance()
-        equipo = meta.team
-        rival = meta.rival
+        rival = meta.opponent_of(equipo)
         torneo = meta.torneo
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
@@ -375,7 +376,7 @@ def _compose_header(ax_head: Any, built: _BuiltNetwork) -> None:
     ax_head.text(
         0.5,
         0.33,
-        _league_line(built.torneo),
+        _league_line(built.anio),
         ha="center",
         va="center",
         color="#c7d5cc",

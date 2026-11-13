@@ -154,7 +154,8 @@ class PlusMinusAnalyzer(BaseAnalyzer):
         """Estimate ``f_AUX`` on the resolved scope."""
         loader = DataLoader.get_instance()
         metas = loader.find_matches()
-        if not metas and torneo:
+        phase = torneo in {"apertura", "clausura"}
+        if not metas and torneo and not phase:
             raise data_root_error(f"No events for torneo '{torneo}'")
         segments, n_excluded = self.collect_segments(metas)
         if not segments:
@@ -170,7 +171,7 @@ class PlusMinusAnalyzer(BaseAnalyzer):
         )
         minutes = player_minutes(segments)
         n_matches = len({segment.match_id for segment in segments})
-        scope = torneo if torneo else "corpus"
+        scope = "corpus" if not torneo or torneo in {"apertura", "clausura"} else torneo
         model = PlusMinusModel(
             scope=scope,
             lambda_=PAPER_LAMBDA,

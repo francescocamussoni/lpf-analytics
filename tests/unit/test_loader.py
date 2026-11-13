@@ -123,7 +123,15 @@ def test_venue_slugs_from_match_payload():
 def test_list_torneos():
     loader = DataLoader.get_instance()
     torneos = loader.list_torneos()
-    assert "test-torneo" in torneos
+    assert "2026" in torneos
+    assert loader.require_torneo("apertura") == ["2026"]
+
+
+def test_summarize_coverage_reads_the_year_tree():
+    summary = DataLoader.get_instance().summarize_coverage(
+        anio="2026", torneo="apertura", equipo="home-team"
+    )
+    assert summary.total >= 1
 
 
 def test_match_meta_reads_coverage_from_delivery_document():
@@ -237,7 +245,7 @@ def test_list_teams_does_not_rglob_event_files(
         yield from original(self, pattern)
 
     monkeypatch.setattr(Path, "rglob", wrapped)
-    teams = loader.list_teams(torneo="test-torneo")
+    teams = loader.list_teams(anio="2026", torneo="apertura")
     assert "home-team" in teams
     assert "away-team" in teams
 
@@ -280,6 +288,7 @@ def test_match_scope_does_not_rglob_all_event_files(
     assert scope == "match"
     assert own
     summary = loader.summarize_coverage(
+        anio="2026",
         equipo="home-team",
         torneo="apertura",
         partido="test_match_001",
