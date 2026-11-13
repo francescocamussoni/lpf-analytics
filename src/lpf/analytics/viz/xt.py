@@ -56,9 +56,10 @@ def plot_xt_surface(
 ) -> XTSurfaceResultDict:
     """Draw the 16×12 surface. Attack is to the right. Does not write a PNG.
 
-    ``anio`` labels the figure with the year, the same scope the other plots
-    take. The grid stays the frozen surface; this does not refit.
+    ``anio`` is accepted so the CLI can pass it. It does not select events
+    and is not drawn. The grid stays the loaded surface.
     """
+    del anio
     _reject_named(
         {
             "equipo": equipo,
@@ -114,14 +115,13 @@ def plot_xt_surface(
                 path_effects=[pe.withStroke(linewidth=2, foreground="black")],
             )
             label.set_gid("xt-cell")
-    footer_parts = [
-        LEAGUE_NAME,
-        format_matches_aggregated(surface.n_matches),
-        format_heatmap_grid(XT_BINS_X, XT_BINS_Y),
-    ]
-    if anio is not None:
-        footer_parts.insert(1, str(anio))
-    footer = "  ·  ".join(footer_parts)
+    footer = "  ·  ".join(
+        [
+            LEAGUE_NAME,
+            format_matches_aggregated(surface.n_matches),
+            format_heatmap_grid(XT_BINS_X, XT_BINS_Y),
+        ]
+    )
     fig.text(
         0.5,
         0.01,

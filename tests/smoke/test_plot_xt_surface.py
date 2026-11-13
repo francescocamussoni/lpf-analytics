@@ -76,11 +76,11 @@ def test_surface_labels_attack_right_and_does_not_refit(tmp_path, monkeypatch) -
         plt.close(result["figure"])
 
 
-def test_surface_accepts_anio_as_year_scope() -> None:
+def test_surface_accepts_anio_without_drawing_it() -> None:
     result = plot_xt_surface(_surface(), anio=2026)
     try:
         footer = " ".join(text.get_text() for text in result["figure"].texts)
-        assert "2026" in footer
+        assert "2026" not in footer
         assert "does not accept anio" not in footer
     finally:
         plt.close(result["figure"])
