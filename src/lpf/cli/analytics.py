@@ -691,7 +691,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             ctx,
             build_envelope(
                 command="analyze plus-minus-fit",
-                selectors={"anio": anio, "torneo": torneo, "random_state": random_state},
+                selectors={"torneo": torneo, "random_state": random_state},
                 result=_result(metrics),
                 output_path=output_path,
             ),

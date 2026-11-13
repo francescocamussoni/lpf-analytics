@@ -382,3 +382,64 @@ def test_analyze_shots_json_mixed_coverage_on_fixtures(
         "total": 4,
     }
     assert "coverage" not in payload["result"]
+
+
+def test_xt_surface_anio_is_not_rejected(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from smoke.test_plot_xt_surface import _surface
+
+    model_path = tmp_path / "surface.json"
+    model_path.write_text(json.dumps(_surface().to_dict()), encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            [
+                "--json",
+                "--data-dir",
+                str(tmp_path),
+                "analyze",
+                "xt-surface",
+                "--model",
+                str(model_path),
+                "--anio",
+                "2026",
+            ]
+        )
+    captured = capsys.readouterr()
+    assert excinfo.value.code == 0, captured.err
+    assert "does not accept anio" not in captured.err
+    payload = json.loads(captured.out)
+    assert payload["command"] == "analyze xt-surface"
+    assert payload["status"] == "ok"
+
+
+def test_plus_minus_fit_does_not_record_unused_anio(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def _fit(*, torneo: str | None = None, random_state: int = 42) -> tuple[object, dict[str, int]]:
+        assert torneo == "apertura"
+        assert random_state == 42
+        return object(), {"segments": 0}
+
+    monkeypatch.setattr("lpf.analytics.fit_plus_minus", _fit)
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            [
+                "--json",
+                "--data-dir",
+                str(tmp_path),
+                "analyze",
+                "plus-minus-fit",
+                "--anio",
+                "2026",
+                "--torneo",
+                "apertura",
+            ]
+        )
+    captured = capsys.readouterr()
+    assert excinfo.value.code == 0, captured.err
+    payload = json.loads(captured.out)
+    assert "anio" not in payload["selectors"]
+    assert payload["selectors"]["torneo"] == "apertura"

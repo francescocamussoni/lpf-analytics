@@ -76,6 +76,16 @@ def test_surface_labels_attack_right_and_does_not_refit(tmp_path, monkeypatch) -
         plt.close(result["figure"])
 
 
+def test_surface_accepts_anio_as_year_scope() -> None:
+    result = plot_xt_surface(_surface(), anio=2026)
+    try:
+        footer = " ".join(text.get_text() for text in result["figure"].texts)
+        assert "2026" in footer
+        assert "does not accept anio" not in footer
+    finally:
+        plt.close(result["figure"])
+
+
 def test_surface_rejects_club_selector() -> None:
     with pytest.raises(ValueError, match="scope"):
         plot_xt_surface(_surface(), equipo="home-fc")
