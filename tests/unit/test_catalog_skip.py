@@ -9,16 +9,15 @@ from unittest.mock import patch
 import pytest
 
 from lpf.scraping.capture.process import ProcessOutcome, is_match_fully_skippable, process_one_match
-from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.db import open_catalog, settings_relative
 from lpf.scraping.catalog.models import Coverage, MatchStatus
 from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.settings import build_settings
 from lpf.scraping.store.json_layout import (
     legacy_date_relative_artifact_paths,
-    relative_artifact_paths,
     write_match_artifacts,
-    write_perspective_artifacts,
+    write_perspective_events,
 )
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
@@ -30,7 +29,6 @@ MATCH_URL = (
 SEASON = "liga-test-2025"
 TEAM = "rosario-central"
 RIVAL = "platense"
-KICKOFF = "2025-03-10"
 _PLACEMENT = MatchPlacement("2025", "apertura", "fecha-10")
 
 
@@ -57,13 +55,9 @@ def logger(settings):
 
 
 def _seed_complete_perspective(catalog, settings, payload: dict) -> None:
-    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document
 
     kickoff = "2025-03-10"
-    raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = relative_artifact_paths(
-        settings, SEASON, TEAM, RIVAL, kickoff, MATCH_ID
-    )
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
@@ -75,16 +69,17 @@ def _seed_complete_perspective(catalog, settings, payload: dict) -> None:
         week="10",
     )
     delivery["storage_perspective"] = {"team_slug": TEAM, "rival_slug": RIVAL}
-    write_perspective_artifacts(
+    events_path = write_perspective_events(
         settings,
-        season_slug=SEASON,
+        anio=_PLACEMENT.anio,
+        torneo=_PLACEMENT.torneo,
         team_slug=TEAM,
         rival_slug=RIVAL,
-        kickoff_date=kickoff,
+        jornada=_PLACEMENT.jornada,
         source_match_id=MATCH_ID,
-        raw_payload=payload,
         delivery_document=delivery,
     )
+    events_relpath = settings_relative(settings, events_path).as_posix()
     catalog.ensure_tournament(
         source_tournament_id="comp-lp-2025",
         slug=SEASON,
@@ -115,16 +110,12 @@ def _seed_complete_perspective(catalog, settings, payload: dict) -> None:
         rival_slug=RIVAL,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256=raw_sha,
         event_count=len(delivery["events"]),
     )
     catalog.record_capture_success(
         source_match_id=MATCH_ID,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256=raw_sha,
         event_count=len(delivery["events"]),
     )
 
@@ -143,10 +134,11 @@ def test_not_skippable_when_perspective_row_missing_files(catalog, settings) -> 
 
     events_path = (
         settings.events_dir
-        / SEASON
+        / "2025"
+        / "apertura"
         / TEAM
         / RIVAL
-        / KICKOFF
+        / "fecha-10"
         / f"{MATCH_ID}.events.json"
     )
     events_path.unlink()
@@ -275,6 +267,22 @@ def test_reconcile_opens_gap_when_legacy_files_missing(catalog, settings) -> Non
     assert stats.gaps_opened == 1
     row = catalog.get_match(MATCH_ID)
     assert row["coverage"] == Coverage.MISSING.value
+
+
+def test_complete_when_events_file_exists_without_raw(catalog, settings):
+    events = settings.events_dir / "2025/apertura/rosario-central/platense/fecha-14/abc.events.json"
+    events.parent.mkdir(parents=True)
+    events.write_text("{}", encoding="utf-8")
+    rel = events.relative_to(settings.data_dir).as_posix()
+    catalog.record_perspective_success(
+        source_match_id="abc",
+        team_slug="rosario-central",
+        rival_slug="platense",
+        coverage=Coverage.COMPLETE,
+        events_path=rel,
+        event_count=1,
+    )
+    assert catalog.is_perspective_skippable("abc", "rosario-central", "platense")
 
 
 def test_catalog_thread_safe_from_worker_pool(catalog) -> None:

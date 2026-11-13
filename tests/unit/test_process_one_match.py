@@ -10,7 +10,6 @@ from lpf.scraping.catalog.db import open_catalog
 from lpf.scraping.catalog.models import Coverage, MatchStatus, RunStatus
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.settings import build_settings
-from lpf.scraping.store.json_layout import perspective_artifacts_exist
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
 MATCH_URL = (
@@ -21,7 +20,18 @@ MATCH_ID = "4z5dp6mexzfv93ifk6viw7z84"
 SEASON = "argentina-liga-profesional"
 TEAM = "rosario-central"
 RIVAL = "platense"
-KICKOFF = "2025-03-10"
+
+
+def _events_file(settings, team: str, rival: str) -> Path:
+    return (
+        settings.events_dir
+        / "2025"
+        / "apertura"
+        / team
+        / rival
+        / "fecha-10"
+        / f"{MATCH_ID}.events.json"
+    )
 
 
 def _run_with_fixture(
@@ -60,11 +70,13 @@ def test_process_one_match_writes_perspective_artifacts_and_catalog(
     assert row is not None
     assert row["coverage"] == Coverage.COMPLETE.value
     assert row["event_count"] == 3
-    assert row["events_path"] and row["raw_path"]
+    assert row["events_path"] == _events_file(settings, TEAM, RIVAL).relative_to(
+        settings.data_dir
+    ).as_posix()
+    assert row["raw_path"] is None
 
-    assert perspective_artifacts_exist(
-        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
-    )
+    assert _events_file(settings, TEAM, RIVAL).is_file()
+    assert list(settings.data_dir.rglob("*.matchevent.json")) == []
     perspective = catalog.get_perspective(MATCH_ID, TEAM, RIVAL)
     assert perspective is not None
     assert perspective["coverage"] == Coverage.COMPLETE.value
@@ -79,12 +91,8 @@ def test_process_one_match_writes_both_perspectives_when_both_teams_filtered(
     )
 
     assert result.outcome == ProcessOutcome.OK
-    assert perspective_artifacts_exist(
-        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
-    )
-    assert perspective_artifacts_exist(
-        settings, SEASON, RIVAL, TEAM, KICKOFF, MATCH_ID
-    )
+    assert _events_file(settings, TEAM, RIVAL).is_file()
+    assert _events_file(settings, RIVAL, TEAM).is_file()
     assert catalog.get_perspective(MATCH_ID, TEAM, RIVAL) is not None
     assert catalog.get_perspective(MATCH_ID, RIVAL, TEAM) is not None
     catalog.close()
@@ -154,8 +162,6 @@ def test_process_one_match_skips_when_complete(tmp_path: Path) -> None:
 
 
 def test_process_one_match_writes_catalog_official_scores(tmp_path: Path) -> None:
-    from lpf.scraping.store.json_layout import match_artifact_paths
-
     settings = build_settings(data_dir=tmp_path, team_filter=[TEAM])
     catalog = open_catalog(settings)
     run = catalog.start_run(workers=1)
@@ -172,10 +178,7 @@ def test_process_one_match_writes_catalog_official_scores(tmp_path: Path) -> Non
         score_away=1,
     )
     assert result.outcome == ProcessOutcome.OK
-    events_path, _ = match_artifact_paths(
-        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
-    )
-    delivery = json.loads(events_path.read_text(encoding="utf-8"))
+    delivery = json.loads(_events_file(settings, TEAM, RIVAL).read_text(encoding="utf-8"))
     assert delivery["score_home"] == 2
     assert delivery["score_away"] == 1
     catalog.close()

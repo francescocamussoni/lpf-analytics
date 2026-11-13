@@ -407,20 +407,18 @@ class Catalog:
         ).fetchone()
         return dict(row) if row else None
 
-    def _artifact_paths_exist(self, events_path: str | None, raw_path: str | None) -> bool:
-        if not events_path or not raw_path:
+    def _artifact_paths_exist(self, events_path: str | None) -> bool:
+        if not events_path:
             return False
-        return (self.settings.data_dir / events_path).is_file() and (
-            self.settings.data_dir / raw_path
-        ).is_file()
+        return (self.settings.data_dir / events_path).is_file()
 
     @_locked_db
     def is_skippable(self, source_match_id: str) -> bool:
-        """True when catalog says complete and both JSON artifacts exist on disk."""
+        """True when catalog says complete and the events JSON exists on disk."""
         row = self.get_match(source_match_id)
         if not row or row.get("coverage") != Coverage.COMPLETE.value:
             return False
-        return self._artifact_paths_exist(row.get("events_path"), row.get("raw_path"))
+        return self._artifact_paths_exist(row.get("events_path"))
 
     @_locked_db
     def list_finished_match_ids(
@@ -522,7 +520,7 @@ class Catalog:
         ).fetchall()
         for row in complete_rows:
             data = dict(row)
-            if self._artifact_paths_exist(data.get("events_path"), data.get("raw_path")):
+            if self._artifact_paths_exist(data.get("events_path")):
                 continue
             self._conn.execute(
                 """
@@ -554,7 +552,7 @@ class Catalog:
         ).fetchall()
         for row in perspective_rows:
             data = dict(row)
-            if self._artifact_paths_exist(data.get("events_path"), data.get("raw_path")):
+            if self._artifact_paths_exist(data.get("events_path")):
                 continue
             self._conn.execute(
                 """
@@ -616,7 +614,7 @@ class Catalog:
             raw_path = str(data.get("raw_path") or "")
             if not _is_legacy_relative_artifact_path(events_path):
                 continue
-            if not self._artifact_paths_exist(events_path, raw_path):
+            if not self._artifact_paths_exist(events_path):
                 continue
 
             inferred = _infer_legacy_perspective(data)
@@ -677,7 +675,7 @@ class Catalog:
         events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
             self.settings, season_slug, kickoff_date, source_match_id
         )
-        if not self._artifact_paths_exist(events_relpath, raw_relpath):
+        if not self._artifact_paths_exist(events_relpath):
             return
 
         row = self.get_match(source_match_id)
@@ -808,7 +806,7 @@ class Catalog:
             raw_relpath = events_relpath.replace(
                 "events/", "raw/"
             ).replace(".events.json", ".matchevent.json")
-        if not self._artifact_paths_exist(events_relpath, raw_relpath):
+        if not self._artifact_paths_exist(events_relpath):
             return
         if self.is_perspective_skippable(source_match_id, team_slug, rival_slug):
             return
@@ -992,7 +990,7 @@ class Catalog:
         row = self.get_perspective(source_match_id, team_slug, rival_slug)
         if not row or row.get("coverage") != Coverage.COMPLETE.value:
             return False
-        return self._artifact_paths_exist(row.get("events_path"), row.get("raw_path"))
+        return self._artifact_paths_exist(row.get("events_path"))
 
     @_locked_db
     def record_perspective_success(
@@ -1003,17 +1001,17 @@ class Catalog:
         rival_slug: str,
         coverage: Coverage,
         events_path: str,
-        raw_path: str,
-        raw_sha256: str,
         event_count: int,
+        raw_path: str | None = None,
+        raw_sha256: str | None = None,
         quality_flags: list[str] | None = None,
     ) -> None:
         if coverage != Coverage.COMPLETE:
             raise ValueError("record_perspective_success solo acepta coverage=complete")
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
-        if not (self.settings.data_dir / raw_path).is_file():
-            raise FileNotFoundError(f"Falta raw_path: {raw_path}")
+        # raw_path / raw_sha256 stay in the schema and are always stored as NULL.
+        _ = raw_path, raw_sha256
 
         flags_json = json.dumps(quality_flags or [], ensure_ascii=False)
         self._conn.execute(
@@ -1040,8 +1038,8 @@ class Catalog:
                 rival_slug,
                 coverage.value,
                 events_path,
-                raw_path,
-                raw_sha256,
+                None,
+                None,
                 event_count,
                 _iso(_utc_now()),
                 flags_json,
@@ -1159,17 +1157,17 @@ class Catalog:
         source_match_id: str,
         coverage: Coverage,
         events_path: str,
-        raw_path: str,
-        raw_sha256: str,
         event_count: int,
+        raw_path: str | None = None,
+        raw_sha256: str | None = None,
         quality_flags: list[str] | None = None,
     ) -> None:
         if coverage != Coverage.COMPLETE:
             raise ValueError("record_capture_success solo acepta coverage=complete")
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
-        if not (self.settings.data_dir / raw_path).is_file():
-            raise FileNotFoundError(f"Falta raw_path: {raw_path}")
+        # raw_path / raw_sha256 stay in the schema and are always stored as NULL.
+        _ = raw_path, raw_sha256
 
         flags_json = json.dumps(quality_flags or [], ensure_ascii=False)
         self._conn.execute(
@@ -1189,8 +1187,8 @@ class Catalog:
             (
                 coverage.value,
                 events_path,
-                raw_path,
-                raw_sha256,
+                None,
+                None,
                 event_count,
                 _iso(_utc_now()),
                 flags_json,

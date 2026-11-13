@@ -17,7 +17,7 @@ from lpf.scraping.capture.matchevent import (
     MatcheventNotFoundError,
     capture_matchevent_payload,
 )
-from lpf.scraping.catalog.db import Catalog
+from lpf.scraping.catalog.db import Catalog, settings_relative
 from lpf.scraping.catalog.models import Coverage, MatchStatus, RunCounters
 from lpf.scraping.domain.names import (
     TeamSlugRegistry,
@@ -25,6 +25,7 @@ from lpf.scraping.domain.names import (
 )
 from lpf.scraping.domain.perspectives import perspectives_for_match
 from lpf.scraping.domain.stage import (
+    MatchPlacement,
     StageClassificationError,
     placement_from_match_info,
 )
@@ -40,11 +41,9 @@ from lpf.scraping.normalize.quality import compute_quality_flags
 from lpf.scraping.settings import Settings
 from lpf.scraping.store.json_layout import (
     CompleteFileExistsError,
-    copy_perspective_artifacts,
-    match_artifact_paths,
+    copy_perspective_events,
     perspective_artifacts_exist,
-    relative_artifact_paths,
-    write_perspective_artifacts,
+    write_perspective_events,
 )
 
 
@@ -352,6 +351,24 @@ def _sort_pending_materialization(
     return copies + writes
 
 
+def _placement_from_perspective_file(
+    catalog: Catalog,
+    settings: Settings,
+    source_match_id: str,
+    team_slug: str,
+    rival_slug: str,
+) -> MatchPlacement:
+    row = catalog.get_perspective(source_match_id, team_slug, rival_slug)
+    rel = str((row or {}).get("events_path") or "")
+    path = settings.data_dir / rel if rel else None
+    if path is None or not path.is_file():
+        raise FileNotFoundError(
+            f"Falta events fuente {team_slug}/{rival_slug} para {source_match_id}"
+        )
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    return MatchPlacement(str(doc["anio"]), str(doc["torneo"]), str(doc["jornada"]))
+
+
 def _metadata_from_mirror_perspective(
     catalog: Catalog,
     source_match_id: str,
@@ -405,25 +422,25 @@ def _materialize_perspectives(
     succeeded: list[tuple[str, str]] = []
 
     for team_slug, rival_slug in _sort_pending_materialization(pending, sources):
-        events_relpath, raw_relpath = relative_artifact_paths(
-            settings,
-            season_slug,
-            team_slug,
-            rival_slug,
-            kickoff_date,
-            source_match_id,
-        )
         mirror_team, mirror_rival = rival_slug, team_slug
         used_copy = False
-        perspective_raw_sha = raw_sha
         perspective_event_count = len(raw_events)
+        events_abs = None
 
         if (mirror_team, mirror_rival) in sources:
             try:
-                copy_perspective_artifacts(
+                mirror_placement = _placement_from_perspective_file(
+                    catalog,
                     settings,
-                    season_slug=season_slug,
-                    kickoff_date=kickoff_date,
+                    source_match_id,
+                    mirror_team,
+                    mirror_rival,
+                )
+                events_abs = copy_perspective_events(
+                    settings,
+                    anio=mirror_placement.anio,
+                    torneo=mirror_placement.torneo,
+                    jornada=mirror_placement.jornada,
                     source_match_id=source_match_id,
                     from_team=mirror_team,
                     from_rival=mirror_rival,
@@ -432,7 +449,7 @@ def _materialize_perspectives(
                     allow_overwrite=False,
                 )
                 used_copy = True
-                perspective_raw_sha, perspective_event_count = _metadata_from_mirror_perspective(
+                _, perspective_event_count = _metadata_from_mirror_perspective(
                     catalog,
                     source_match_id,
                     mirror_team,
@@ -498,14 +515,14 @@ def _materialize_perspectives(
                 "rival_slug": rival_slug,
             }
             try:
-                write_perspective_artifacts(
+                events_abs = write_perspective_events(
                     settings,
-                    season_slug=season_slug,
+                    anio=placement.anio,
+                    torneo=placement.torneo,
                     team_slug=team_slug,
                     rival_slug=rival_slug,
-                    kickoff_date=kickoff_date,
+                    jornada=placement.jornada,
                     source_match_id=source_match_id,
-                    raw_payload=payload,
                     delivery_document=delivery,
                     allow_overwrite=False,
                 )
@@ -527,25 +544,11 @@ def _materialize_perspectives(
             failures.append((team_slug, rival_slug))
             continue
 
-        if not perspective_artifacts_exist(
-            settings,
-            season_slug,
-            team_slug,
-            rival_slug,
-            kickoff_date,
-            source_match_id,
-        ):
+        if events_abs is None or not events_abs.is_file():
             failures.append((team_slug, rival_slug))
             continue
 
-        events_abs, _ = match_artifact_paths(
-            settings,
-            season_slug,
-            team_slug,
-            rival_slug,
-            kickoff_date,
-            source_match_id,
-        )
+        events_relpath = settings_relative(settings, events_abs).as_posix()
         patch_delivery_official_scores(events_abs, score_home, score_away)
 
         catalog.upsert_perspective_stub(
@@ -559,8 +562,6 @@ def _materialize_perspectives(
             rival_slug=rival_slug,
             coverage=Coverage.COMPLETE,
             events_path=events_relpath,
-            raw_path=raw_relpath,
-            raw_sha256=perspective_raw_sha,
             event_count=perspective_event_count,
             quality_flags=quality_flags,
         )
@@ -569,7 +570,6 @@ def _materialize_perspectives(
         sources.add((team_slug, rival_slug))
         if first_events_path is None:
             first_events_path = events_relpath
-            first_raw_path = raw_relpath
 
         action = "COPY" if used_copy else "OK"
         logger.info(
@@ -864,7 +864,7 @@ def process_one_match(
         else:
             quality_flags = list(quality_flags_raw or [])
 
-        written, first_events_path, first_raw_path, failures, succeeded = (
+        written, first_events_path, _first_raw_path, failures, succeeded = (
             _materialize_perspectives(
             catalog,
             settings,
@@ -915,15 +915,13 @@ def process_one_match(
                 message="Todas las perspectivas ya existían",
                 perspective_stats=copy_stats,
             )
-        if first_events_path and first_raw_path and is_match_fully_skippable(
+        if first_events_path and is_match_fully_skippable(
             catalog, provisional_id, team_filter=effective_filter
         ):
             catalog.record_capture_success(
                 source_match_id=provisional_id,
                 coverage=Coverage.COMPLETE,
                 events_path=first_events_path,
-                raw_path=first_raw_path,
-                raw_sha256=raw_sha,
                 event_count=event_count,
                 quality_flags=quality_flags,
             )
@@ -1070,7 +1068,7 @@ def process_one_match(
     )
 
     materialize_payload = payload if (needs_fetch or payload_override is not None) else None
-    written, first_events_path, first_raw_path, failures, succeeded = (
+    written, first_events_path, _first_raw_path, failures, succeeded = (
         _materialize_perspectives(
         catalog,
         settings,
@@ -1121,15 +1119,13 @@ def process_one_match(
             perspective_stats=ok_stats,
         )
 
-    if first_events_path and first_raw_path and is_match_fully_skippable(
+    if first_events_path and is_match_fully_skippable(
         catalog, resolved_id, team_filter=effective_filter
     ):
         catalog.record_capture_success(
             source_match_id=resolved_id,
             coverage=Coverage.COMPLETE,
             events_path=first_events_path,
-            raw_path=first_raw_path,
-            raw_sha256=raw_sha,
             event_count=len(raw_events),
             quality_flags=quality_flags,
         )

@@ -13,17 +13,16 @@ from lpf.scraping.capture.process import (
     match_capture_needs_fetch,
     process_one_match,
 )
-from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.catalog.db import open_catalog, settings_relative
 from lpf.scraping.catalog.models import Coverage, MatchStatus
 from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.logutil import RunLogger
-from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+from lpf.scraping.normalize.events import build_delivery_document
 from lpf.scraping.settings import build_settings
 from lpf.scraping.store.json_layout import (
-    copy_perspective_artifacts,
-    perspective_artifacts_exist,
-    relative_artifact_paths,
+    copy_perspective_events,
     write_perspective_artifacts,
+    write_perspective_events,
 )
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
@@ -83,17 +82,25 @@ def _seed_match(catalog, *, home_slug: str = TEAM, away_slug: str = RIVAL) -> No
     )
 
 
+def _events_file(settings, team_slug: str, rival_slug: str) -> Path:
+    return (
+        settings.events_dir
+        / _PLACEMENT.anio
+        / _PLACEMENT.torneo
+        / team_slug
+        / rival_slug
+        / _PLACEMENT.jornada
+        / f"{MATCH_ID}.events.json"
+    )
+
+
 def _write_perspective(
     settings,
     catalog,
     payload: dict,
     team_slug: str,
     rival_slug: str,
-) -> tuple[str, str]:
-    raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = relative_artifact_paths(
-        settings, SEASON, team_slug, rival_slug, KICKOFF, MATCH_ID
-    )
+) -> str:
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
@@ -108,16 +115,17 @@ def _write_perspective(
         "team_slug": team_slug,
         "rival_slug": rival_slug,
     }
-    write_perspective_artifacts(
+    events_path = write_perspective_events(
         settings,
-        season_slug=SEASON,
+        anio=_PLACEMENT.anio,
+        torneo=_PLACEMENT.torneo,
         team_slug=team_slug,
         rival_slug=rival_slug,
-        kickoff_date=KICKOFF,
+        jornada=_PLACEMENT.jornada,
         source_match_id=MATCH_ID,
-        raw_payload=payload,
         delivery_document=delivery,
     )
+    events_relpath = settings_relative(settings, events_path).as_posix()
     catalog.upsert_perspective_stub(
         source_match_id=MATCH_ID,
         team_slug=team_slug,
@@ -129,22 +137,21 @@ def _write_perspective(
         rival_slug=rival_slug,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256=raw_sha,
         event_count=len(delivery["events"]),
     )
-    return events_relpath, raw_relpath
+    return events_relpath
 
 
-def test_copy_perspective_artifacts_updates_delivery_paths(
+def test_copy_perspective_events_rewrites_storage_perspective(
     settings, catalog, payload
 ) -> None:
     _write_perspective(settings, catalog, payload, TEAM, RIVAL)
 
-    copy_perspective_artifacts(
+    copy_perspective_events(
         settings,
-        season_slug=SEASON,
-        kickoff_date=KICKOFF,
+        anio=_PLACEMENT.anio,
+        torneo=_PLACEMENT.torneo,
+        jornada=_PLACEMENT.jornada,
         source_match_id=MATCH_ID,
         from_team=TEAM,
         from_rival=RIVAL,
@@ -152,25 +159,9 @@ def test_copy_perspective_artifacts_updates_delivery_paths(
         to_rival=TEAM,
     )
 
-    assert perspective_artifacts_exist(
-        settings, SEASON, RIVAL, TEAM, KICKOFF, MATCH_ID
-    )
-    events_path = (
-        settings.events_dir
-        / SEASON
-        / RIVAL
-        / TEAM
-        / KICKOFF
-        / f"{MATCH_ID}.events.json"
-    )
-    raw_path = (
-        settings.raw_dir
-        / SEASON
-        / RIVAL
-        / TEAM
-        / KICKOFF
-        / f"{MATCH_ID}.matchevent.json"
-    )
+    events_path = _events_file(settings, RIVAL, TEAM)
+    assert events_path.is_file()
+    assert not events_path.with_name(f"{MATCH_ID}.matchevent.json").exists()
     doc = json.loads(events_path.read_text(encoding="utf-8"))
     assert "raw_relpath" not in doc["provenance"]
     assert "raw_sha256" not in doc["provenance"]
@@ -178,14 +169,6 @@ def test_copy_perspective_artifacts_updates_delivery_paths(
         "team_slug": RIVAL,
         "rival_slug": TEAM,
     }
-    assert raw_path.read_bytes() == (
-        settings.raw_dir
-        / SEASON
-        / TEAM
-        / RIVAL
-        / KICKOFF
-        / f"{MATCH_ID}.matchevent.json"
-    ).read_bytes()
 
 
 def test_dual_perspective_without_team_filter_writes_mirror(
@@ -200,17 +183,15 @@ def test_dual_perspective_without_team_filter_writes_mirror(
     )
 
     assert result.outcome == ProcessOutcome.OK
-    assert perspective_artifacts_exist(
-        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
-    )
-    assert perspective_artifacts_exist(
-        settings, SEASON, RIVAL, TEAM, KICKOFF, MATCH_ID
-    )
+    assert _events_file(settings, TEAM, RIVAL).is_file()
+    assert _events_file(settings, RIVAL, TEAM).is_file()
+    assert list(settings.data_dir.rglob("*.matchevent.json")) == []
 
     primary = catalog.get_perspective(MATCH_ID, TEAM, RIVAL)
     mirror = catalog.get_perspective(MATCH_ID, RIVAL, TEAM)
     assert primary is not None and mirror is not None
     assert primary["raw_sha256"] == mirror["raw_sha256"]
+    assert primary["raw_path"] is None
 
 
 def test_partial_mirror_completed_via_copy_without_refetch(
@@ -233,18 +214,12 @@ def test_partial_mirror_completed_via_copy_without_refetch(
 
     mock_capture.assert_not_called()
     assert result.outcome == ProcessOutcome.OK
-    assert perspective_artifacts_exist(
-        settings, SEASON, RIVAL, TEAM, KICKOFF, MATCH_ID
-    )
+    assert _events_file(settings, RIVAL, TEAM).is_file()
 
 
 def test_reconcile_imports_orphan_perspective_files(
     settings, catalog, payload
 ) -> None:
-    raw_sha = sha256_json(payload)
-    _events_relpath, raw_relpath = relative_artifact_paths(
-        settings, SEASON, TEAM, RIVAL, KICKOFF, MATCH_ID
-    )
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,

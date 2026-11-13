@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from lpf.core.paths import canonical_events_path
 from lpf.scraping.catalog.db import settings_relative
 from lpf.scraping.settings import Settings
 
@@ -214,6 +215,94 @@ def is_perspective_layout(relative_parts: tuple[str, ...]) -> bool:
         and not _is_date_segment(relative_parts[1])
         and _is_date_segment(relative_parts[3])
     )
+
+
+def write_perspective_events(
+    settings: Settings,
+    *,
+    anio: str,
+    torneo: str,
+    team_slug: str,
+    rival_slug: str,
+    jornada: str,
+    source_match_id: str,
+    delivery_document: dict[str, Any],
+    allow_overwrite: bool = False,
+) -> Path:
+    """Persist one perspective ``.events.json`` under the year/torneo/jornada tree."""
+    events_path = canonical_events_path(
+        settings.data_dir,
+        anio,
+        torneo,
+        team_slug,
+        rival_slug,
+        jornada,
+        source_match_id,
+    )
+    if (
+        not allow_overwrite
+        and delivery_document.get("coverage") == "complete"
+        and events_path.is_file()
+    ):
+        raise CompleteFileExistsError(
+            f"Ya existe entrega complete para {source_match_id} "
+            f"en {anio}/{torneo}/{team_slug}/{rival_slug}/{jornada}"
+        )
+    _write_json(events_path, delivery_document)
+    return events_path
+
+
+def copy_perspective_events(
+    settings: Settings,
+    *,
+    anio: str,
+    torneo: str,
+    jornada: str,
+    source_match_id: str,
+    from_team: str,
+    from_rival: str,
+    to_team: str,
+    to_rival: str,
+    allow_overwrite: bool = False,
+) -> Path:
+    """Copy one ``.events.json`` and rewrite ``storage_perspective`` for the target club."""
+    src = canonical_events_path(
+        settings.data_dir,
+        anio,
+        torneo,
+        from_team,
+        from_rival,
+        jornada,
+        source_match_id,
+    )
+    dst = canonical_events_path(
+        settings.data_dir,
+        anio,
+        torneo,
+        to_team,
+        to_rival,
+        jornada,
+        source_match_id,
+    )
+    if not src.is_file():
+        raise FileNotFoundError(
+            f"Falta events fuente en {anio}/{torneo}/{from_team}/{from_rival}/{jornada} "
+            f"para {source_match_id}"
+        )
+    if not allow_overwrite and dst.is_file():
+        existing = json.loads(dst.read_text(encoding="utf-8"))
+        if existing.get("coverage") == "complete":
+            raise CompleteFileExistsError(
+                f"Ya existe entrega complete para {source_match_id} "
+                f"en {anio}/{torneo}/{to_team}/{to_rival}/{jornada}"
+            )
+    delivery = json.loads(src.read_text(encoding="utf-8"))
+    delivery["storage_perspective"] = {
+        "team_slug": to_team,
+        "rival_slug": to_rival,
+    }
+    _write_json(dst, delivery)
+    return dst
 
 
 def copy_perspective_artifacts(
