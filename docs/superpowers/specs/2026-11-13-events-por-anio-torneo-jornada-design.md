@@ -108,6 +108,41 @@ Los comandos de un equipo (`shots`, `radar`, heatmap sin rival) siguen la tabla 
 
 Analítica solo camina el árbol nuevo. No lee `events/liga-profesional-argentina-{año}/…`.
 
+## API de analítica y dibujo
+
+El refactor incluye las funciones públicas de `lpf.analytics`, no solo los flags de la CLI. La CLI les reenvía los mismos argumentos.
+
+Hoy un cruce se pide así:
+
+```python
+plot_pass_map_player(
+    "san-lorenzo",
+    torneo="liga-profesional-argentina-2025",
+    rival="deportivo-riestra",
+    fecha="2025-04-20",
+    jugador="...",
+)
+```
+
+Pasa a esto:
+
+```python
+plot_pass_map_player(
+    "san-lorenzo",
+    anio=2025,
+    torneo="apertura",
+    rival="deportivo-riestra",
+    fecha="fecha-14",
+    jugador="...",
+)
+```
+
+`torneo` deja de ser el slug del sitio. Vale `apertura` o `clausura`, y exige `anio`. `fecha` deja de ser el día: es `fecha-14`, `octavos`, `cuartos`, `semifinal` o `final`. Sin `fecha`, si hay un solo partido de fase regular contra ese rival, se usa ese. Las mismas reglas de error de la sección Selectores valen en Python.
+
+Entran `analyze_*` y `plot_*` que hoy reciben `torneo` o `fecha` para elegir partidos: tiros, pases, radar, mapas de tiros, mapa de pases, red de pases, heatmaps y las variantes de xT. Un análisis de equipo sigue la cascada: sin `anio` entra todo, con `anio` entran los dos torneos, con `anio` y `torneo` entra ese torneo con las eliminatorias.
+
+El código que dibuja la cancha, los colores y las formas queda igual. Esas funciones reciben eventos que ya se cargaron y no buscan carpetas. Si un título muestra el día del partido, pasa a mostrar la jornada (`fecha 14`, `octavos`). `kickoff_date` sigue dentro del JSON y no se usa para encontrar el archivo.
+
 ## Datos que ya están en disco
 
 Hay 2010 pares de 2025 y 2026 en el layout viejo, dos por partido (una carpeta por club). El `.events.json` viejo no tiene `stage.name` ni `week`. El `.matchevent.json` sí.
