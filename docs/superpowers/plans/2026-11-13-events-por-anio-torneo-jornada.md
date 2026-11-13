@@ -13,7 +13,7 @@
 - Ruta: `events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json`
 - Dos copias por partido, una por club. El contenido de eventos es el mismo. Cambia `storage_perspective`.
 - No se escribe `{match_id}.matchevent.json` en capturas nuevas.
-- `players/` y `crests/` siguen por año. `raw/squads/` no se toca ni se borra.
+- `players/` y `crests/` siguen por año. `lpf scrape squads` escribe solo `players/players_{año}.json`. `lpf scrape birthdays` no escribe `raw/squads/club/`. Los escudos leen `players/players_{año}.json`. `lpf scrape migrate` borra `data/raw/squads/` aunque algún partido quede sin mover.
 - `año` sale de `tournamentCalendar.name`.
 - Prefijo `Apertura` o `1st Phase` → carpeta `apertura`. Prefijo `Clausura` o `2nd Phase` → carpeta `clausura`.
 - Sin sufijo y con `week` numérico → `fecha-NN` (dos dígitos). `8th Finals` → `octavos`. `Quarter-finals` → `cuartos`. `Semi-finals` → `semifinal`. `Final` → `final`.
@@ -45,6 +45,7 @@
 - Modify `src/lpf/analytics/__init__.py` y los `analyze_*` / `viz/*` que hoy reciben `torneo` + día — pasan `anio`, `torneo`, `fecha` de jornada al loader. El dibujo no cambia.
 - Modify `src/lpf/cli/analytics.py` — mismos flags que scrape.
 - Modify `docs/storage-layout.md` y `docs/cli.md`.
+- Modify `src/lpf/scraping/store/players_layout.py`, `src/lpf/scraping/capture/birthdays.py` y `src/lpf/scraping/capture/crests.py`. No queda una segunda copia del plantel bajo `raw/`.
 - Tests nuevos: `tests/unit/test_stage_classification.py`, `tests/unit/test_migrate_layout.py`. Los fixtures `tests/fixtures/events/**/YYYY-MM-DD/` pasan al árbol nuevo.
 
 ---
@@ -899,7 +900,7 @@ git commit -m "Use year and tournament flags in analyze commands."
 
 **Interfaces:**
 - Consumes: `placement_from_match_info`, `canonical_events_path`, `build_delivery_document`
-- Produces: `migrate_data_root(data_root: Path) -> MigrateReport` con `moved: int`, `skipped_existing: int`, `failed: list[tuple[str, str]]` (id, stage_name o mensaje). Comando `lpf scrape migrate`. No abre Scoresway. No toca `raw/squads/`.
+- Produces: `migrate_data_root(data_root: Path) -> MigrateReport` con `moved: int`, `skipped_existing: int`, `failed: list[tuple[str, str]]` (id, stage_name o mensaje). Comando `lpf scrape migrate`. No abre Scoresway. Al final borra `data_root / "raw" / "squads"` entero. Un matchevent de un partido que quedó en `failed` no se borra.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -979,6 +980,16 @@ def test_migrate_skips_rewrite_when_new_file_is_complete(tmp_path: Path):
     assert json.loads(dest.read_text())["events"] == [1]
     assert not old_events.exists() and not old_raw.exists()
     assert report.skipped_existing == 1
+
+
+def test_migrate_deletes_raw_squads_even_if_a_match_fails(tmp_path: Path):
+    squads = tmp_path / "raw" / "squads"
+    squads.mkdir(parents=True)
+    (squads / "players_2025.json").write_text("{}", encoding="utf-8")
+    (squads / "club").mkdir()
+    report = migrate_data_root(tmp_path)
+    assert not squads.exists()
+    assert report.moved == 0
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -988,7 +999,7 @@ Expected: FAIL con `ImportError`.
 
 - [ ] **Step 3: Write minimal implementation**
 
-Recorrer `data_root / "events" / "liga-profesional-argentina-*" / equipo / rival / YYYY-MM-DD / *.events.json`. El matchevent hermano es la misma ruta relativa bajo `raw/` con sufijo `.matchevent.json`. Ignorar cualquier path bajo `raw/squads`.
+Recorrer `data_root / "events" / "liga-profesional-argentina-*" / equipo / rival / YYYY-MM-DD / *.events.json`. El matchevent hermano es la misma ruta relativa bajo `raw/` con sufijo `.matchevent.json`. No recorrer `raw/squads` como si fueran partidos. Al terminar el recorrido, borrar `data_root / "raw" / "squads"` con `shutil.rmtree` si existe.
 
 Si el destino de `placement_from_match_info` ya existe y su JSON tiene `coverage == "complete"`, no reescribirlo, borrar el par viejo, sumar `skipped_existing`. Si no, construir el delivery con `build_delivery_document` desde el matchevent, escribir el destino, y solo entonces borrar el par viejo. Si falta el matchevent o `placement_from_match_info` lanza, append a `failed` y no borrar. Actualizar `catalog.sqlite` cuando exista: `events_path` del `source_match_id` y de la perspectiva `(team, rival)` pasa a la ruta nueva relativa; `raw_path` queda `NULL`.
 
@@ -1017,6 +1028,75 @@ No correr `lpf scrape migrate` sobre `data/` en esta tarea.
 
 ---
 
+### Task 9b: No escribir raw/squads
+
+**Files:**
+- Modify: `src/lpf/scraping/store/players_layout.py`
+- Modify: `src/lpf/scraping/capture/birthdays.py`
+- Modify: `src/lpf/scraping/capture/crests.py`
+- Test: `tests/unit/test_players_layout.py` (crear si no existe)
+
+**Interfaces:**
+- Consumes: `players_file` de `lpf.core.paths`
+- Produces: `persist_squads_year` escribe solo `players/players_{año}.json`. `persist_birthdays_year` sigue enriqueciendo ese archivo. `persist_club_squad_raw` se elimina. `load_local_squads` lee solo `players_file`.
+
+- [ ] **Step 1: Write the failing test**
+
+```python
+import json
+from pathlib import Path
+
+from lpf.scraping.store.players_layout import persist_squads_year
+
+
+def test_persist_squads_does_not_write_raw(tmp_path: Path):
+    payload = {"squad": [{"contestantId": "abc", "person": [{"id": "1", "type": "player"}]}]}
+    status = persist_squads_year(tmp_path, 2025, payload)
+    assert status == "written"
+    assert (tmp_path / "players" / "players_2025.json").is_file()
+    assert not (tmp_path / "raw").exists()
+```
+
+Si `_require_squads` exige más campos, usar un payload que los tests de squads ya aceptan en `tests/unit`. El assert que importa es que `raw/` no se crea.
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `python -m pytest tests/unit/test_players_layout.py::test_persist_squads_does_not_write_raw -v`
+Expected: FAIL porque `persist_squads_year` escribe `raw/squads/players_2025.json`.
+
+- [ ] **Step 3: Write minimal implementation**
+
+En `persist_squads_year`, borrar el bloque que calcula `raw_path` y llama `_atomic_write_text` sobre `raw/squads/players_{year}.json`. Dejar la escritura de `players_file`.
+
+Borrar `persist_club_squad_raw`. En `birthdays.py`, borrar la llamada y el import. Las fechas siguen yendo a `players/players_{año}.json` por `persist_birthdays_year`.
+
+En `load_local_squads`, dejar una sola ruta:
+
+```python
+def load_local_squads(data_root: Path, year: int) -> dict[str, Any] | None:
+    path = players_file(data_root, year)
+    if not path.is_file():
+        return None
+    try:
+        return parse_squads_payload(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `python -m pytest tests/unit/test_players_layout.py tests/unit/test_birthdays_capture.py tests/unit/test_migrate_layout.py -v`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/lpf/scraping/store/players_layout.py src/lpf/scraping/capture/birthdays.py src/lpf/scraping/capture/crests.py tests/unit/test_players_layout.py
+git commit -m "Stop writing a second copy of squads under raw."
+```
+
+---
+
 ### Task 10: Documentación
 
 **Files:**
@@ -1039,7 +1119,7 @@ En `docs/storage-layout.md`, reemplazar el patrón canónico por:
 events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json
 ```
 
-Sacar la fila del matchevent por partido. Dejar `raw/squads/`. Decir que analítica no lee el árbol `liga-profesional-argentina-{año}`.
+Sacar la fila del matchevent por partido y la de `raw/squads/`. El plantel queda documentado solo en `players/players_{año}.json`. Decir que analítica no lee el árbol `liga-profesional-argentina-{año}`.
 
 En `docs/cli.md`, reemplazar la tabla de selectores: `--anio` es el año, `--torneo` es `apertura` o `clausura` y exige `--anio`, `--fecha` es `fecha-05` u `octavos` / `cuartos` / `semifinal` / `final`. Actualizar los ejemplos de `shot-map`, `pass-map`, `pass-network` y `pass-heatmap` a `--anio 2025 --torneo apertura --equipo rosario-central --rival river-plate`. Donde el ejemplo no necesita fecha porque el cruce de fase regular es único, omitir `--fecha`.
 
@@ -1115,7 +1195,7 @@ Expected: termina en 0 y no pide `--fecha`. Si una carpeta no coincide, parar. N
 lpf scrape migrate
 ```
 
-Expected: `failed=0`. Los `.events.json` bajo `events/liga-profesional-argentina-2025/` y `events/liga-profesional-argentina-2026/` ya no están. Los `.matchevent.json` de partidos ya no están. `data/raw/squads/` sigue. Un archivo de los 10 que ya estaba `complete` no fue reescrito (`skipped` mayor a 0).
+Expected: `failed=0`. Los `.events.json` bajo `events/liga-profesional-argentina-2025/` y `events/liga-profesional-argentina-2026/` ya no están. Los `.matchevent.json` de partidos ya no están. `data/raw/squads/` tampoco. Un archivo de los 10 que ya estaba `complete` no fue reescrito (`skipped` mayor a 0).
 
 - [ ] **Step 5: Commit**
 

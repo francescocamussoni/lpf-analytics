@@ -46,7 +46,7 @@ events/2025/apertura/san-lorenzo/deportivo-riestra/fecha-14/{match_id}.events.js
 events/2025/apertura/deportivo-riestra/san-lorenzo/fecha-14/{match_id}.events.json
 ```
 
-No se escribe `{match_id}.matchevent.json`. El JSON de Scoresway se usa en memoria al capturar, y en la migración se lee el archivo que ya está en disco. `players/` y `crests/` siguen por año. `raw/squads/` no se toca: es el crudo de planteles y fechas de nacimiento.
+No se escribe `{match_id}.matchevent.json`. El JSON de Scoresway se usa en memoria al capturar, y en la migración se lee el archivo que ya está en disco. `players/` y `crests/` siguen por año. `raw/` deja de existir como lugar donde se guarda algo: ni el partido ni el plantel.
 
 El `.events.json` guarda `anio`, `torneo`, `jornada` y `kickoff_date`. El día del partido queda dentro del archivo. `provenance` guarda la URL de la ficha y el momento de la captura. No guarda ruta ni hash de un `.matchevent.json`.
 
@@ -153,7 +153,9 @@ Orden:
 2. Volver a bajar 10 partidos con `lpf scrape events --match-url`, una ficha por partido. El árbol viejo no se mueve en este paso. Cada partido escribe las dos copias de `.events.json` y no escribe `.matchevent.json`. Hasta que corra la migración, analítica solo ve estos archivos nuevos.
 3. Si esos 10 cierran, `lpf scrape migrate` recorre el resto leyendo los `.matchevent.json` locales. Scoresway no se abre.
 
-La migración, por cada par viejo: lee el JSON de Scoresway, escribe el `.events.json` nuevo, actualiza la ruta en el catálogo y recién ahí borra el `.events.json` viejo y el `.matchevent.json`. Si no se puede clasificar o no se puede escribir, el par viejo queda y el partido se reporta. Un fallo no frena al resto. `raw/squads/` no entra en el borrado.
+La migración, por cada par viejo: lee el JSON de Scoresway, escribe el `.events.json` nuevo, actualiza la ruta en el catálogo y recién ahí borra el `.events.json` viejo y el `.matchevent.json`. Si no se puede clasificar o no se puede escribir, el par viejo queda y el partido se reporta. Un fallo no frena al resto.
+
+`lpf scrape squads` escribe solo `players/players_{año}.json`. No escribe `raw/squads/players_{año}.json`. `lpf scrape birthdays` sigue enriqueciendo ese archivo con las fechas de nacimiento y no escribe `raw/squads/club/`. Los escudos leen el plantel desde `players/players_{año}.json`. Al terminar la migración se borra `data/raw/squads/` aunque algún partido haya quedado sin mover. Un `.matchevent.json` de un partido que no se pudo clasificar sí se queda.
 
 Si el `.events.json` nuevo ya existe y está `complete`, no se reescribe. El par viejo igual se borra. Así los 10 de la prueba se saltean y no quedan duplicados en el árbol viejo.
 
@@ -179,6 +181,6 @@ Después se vuelven a bajar estos partidos. La prueba pasa si las diez carpetas 
 ## Fuera de alcance
 
 - Años o competencias que no sean esta Liga Profesional con apertura y clausura. No hay corpus de eso.
-- Borrar o reescribir `raw/squads/`, `players/` o `crests/`.
+- Reescribir `players/` o `crests/`. Esos directorios siguen. Lo que sale es la copia bajo `raw/`.
 - Un flag para sacar las eliminatorias de un análisis de equipo.
 - Elegir solo un partido cuando la carpeta tiene más de un `match_id`.
