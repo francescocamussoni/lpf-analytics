@@ -25,7 +25,8 @@ from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import PlayerRadarStatsDict
 from lpf.analytics.viz.player_radar import plot_from_stats, radar_polygon_area
 
-TORNEO = "liga-profesional-argentina-2026"
+ANIO = 2026
+TORNEO = "apertura"
 SAVE_PLOTS = True
 _HERE = Path(__file__).resolve().parent
 OUTPUT_DIR = _HERE.parent / "output" / TORNEO / "player_radar"
@@ -93,7 +94,7 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     loader = DataLoader.get_instance()
-    matches = loader.find_matches(season_slug=TORNEO)
+    matches = loader.find_matches(anio=str(ANIO), torneo=TORNEO)
     if not matches:
         raise SystemExit(
             f"Sin partidos para {TORNEO}. Revisá LPF_DATA_ROOT o ./data."
@@ -102,6 +103,7 @@ def main() -> None:
     coverage = loader.summarize_coverage(torneo=TORNEO)
     print(f"Cargando {TORNEO} (una pasada) ...", flush=True)
     rows = PlayerRadarAnalyzer().eligible_for_tournament(
+        anio=ANIO,
         torneo=TORNEO,
         coverage=coverage,
     )

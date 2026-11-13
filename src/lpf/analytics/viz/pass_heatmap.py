@@ -13,7 +13,7 @@ from lpf.analytics.data.loader import DataLoader, data_root_error
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
-from lpf.analytics.naming import display_name_from_slug, year_from_torneo
+from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import PassHeatmapResultDict
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pass_map import _draw_attack_direction
@@ -21,7 +21,6 @@ from lpf.analytics.viz.shot_map import (
     _club_venue,
     _cobertura_incompleta,
     _league_line,
-    _require_fecha,
     _stamp_incomplete_coverage,
     _stamp_unlocated,
     _summary_from_meta,
@@ -43,6 +42,7 @@ from lpf.analytics.viz.style import (
     format_matches_aggregated,
     format_passes_total,
     heatmap_club_cmap,
+    jornada_label,
 )
 from lpf.core.coverage import CoverageSummary, aggregate_coverage
 
@@ -64,15 +64,11 @@ def _require_bins(bins_x: object, bins_y: object) -> tuple[int, int]:
 
 
 def _require_scope(rival: str | None, fecha: str | None) -> str:
-    has_rival = rival is not None
-    has_fecha = fecha is not None
-    if has_rival and has_fecha:
+    if rival is None and fecha is not None:
+        raise ValueError("fecha solo acota el cruce; indicá rival")
+    if rival is not None:
         return "club-match"
-    if not has_rival and not has_fecha:
-        return "club-tournament"
-    raise ValueError(
-        "rival y fecha deben indicarse juntos (cruce) o no indicarse (torneo)"
-    )
+    return "club-tournament"
 
 
 def _sin_ubicacion(events: list[CanonicalEvent], club_id: str) -> int:
@@ -153,10 +149,11 @@ class PassHeatmap:
     def fixture(
         self,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         rival: str,
-        fecha: str,
+        fecha: str | None = None,
         bins_x: int = HEATMAP_BINS_X,
         bins_y: int = HEATMAP_BINS_Y,
         kind: HeatmapKind = _KIND_PASSES,
@@ -164,6 +161,7 @@ class PassHeatmap:
     ) -> PassHeatmapResultDict:
         """Draw one club's origins in one fixture. Does not write files."""
         return self.club(
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -177,6 +175,7 @@ class PassHeatmap:
     def tournament(
         self,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         bins_x: int = HEATMAP_BINS_X,
@@ -186,6 +185,7 @@ class PassHeatmap:
     ) -> PassHeatmapResultDict:
         """Draw one club's origins across a tournament. Does not write files."""
         return self.club(
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             bins_x=bins_x,
@@ -197,6 +197,7 @@ class PassHeatmap:
     def club(
         self,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         rival: str | None = None,
@@ -206,7 +207,7 @@ class PassHeatmap:
         kind: HeatmapKind = _KIND_PASSES,
         jugadores: bool = False,
     ) -> PassHeatmapResultDict:
-        """Cruce if rival+fecha; tournament if neither. Does not write files."""
+        """Cruce when ``rival`` is set; team scope when it is omitted."""
         bins_x, bins_y = _require_bins(bins_x, bins_y)
         if not isinstance(jugadores, bool):
             raise ValueError(f"jugadores must be True or False, got {jugadores!r}")
@@ -215,9 +216,10 @@ class PassHeatmap:
         scope = _require_scope(rival, fecha)
         loader = DataLoader.get_instance()
         if scope == "club-match":
-            assert rival is not None and fecha is not None
+            assert rival is not None
             return self._club_match(
                 loader,
+                anio=anio,
                 torneo=torneo,
                 equipo=equipo,
                 rival=rival,
@@ -229,6 +231,7 @@ class PassHeatmap:
             )
         return self._club_tournament(
             loader,
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             bins_x=bins_x,
@@ -241,33 +244,23 @@ class PassHeatmap:
         self,
         loader: DataLoader,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         rival: str,
-        fecha: str,
+        fecha: str | None,
         bins_x: int,
         bins_y: int,
         kind: HeatmapKind,
         jugadores: bool,
     ) -> PassHeatmapResultDict:
-        _require_fecha(fecha)
-        matches = loader.find_matches(
-            torneo,
-            equipo,
+        meta = loader.resolve_fixture(
+            anio=str(anio),
+            torneo=torneo,
+            equipo=equipo,
             rival=rival,
-            kickoff_date=fecha,
+            fecha=fecha,
         )
-        if not matches:
-            raise data_root_error(
-                f"No match for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        if len(matches) > 1:
-            raise ValueError(
-                f"Ambiguous fixture for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        meta = matches[0]
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
         if venues is None:
@@ -306,10 +299,10 @@ class PassHeatmap:
             fixture_line=format_fixture_line(
                 display_name_from_slug(equipo),
                 display_name_from_slug(rival),
-                fecha,
+                jornada_label(meta.jornada),
             ),
             player_counts=(
-                _rank_player_passes(origins, year=year_from_torneo(torneo))
+                _rank_player_passes(origins, year=anio)
                 if jugadores
                 else []
             ),
@@ -332,6 +325,7 @@ class PassHeatmap:
         self,
         loader: DataLoader,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         bins_x: int,
@@ -339,7 +333,7 @@ class PassHeatmap:
         kind: HeatmapKind,
         jugadores: bool,
     ) -> PassHeatmapResultDict:
-        matches = loader.find_matches(torneo, equipo)
+        matches = loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
         if not matches:
             raise data_root_error(
                 f"No events for equipo='{equipo}' torneo='{torneo}'"
@@ -388,7 +382,7 @@ class PassHeatmap:
             away_name="",
             fixture_line=None,
             player_counts=(
-                _rank_player_passes(all_origins, year=year_from_torneo(torneo))
+                _rank_player_passes(all_origins, year=anio)
                 if jugadores
                 else []
             ),

@@ -29,10 +29,11 @@ _FIXTURES_ROOT = _TESTS_ROOT / "fixtures"
 _EVENTS_FIXTURE = (
     _FIXTURES_ROOT
     / "events"
-    / "test-torneo"
+    / "2026"
+    / "apertura"
     / "home-team"
     / "away-team"
-    / "2026-01-01"
+    / "fecha-01"
     / "test_match_001.events.json"
 )
 _PLAYERS_FIXTURE = _FIXTURES_ROOT / "players" / "players_2026.json"

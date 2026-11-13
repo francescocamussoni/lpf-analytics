@@ -58,6 +58,7 @@ def _apply_jugador_filter(
     equipo: str,
     torneo: str | None,
     partido: str | None,
+    anio: str | None = None,
 ) -> tuple[list, str, str | None, str | None]:
     """Filter events to one player when ``jugador`` is provided."""
     if not jugador:
@@ -65,7 +66,9 @@ def _apply_jugador_filter(
 
     from lpf.analytics.data.player_registry import PlayerRegistry
 
-    years = loader.years_for_equipo_scope(equipo, torneo=torneo, partido=partido)  # type: ignore[attr-defined]
+    years = loader.years_for_equipo_scope(  # type: ignore[attr-defined]
+        equipo, torneo=torneo, partido=partido, anio=anio
+    )
     registry = PlayerRegistry.get_instance()
     jugador_id, jugador_name = registry.resolve_jugador(jugador, events, years=years)
     filtered = [event for event in events if event.player_id == jugador_id]
@@ -75,6 +78,7 @@ def _apply_jugador_filter(
 def analyze_shots(
     equipo: str,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     partido: str | None = None,
     jugador: str | None = None,
@@ -119,8 +123,9 @@ def analyze_shots(
     from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
 
     loader = DataLoader.get_instance()
+    year = None if anio is None else str(anio)
     events, scope = loader.load_events_for_equipo(
-        equipo, torneo=torneo, partido=partido
+        equipo, torneo=torneo, partido=partido, anio=year
     )
     events, scope, jugador_id, jugador_name = _apply_jugador_filter(
         events,
@@ -130,6 +135,7 @@ def analyze_shots(
         equipo,
         torneo,
         partido,
+        year,
     )
 
     strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
@@ -151,6 +157,7 @@ def analyze_passes(
     equipo: str,
     partido: str | None = None,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     jugador: str | None = None,
 ) -> PassStatsDict:
@@ -193,7 +200,10 @@ def analyze_passes(
     from lpf.analytics.data.loader import DataLoader
 
     loader = DataLoader.get_instance()
-    events, _ = loader.load_events_for_equipo(equipo, torneo=torneo, partido=partido)
+    year = None if anio is None else str(anio)
+    events, _ = loader.load_events_for_equipo(
+        equipo, torneo=torneo, partido=partido, anio=year
+    )
     events, _scope, jugador_id, jugador_name = _apply_jugador_filter(
         events,
         "match",
@@ -202,6 +212,7 @@ def analyze_passes(
         equipo,
         torneo,
         partido,
+        year,
     )
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
 
@@ -219,6 +230,7 @@ def analyze_pass_network(
     equipo: str,
     partidos: list[str],
     *,
+    anio: int | None = None,
     torneo: str | None = None,
 ) -> NetworkStatsDict:
     """
@@ -262,10 +274,12 @@ def analyze_pass_network(
     years: list[int] = []
 
     for partido in partidos:
-        meta = loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
+        meta = loader.resolve_match_for_equipo(
+            equipo, partido, torneo=torneo, anio=None if anio is None else str(anio)
+        )
         match_events.append(loader.load_full_match_events(meta))
         team_ids.append(loader.team_id_for_match(meta, equipo))
-        years.append(int(meta.kickoff_date[:4]))
+        years.append(int(meta.anio) if meta.anio.isdigit() else int(meta.kickoff_date[:4]))
 
     coverage = loader.summarize_coverage(
         equipo=equipo, torneo=torneo, partidos=partidos
@@ -286,6 +300,7 @@ def analyze_pass_network(
 def analyze_pass_heatmap(
     equipo: str,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     partido: str | None = None,
 ) -> HeatmapStatsDict:
@@ -326,15 +341,18 @@ def analyze_pass_heatmap(
     from lpf.analytics.data.loader import DataLoader
 
     loader = DataLoader.get_instance()
+    year = None if anio is None else str(anio)
 
     if torneo and partido:
-        loader.resolve_match_for_equipo(equipo, partido, torneo=torneo)
-        events, _ = loader.load_events_for_equipo(equipo, torneo=torneo, partido=partido)
+        loader.resolve_match_for_equipo(equipo, partido, torneo=torneo, anio=year)
+        events, _ = loader.load_events_for_equipo(
+            equipo, torneo=torneo, partido=partido, anio=year
+        )
         scope = "match"
     elif partido:
-        events, scope = loader.load_events_for_equipo(equipo, partido=partido)
+        events, scope = loader.load_events_for_equipo(equipo, partido=partido, anio=year)
     else:
-        events, scope = loader.load_events_for_equipo(equipo, torneo=torneo)
+        events, scope = loader.load_events_for_equipo(equipo, torneo=torneo, anio=year)
 
     coverage = loader.summarize_coverage(equipo=equipo, torneo=torneo, partido=partido)
 
@@ -477,6 +495,7 @@ def analyze_plus_minus_ranking(
 def analyze_radar(
     torneo: str,
     *,
+    anio: int,
     equipo: str | None = None,
 ) -> RadarStatsDict:
     """
@@ -507,9 +526,9 @@ def analyze_radar(
     from lpf.analytics.data.loader import DataLoader
 
     loader = DataLoader.get_instance()
-    loader.require_torneo(torneo)
+    loader.require_torneo(torneo, anio=str(anio))
 
-    team_events, match_counts = loader.load_tournament_team_data(torneo)
+    team_events, match_counts = loader.load_tournament_team_data(torneo, anio=str(anio))
     coverage = loader.summarize_coverage(torneo=torneo)
     analyzer = RadarAnalyzer()
     stats = analyzer.run(
@@ -524,6 +543,7 @@ def analyze_radar(
 def analyze_radar_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     jugador: str,
     xg_model: BaseEstimator | None = None,
@@ -559,12 +579,13 @@ def analyze_radar_player(
     from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
 
     loader = DataLoader.get_instance()
-    loader.require_torneo(torneo)
+    loader.require_torneo(torneo, anio=str(anio))
     coverage = loader.summarize_coverage(torneo=torneo, equipo=equipo)
     strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
     analyzer = PlayerRadarAnalyzer(xg_strategy=strategy)
     return analyzer.compute(
         equipo=equipo,
+        anio=anio,
         torneo=torneo,
         jugador=jugador,
         coverage=coverage,
@@ -574,6 +595,7 @@ def analyze_radar_player(
 def plot_radar_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     jugador: str,
     xg_model: BaseEstimator | None = None,
@@ -582,7 +604,7 @@ def plot_radar_player(
     from lpf.analytics.viz.player_radar import render_player_radar
 
     stats = analyze_radar_player(
-        equipo, torneo=torneo, jugador=jugador, xg_model=xg_model
+        equipo, anio=anio, torneo=torneo, jugador=jugador, xg_model=xg_model
     )
     return render_player_radar(stats)
 
@@ -590,81 +612,81 @@ def plot_radar_player(
 def plot_shot_map_vs_rival(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
 ) -> ShotMapResultDict:
     """Draw both clubs' shots for one fixture. Does not write files."""
+    from lpf.analytics.data.loader import DataLoader
     from lpf.analytics.viz.shot_map import ShotMap
 
-    return ShotMap().vs_rival(
-        torneo=torneo,
-        equipo=equipo,
-        rival=rival,
-        fecha=fecha,
+    meta = DataLoader.get_instance().resolve_fixture(
+        anio=str(anio), torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
+    return ShotMap().vs_rival(meta=meta)
 
 
 def plot_shot_map_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     jugador: str,
 ) -> ShotMapResultDict:
     """Draw one player's shots in a tournament. Does not write files."""
     from lpf.analytics.viz.shot_map import ShotMap
 
-    return ShotMap().player(torneo=torneo, equipo=equipo, jugador=jugador)
+    return ShotMap().player(anio=anio, torneo=torneo, equipo=equipo, jugador=jugador)
 
 
 def plot_pass_map_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
     jugador: str,
 ) -> PassMapResultDict:
     """Draw one player's open-play passes in one fixture. Does not write files."""
+    from lpf.analytics.data.loader import DataLoader
     from lpf.analytics.viz.pass_map import PassMap
 
-    return PassMap().player(
-        torneo=torneo,
-        equipo=equipo,
-        rival=rival,
-        fecha=fecha,
-        jugador=jugador,
+    meta = DataLoader.get_instance().resolve_fixture(
+        anio=str(anio), torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
+    return PassMap().player(meta=meta, jugador=jugador)
 
 
 def plot_pass_network(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
     umbral: int = 1,
 ) -> PassNetworkResultDict:
     """Draw one club's starting-XI passing network for one fixture. Does not write files.
 
-    Identifies the match with ``torneo`` + ``equipo`` + ``rival`` + ``fecha``.
+    Identifies the match with ``anio`` + ``torneo`` + ``equipo`` + ``rival``.
     There is no ``partido`` or ``jugador`` argument; ``umbral`` only filters
     drawn edges (integer ≥ 1).
     """
+    from lpf.analytics.data.loader import DataLoader
     from lpf.analytics.viz.pass_network import PassNetwork
 
-    return PassNetwork().club(
-        torneo=torneo,
-        equipo=equipo,
-        rival=rival,
-        fecha=fecha,
-        umbral=umbral,
+    meta = DataLoader.get_instance().resolve_fixture(
+        anio=str(anio), torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
+    return PassNetwork().club(meta=meta, umbral=umbral)
 
 
 def plot_pass_heatmap(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str | None = None,
     fecha: str | None = None,
@@ -674,13 +696,15 @@ def plot_pass_heatmap(
 ) -> PassHeatmapResultDict:
     """Draw a club's open-play pass-origin heatmap (fixture or tournament).
 
-    Cruce when ``rival`` and ``fecha`` are both set; tournament when both are
-    omitted. ``jugadores`` adds a side barplot of the top passers.
-    There is no ``partido`` or ``jugador`` argument. Does not write files.
+    Cruce when ``rival`` is set; the club's matches in the tournament when it
+    is omitted. ``fecha`` only narrows the cruce. ``jugadores`` adds a side
+    barplot of the top passers. There is no ``partido`` or ``jugador``
+    argument. Does not write files.
     """
     from lpf.analytics.viz.pass_heatmap import PassHeatmap
 
     return PassHeatmap().club(
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -695,6 +719,7 @@ def plot_pass_heatmap(
 def plot_danger_pass_heatmap(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str | None = None,
     fecha: str | None = None,
@@ -710,6 +735,7 @@ def plot_danger_pass_heatmap(
     from lpf.analytics.viz.pass_heatmap import PassHeatmap
 
     return PassHeatmap().club(
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -746,6 +772,7 @@ def fit_xt_surface(
 def analyze_xt_rating(
     surface: ThreatSurface,
     *,
+    anio: int,
     torneo: str,
     jugador: str | None = None,
     credit: str = "added",
@@ -759,6 +786,7 @@ def analyze_xt_rating(
 
     return _rate(
         surface,
+        anio=anio,
         torneo=torneo,
         jugador=jugador,
         credit=credit,
@@ -772,6 +800,7 @@ def analyze_xt_rating(
 def plot_xt_surface(
     surface: ThreatSurface,
     *,
+    anio: int | None = None,
     equipo: str | None = None,
     partido: str | None = None,
     torneo: str | None = None,
@@ -784,6 +813,7 @@ def plot_xt_surface(
 
     return _plot(
         surface,
+        anio=anio,
         equipo=equipo,
         partido=partido,
         torneo=torneo,
@@ -796,6 +826,7 @@ def plot_xt_surface(
 def plot_xt_bars(
     surface: ThreatSurface,
     *,
+    anio: int,
     torneo: str,
     jugador: str | None = None,
     credit: str = "added",
@@ -809,6 +840,7 @@ def plot_xt_bars(
 
     return _plot(
         surface,
+        anio=anio,
         torneo=torneo,
         jugador=jugador,
         credit=credit,
@@ -846,6 +878,7 @@ def fit_action_xt(
 def analyze_action_xt_chains(
     model: "ActionThreatModel",
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -862,6 +895,7 @@ def analyze_action_xt_chains(
 
     return _analyze(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -876,6 +910,7 @@ def analyze_action_xt_chains(
 def analyze_action_xt_rating(
     model: "ActionThreatModel",
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -890,6 +925,7 @@ def analyze_action_xt_rating(
 
     return _rate(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -913,6 +949,7 @@ def plot_action_xt_chain(
 def plot_action_xt_chain_ranks(
     model: "ActionThreatModel",
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -926,6 +963,7 @@ def plot_action_xt_chain_ranks(
 
     return _plot(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -939,6 +977,7 @@ def plot_action_xt_chain_ranks(
 def plot_action_xt_bars(
     model: "ActionThreatModel",
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -950,6 +989,7 @@ def plot_action_xt_bars(
 
     return _plot(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,

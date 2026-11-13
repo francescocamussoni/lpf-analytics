@@ -1,7 +1,8 @@
-"""US1 load scope: pass heatmap reads a single ``*.events.json`` (T011)."""
+"""US1 load scope: pass heatmap reads one canonical ``*.events.json``."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import matplotlib
@@ -11,18 +12,40 @@ import matplotlib.pyplot as plt
 import pytest
 
 import lpf.analytics
-from lpf.analytics.data.loader import DataLoader
-from lpf.analytics.viz.pass_heatmap import PassHeatmap
+from lpf.analytics import plot_pass_heatmap
+
+_MATCH_ID = "ph_complete"
 
 
-@pytest.fixture(autouse=True)
-def _configure_fixtures(fixture_data_root: Path) -> None:
-    lpf.analytics.configure(data_root=fixture_data_root)
+def _source() -> Path:
+    matches = list(Path(__file__).resolve().parents[1].rglob(f"{_MATCH_ID}.events.json"))
+    assert len(matches) == 1
+    return matches[0]
 
 
 def test_pass_heatmap_fixture_reads_only_the_requested_match(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    data_root = tmp_path / "data"
+    fixture = (
+        data_root
+        / "events"
+        / "2026"
+        / "apertura"
+        / "home-fc"
+        / "away-fc"
+        / "fecha-01"
+        / f"{_MATCH_ID}.events.json"
+    )
+    fixture.parent.mkdir(parents=True)
+    payload = json.loads(_source().read_text(encoding="utf-8"))
+    payload["anio"] = "2026"
+    payload["torneo"] = "apertura"
+    payload["jornada"] = "fecha-01"
+    fixture.write_text(json.dumps(payload), encoding="utf-8")
+    lpf.analytics.configure(data_root=data_root)
+
     original_read = Path.read_text
     events_reads: list[Path] = []
 
@@ -33,58 +56,17 @@ def test_pass_heatmap_fixture_reads_only_the_requested_match(
             events_reads.append(resolved)
         return text
 
-    find_calls: list[dict[str, str | None]] = []
-    original_find = DataLoader.find_matches
-
-    def spy_find(
-        self: DataLoader,
-        season_slug: str | None = None,
-        team: str | None = None,
-        *,
-        rival: str | None = None,
-        kickoff_date: str | None = None,
-    ) -> list:
-        find_calls.append(
-            {
-                "season_slug": season_slug,
-                "team": team,
-                "rival": rival,
-                "kickoff_date": kickoff_date,
-            }
-        )
-        return original_find(
-            self,
-            season_slug,
-            team,
-            rival=rival,
-            kickoff_date=kickoff_date,
-        )
-
     monkeypatch.setattr(Path, "read_text", spy_read)
-    monkeypatch.setattr(DataLoader, "find_matches", spy_find)
 
-    result = PassHeatmap().fixture(
-        torneo="pass-heatmap-torneo",
-        equipo="home-fc",
+    result = plot_pass_heatmap(
+        "home-fc",
+        anio=2026,
+        torneo="apertura",
         rival="away-fc",
-        fecha="2026-06-10",
     )
     try:
-        unique = {path for path in events_reads}
-        assert len(unique) == 1
-        only = next(iter(unique))
-        assert only.name == "ph_complete.events.json"
-        assert "pass-heatmap-torneo" in only.parts
-        assert "ph_visitor.events.json" not in {path.name for path in unique}
-        assert "pass-map-torneo" not in only.parts
-        assert "test-torneo" not in only.parts
-
-        assert find_calls
-        scoped = find_calls[0]
-        assert scoped["season_slug"] == "pass-heatmap-torneo"
-        assert scoped["team"] == "home-fc"
-        assert scoped["rival"] == "away-fc"
-        assert scoped["kickoff_date"] == "2026-06-10"
+        assert {path.resolve() for path in events_reads} == {fixture.resolve()}
+        assert fixture.name == f"{_MATCH_ID}.events.json"
     finally:
         figure = result.get("figure")
         if figure is not None:

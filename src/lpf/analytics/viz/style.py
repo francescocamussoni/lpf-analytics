@@ -197,8 +197,15 @@ def format_network_passes_line(count: int, index: float) -> str:
     )
 
 
+def jornada_label(jornada: str) -> str:
+    """Visible matchday: ``fecha 14``, or a knockout name unchanged."""
+    if jornada.startswith("fecha-") and jornada[6:].isdigit():
+        return f"fecha {int(jornada[6:])}"
+    return jornada
+
+
 def format_fixture_line(equipo_name: str, rival_name: str, fecha: str) -> str:
-    """``Home FC – Away FC  2026-06-10`` under the league line."""
+    """``Home FC – Away FC  fecha 14`` under the league line."""
     return f"{equipo_name} {EN_DASH} {rival_name}  {fecha}"
 
 

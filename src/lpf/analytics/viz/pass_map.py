@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from lpf.analytics.analysis.passes import PassAnalyzer
-from lpf.analytics.data.loader import DataLoader, data_root_error
+from lpf.analytics.data.loader import DataLoader, MatchMeta
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.types import PassMapResultDict
 from lpf.analytics.viz.shot_map import (
@@ -13,7 +13,6 @@ from lpf.analytics.viz.shot_map import (
     _club_venue,
     _league_line,
     _new_shot_map_axes,
-    _require_fecha,
     _stamp_incomplete_coverage,
     _stamp_unlocated,
     _summary_from_meta,
@@ -32,6 +31,7 @@ from lpf.analytics.viz.style import (
     format_fixture_line,
     format_pass_legend_count,
     format_passes_total,
+    jornada_label,
 )
 from lpf.analytics.viz.crests import draw_crest
 
@@ -42,36 +42,17 @@ class PassMap:
     def player(
         self,
         *,
-        torneo: str,
-        equipo: str,
-        rival: str,
-        fecha: str,
+        meta: MatchMeta,
         jugador: str,
     ) -> PassMapResultDict:
         """Draw one player's passes in one fixture. Does not write files."""
         from lpf.analytics.data.player_registry import PlayerRegistry
         from lpf.analytics.naming import display_name_from_slug
 
-        _require_fecha(fecha)
         loader = DataLoader.get_instance()
-        matches = loader.find_matches(
-            torneo,
-            equipo,
-            rival=rival,
-            kickoff_date=fecha,
-        )
-        if not matches:
-            raise data_root_error(
-                f"No match for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        if len(matches) > 1:
-            raise ValueError(
-                f"Ambiguous fixture for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-
-        meta = matches[0]
+        equipo = meta.team
+        rival = meta.rival
+        torneo = meta.torneo
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
         if venues is None:
@@ -143,7 +124,7 @@ class PassMap:
             fixture_line=format_fixture_line(
                 display_name_from_slug(equipo),
                 display_name_from_slug(rival),
-                fecha,
+                jornada_label(meta.jornada),
             ),
         )
         return PassMapResultDict(

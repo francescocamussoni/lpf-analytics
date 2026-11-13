@@ -319,8 +319,15 @@ class DataLoader:
             p.name for p in events_root.iterdir() if p.is_dir()
         )
 
-    def require_torneo(self, torneo: str) -> list[str]:
+    def require_torneo(self, torneo: str, *, anio: str | None = None) -> list[str]:
         """Return known season slugs, raising if *torneo* is not among them."""
+        if anio is not None:
+            phase = self._events_root() / anio / torneo
+            if not phase.is_dir():
+                raise data_root_error(
+                    f"Unknown torneo '{torneo}' for anio '{anio}'."
+                )
+            return [torneo]
         available = self.list_torneos()
         if torneo not in available:
             raise data_root_error(
@@ -359,6 +366,8 @@ class DataLoader:
         equipo: str,
         torneo: str | None = None,
         partido: str | None = None,
+        *,
+        anio: str | None = None,
     ) -> tuple[list[CanonicalEvent], str]:
         """
         Load all canonical events for a team across the resolved scope.
@@ -371,7 +380,9 @@ class DataLoader:
             One of ``"team"``, ``"tournament"``, or ``"match"``.
 
         """
-        own, _, scope = self.load_events_with_rival(equipo, torneo=torneo, partido=partido)
+        own, _, scope = self.load_events_with_rival(
+            equipo, torneo=torneo, partido=partido, anio=anio
+        )
         return own, scope
 
     def load_events_with_rival(
@@ -379,6 +390,8 @@ class DataLoader:
         equipo: str,
         torneo: str | None = None,
         partido: str | None = None,
+        *,
+        anio: str | None = None,
     ) -> tuple[list[CanonicalEvent], list[CanonicalEvent], str]:
         """
         Load canonical events split between ``equipo`` and its opponents.
@@ -393,7 +406,9 @@ class DataLoader:
             One of ``"team"``, ``"tournament"``, or ``"match"``.
 
         """
-        matches = self._matches_for_equipo(equipo, torneo=torneo, partido=partido)
+        matches = self._matches_for_equipo(
+            equipo, anio=anio, torneo=torneo, partido=partido
+        )
 
         if partido:
             if not matches:
@@ -454,32 +469,46 @@ class DataLoader:
         equipo: str,
         torneo: str | None = None,
         partido: str | None = None,
+        *,
+        anio: str | None = None,
     ) -> set[int]:
         """Return calendar years for matches in an equipo scope."""
         if partido:
-            matches = self._locate_partido(partido, torneo=torneo, equipo=equipo)
+            matches = self._locate_partido(
+                partido, anio=anio, torneo=torneo, equipo=equipo
+            )
             if not matches:
                 matches = [
                     meta
-                    for meta in self.find_matches(season_slug=torneo, team=equipo)
+                    for meta in self.find_matches(anio=anio, torneo=torneo, team=equipo)
                     if meta.match_id == partido
                 ]
         else:
-            matches = self.find_matches(season_slug=torneo, team=equipo)
-        return {int(meta.kickoff_date[:4]) for meta in matches}
+            matches = self.find_matches(anio=anio, torneo=torneo, team=equipo)
+        years: set[int] = set()
+        for meta in matches:
+            if meta.anio.isdigit():
+                years.add(int(meta.anio))
+            elif len(meta.kickoff_date) >= 4 and meta.kickoff_date[:4].isdigit():
+                years.add(int(meta.kickoff_date[:4]))
+        return years
 
     def resolve_match_for_equipo(
         self,
         equipo: str,
         partido: str,
         torneo: str | None = None,
+        *,
+        anio: str | None = None,
     ) -> MatchMeta:
         """Return match metadata, validating that ``equipo`` is involved."""
-        matches = self._locate_partido(partido, torneo=torneo, equipo=equipo)
+        matches = self._locate_partido(
+            partido, anio=anio, torneo=torneo, equipo=equipo
+        )
         if not matches:
             matches = [
                 meta
-                for meta in self.find_matches(season_slug=torneo, team=equipo)
+                for meta in self.find_matches(anio=anio, torneo=torneo, team=equipo)
                 if meta.match_id == partido
             ]
         if not matches:
@@ -547,7 +576,7 @@ class DataLoader:
         return batches
 
     def load_tournament_team_data(
-        self, torneo: str
+        self, torneo: str, *, anio: str
     ) -> tuple[dict[str, list[CanonicalEvent]], dict[str, int]]:
         """
         Aggregate canonical events and match counts per team for one tournament.
@@ -563,7 +592,7 @@ class DataLoader:
         team_events: dict[str, list[CanonicalEvent]] = {}
         match_counts: dict[str, int] = {}
 
-        for meta in self.find_matches(season_slug=torneo):
+        for meta in self.find_matches(anio=anio, torneo=torneo):
             payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
             events = self.load_full_match_events(meta)
 
@@ -642,46 +671,51 @@ class DataLoader:
         self,
         equipo: str,
         *,
+        anio: str | None,
         torneo: str | None,
         partido: str | None,
     ) -> list[MatchMeta]:
         if partido:
-            located = self._locate_partido(partido, torneo=torneo, equipo=equipo)
+            located = self._locate_partido(
+                partido, anio=anio, torneo=torneo, equipo=equipo
+            )
             if located:
                 return located
             return [
                 meta
-                for meta in self.find_matches(season_slug=torneo, team=equipo)
+                for meta in self.find_matches(anio=anio, torneo=torneo, team=equipo)
                 if meta.match_id == partido
             ]
-        return self.find_matches(season_slug=torneo, team=equipo)
+        return self.find_matches(anio=anio, torneo=torneo, team=equipo)
 
     def _locate_partido(
         self,
         partido: str,
         *,
+        anio: str | None,
         torneo: str | None,
         equipo: str | None,
     ) -> list[MatchMeta]:
-        """Resolve a match id via the directory layout without indexing all files.
+        """Resolve a match id via the year layout without indexing all files.
 
-        Layout: ``events/{torneo}/{equipo}/{rival}/{fecha}/{partido}.events.json``.
+        Layout: ``events/{anio}/{torneo}/{equipo}/{rival}/{jornada}/{partido}.events.json``.
         """
         events_root = self._events_root()
         filename = f"{partido}.events.json"
         paths: list[Path] = []
-        if torneo and equipo:
-            team_dir = events_root / torneo / equipo
+        if anio and torneo and equipo:
+            team_dir = events_root / anio / torneo / equipo
             if team_dir.is_dir():
                 paths = sorted(team_dir.glob(f"*/*/{filename}"))
-        elif torneo:
-            season_dir = events_root / torneo
+        elif anio and torneo:
+            season_dir = events_root / anio / torneo
             if season_dir.is_dir():
                 paths = sorted(season_dir.glob(f"*/*/*/{filename}"))
         elif equipo:
-            paths = sorted(events_root.glob(f"*/{equipo}/*/*/{filename}"))
+            paths = sorted(events_root.glob(f"*/*/{equipo}/*/*/{filename}"))
+            paths.extend(sorted(events_root.glob(f"*/*/*/{equipo}/*/{filename}")))
         else:
-            paths = sorted(events_root.glob(f"*/*/*/*/{filename}"))
+            paths = sorted(events_root.glob(f"*/*/*/*/*/{filename}"))
         if not paths:
             return []
 
@@ -711,7 +745,7 @@ class DataLoader:
         found: list[MatchMeta] = []
         for match_id in match_ids:
             found.extend(
-                self._locate_partido(match_id, torneo=torneo, equipo=equipo)
+                self._locate_partido(match_id, anio=None, torneo=torneo, equipo=equipo)
             )
         if {meta.match_id for meta in found} != match_ids:
             return None

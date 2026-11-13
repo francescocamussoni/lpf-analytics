@@ -10,7 +10,7 @@ from matplotlib.figure import Figure
 
 from lpf.analytics.analysis.pass_network import NetworkAnalyzer, centralisation_index
 from lpf.analytics.analysis.passes import PassAnalyzer
-from lpf.analytics.data.loader import DataLoader, data_root_error
+from lpf.analytics.data.loader import DataLoader, MatchMeta
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.naming import display_name_from_slug
@@ -22,7 +22,6 @@ from lpf.analytics.viz.shot_map import (
     _cobertura_incompleta,
     _league_line,
     _new_shot_map_axes,
-    _require_fecha,
     _stamp_incomplete_coverage,
     _stamp_unlocated,
     _summary_from_meta,
@@ -42,6 +41,7 @@ from lpf.analytics.viz.style import (
     TITLE_SIZE,
     format_fixture_line,
     format_network_passes_line,
+    jornada_label,
 )
 from lpf.core.coverage import CoverageSummary
 
@@ -82,6 +82,7 @@ class _BuiltNetwork:
     equipo: str
     rival: str
     fecha: str
+    anio: str
     torneo: str
     coverage: CoverageSummary
     cobertura_incompleta: bool
@@ -93,25 +94,15 @@ class PassNetwork:
     def club(
         self,
         *,
-        torneo: str,
-        equipo: str,
-        rival: str,
-        fecha: str,
+        meta: MatchMeta,
         umbral: int = 1,
     ) -> PassNetworkResultDict:
         """Draw the club's passing network for one fixture. Does not write files.
 
-        Scope is one fixture via ``torneo``/``equipo``/``rival``/``fecha``.
         ``umbral`` is an integer ≥ 1 (not a match selector). There is no
         ``partido`` or ``jugador`` parameter.
         """
-        built = self._build(
-            torneo=torneo,
-            equipo=equipo,
-            rival=rival,
-            fecha=fecha,
-            umbral=umbral,
-        )
+        built = self._build(meta=meta, umbral=umbral)
         drawn = [edge for edge in built.edges if edge.drawn]
         index = centralisation_index([node.given for node in built.nodes])
         return PassNetworkResultDict(
@@ -130,33 +121,14 @@ class PassNetwork:
     def _build(
         self,
         *,
-        torneo: str,
-        equipo: str,
-        rival: str,
-        fecha: str,
+        meta: MatchMeta,
         umbral: int,
     ) -> _BuiltNetwork:
         threshold = _require_umbral(umbral)
-        _require_fecha(fecha)
         loader = DataLoader.get_instance()
-        matches = loader.find_matches(
-            torneo,
-            equipo,
-            rival=rival,
-            kickoff_date=fecha,
-        )
-        if not matches:
-            raise data_root_error(
-                f"No match for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        if len(matches) > 1:
-            raise ValueError(
-                f"Ambiguous fixture for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-
-        meta = matches[0]
+        equipo = meta.team
+        rival = meta.rival
+        torneo = meta.torneo
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
         if venues is None:
@@ -180,7 +152,7 @@ class PassNetwork:
             venue=club_venue,
             umbral=threshold,
         )
-        nodes = _aggregate_nodes(edges, fecha)
+        nodes = _aggregate_nodes(edges, meta.anio)
         return _BuiltNetwork(
             edges=edges,
             nodes=nodes,
@@ -192,7 +164,8 @@ class PassNetwork:
             away_slug=away_slug,
             equipo=equipo,
             rival=rival,
-            fecha=fecha,
+            fecha=jornada_label(meta.jornada),
+            anio=meta.anio,
             torneo=torneo,
             coverage=coverage,
             cobertura_incompleta=_cobertura_incompleta(coverage),
@@ -305,10 +278,10 @@ def _aggregate_edges(
     return edges, sin_ubicacion
 
 
-def _aggregate_nodes(edges: list[PassEdge], fecha: str) -> list[PassNode]:
+def _aggregate_nodes(edges: list[PassEdge], anio: str) -> list[PassNode]:
     from lpf.analytics.data.player_registry import PlayerRegistry
 
-    year = int(fecha[:4]) if len(fecha) >= 4 and fecha[:4].isdigit() else None
+    year = int(anio) if len(anio) >= 4 and anio[:4].isdigit() else None
     registry = PlayerRegistry.get_instance()
     points: dict[str, list[tuple[float, float]]] = defaultdict(list)
     given: dict[str, int] = defaultdict(int)

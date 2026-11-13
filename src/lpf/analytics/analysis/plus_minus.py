@@ -153,9 +153,7 @@ class PlusMinusAnalyzer(BaseAnalyzer):
     ) -> tuple[PlusMinusModel, PlusMinusFitMetricsDict]:
         """Estimate ``f_AUX`` on the resolved scope."""
         loader = DataLoader.get_instance()
-        if torneo:
-            loader.require_torneo(torneo)
-        metas = loader.find_matches(season_slug=torneo)
+        metas = loader.find_matches()
         if not metas and torneo:
             raise data_root_error(f"No events for torneo '{torneo}'")
         segments, n_excluded = self.collect_segments(metas)

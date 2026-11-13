@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any
 
-from lpf.analytics.data.loader import DataLoader, data_root_error
+from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.data.team_colors import player_colors, vs_rival_colors
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
@@ -433,31 +433,12 @@ class ShotMap:
     def vs_rival(
         self,
         *,
-        torneo: str,
-        equipo: str,
-        rival: str,
-        fecha: str,
+        meta: MatchMeta,
     ) -> ShotMapResultDict:
         """Map both clubs in one match. Home attacks left, away right."""
-        _require_fecha(fecha)
         loader = DataLoader.get_instance()
-        matches = loader.find_matches(
-            torneo,
-            equipo,
-            rival=rival,
-            kickoff_date=fecha,
-        )
-        if not matches:
-            raise data_root_error(
-                f"No match for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        if len(matches) > 1:
-            raise ValueError(
-                f"Ambiguous fixture for torneo='{torneo}' equipo='{equipo}' "
-                f"rival='{rival}' fecha='{fecha}'"
-            )
-        meta = matches[0]
+        equipo = meta.team
+        torneo = meta.torneo
         payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
         events = loader.load_full_match_events(meta)
         venues = loader.venue_slugs(meta)
@@ -543,6 +524,7 @@ class ShotMap:
     def player(
         self,
         *,
+        anio: int,
         torneo: str,
         equipo: str,
         jugador: str,
@@ -551,7 +533,7 @@ class ShotMap:
         from lpf.analytics.data.player_registry import PlayerRegistry
 
         loader = DataLoader.get_instance()
-        matches = loader.find_matches(torneo, equipo)
+        matches = loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
         if not matches:
             raise data_root_error(
                 f"No events for equipo='{equipo}' torneo='{torneo}'"

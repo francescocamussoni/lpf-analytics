@@ -104,6 +104,7 @@ def _event_credit(event: CanonicalEvent, surface: ThreatSurface, credit: str) ->
 def analyze_xt_rating(
     surface: ThreatSurface,
     *,
+    anio: int,
     torneo: str,
     jugador: str | None = None,
     credit: str = "added",
@@ -122,13 +123,10 @@ def analyze_xt_rating(
     from lpf.core.coverage import Coverage
 
     loader = DataLoader.get_instance()
-    available = loader.list_torneos()
-    if torneo not in available:
-        joined = ", ".join(available)
-        raise ValueError(f"Unknown torneo '{torneo}'. Available tournaments: {joined}")
+    loader.require_torneo(torneo, anio=str(anio))
     matches = [
         meta
-        for meta in loader.find_matches(season_slug=torneo, team=equipo)
+        for meta in loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
         if meta.coverage == Coverage.complete
     ]
     if equipo and not matches:

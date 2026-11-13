@@ -602,6 +602,7 @@ def plot_action_xt_chain_rank(
     model: ActionThreatModel,
     *,
     rank: int = 1,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -613,6 +614,7 @@ def plot_action_xt_chain_rank(
     chain = get_chain_by_rank(
         model,
         rank=rank,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -626,6 +628,7 @@ def plot_action_xt_chain_rank(
 def plot_action_xt_chain_ranks(
     model: ActionThreatModel,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -639,6 +642,7 @@ def plot_action_xt_chain_ranks(
         plot = plot_action_xt_chain_rank(
             model,
             rank=rank,
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -650,6 +654,7 @@ def plot_action_xt_chain_ranks(
 
     chains = list_ranked_chains(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -669,6 +674,7 @@ def plot_action_xt_chain_ranks(
 def plot_action_xt_bars(
     model: ActionThreatModel,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -682,6 +688,7 @@ def plot_action_xt_bars(
 
     table = analyze_action_xt_rating(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,

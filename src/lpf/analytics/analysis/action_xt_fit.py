@@ -181,7 +181,7 @@ def fit_action_xt(
         chains = isolate_chains(
             events,
             match_id=meta.match_id,
-            torneo=meta.season_slug,
+            torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
         )

@@ -395,30 +395,27 @@ def _reject_fit_selectors(**selectors: str | None) -> None:
 
 def _resolve_chain_scope(
     *,
+    anio: int | None,
     torneo: str | None,
     equipo: str | None,
     rival: str | None,
     fecha: str | None,
 ) -> str:
-    match_mode = rival is not None or fecha is not None
-    if match_mode:
-        if not (torneo and equipo and rival and fecha):
-            raise ValueError(
-                "match scope requires torneo, equipo, rival and fecha"
-            )
+    if rival is not None:
+        if anio is None or not torneo or not equipo:
+            raise ValueError("match scope requires anio, torneo, equipo and rival")
         return "match"
-    if not torneo:
-        raise ValueError("tournament scope requires torneo")
-    if rival or fecha:
-        raise ValueError(
-            "tournament scope does not accept rival or fecha (scope / alcance)"
-        )
+    if fecha is not None:
+        raise ValueError("fecha solo acota el cruce; indicá rival")
+    if anio is None or not torneo:
+        raise ValueError("tournament scope requires anio and torneo")
     return "tournament"
 
 
 def list_ranked_chains(
     model: ActionThreatModel,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -430,7 +427,7 @@ def list_ranked_chains(
     if n <= 0:
         raise ValueError("n must be a positive integer")
     scope = _resolve_chain_scope(
-        torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
+        anio=anio, torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
 
     from lpf.analytics.analysis.xt_surface import _packaged_xg
@@ -440,13 +437,19 @@ def list_ranked_chains(
     loader = DataLoader.get_instance()
     strategy = _packaged_xg()
     if scope == "match":
-        assert torneo and equipo and rival and fecha
-        matches = loader.find_matches(
-            season_slug=torneo, team=equipo, rival=rival, kickoff_date=fecha
-        )
+        assert anio is not None and torneo and equipo and rival
+        matches = [
+            loader.resolve_fixture(
+                anio=str(anio),
+                torneo=torneo,
+                equipo=equipo,
+                rival=rival,
+                fecha=fecha,
+            )
+        ]
     else:
-        assert torneo
-        matches = loader.find_matches(season_slug=torneo, team=equipo)
+        assert anio is not None and torneo
+        matches = loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
 
     complete = [meta for meta in matches if meta.coverage == Coverage.complete]
     seen: set[str] = set()
@@ -471,6 +474,7 @@ def list_ranked_chains(
 def analyze_action_xt_chains(
     model: ActionThreatModel,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -486,10 +490,11 @@ def analyze_action_xt_chains(
     if partido is not None:
         raise ValueError("analyze_action_xt_chains does not accept partido (scope / alcance)")
     scope = _resolve_chain_scope(
-        torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
+        anio=anio, torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
     top = list_ranked_chains(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,
@@ -540,7 +545,7 @@ def _collect_scored_chains(
         chains = isolate_chains(
             events,
             match_id=meta.match_id,
-            torneo=meta.season_slug,
+            torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
         )
@@ -597,6 +602,7 @@ def get_chain_by_rank(
     model: ActionThreatModel,
     *,
     rank: int,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -609,6 +615,7 @@ def get_chain_by_rank(
         raise ValueError("rank must be >= 1")
     ranked = list_ranked_chains(
         model,
+        anio=anio,
         torneo=torneo,
         equipo=equipo,
         rival=rival,

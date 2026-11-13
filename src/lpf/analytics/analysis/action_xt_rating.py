@@ -70,6 +70,7 @@ def _possession_shares(events: list[CanonicalEvent]) -> dict[str, float] | None:
 def analyze_action_xt_rating(
     model: ActionThreatModel,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     equipo: str | None = None,
     rival: str | None = None,
@@ -80,19 +81,16 @@ def analyze_action_xt_rating(
     """Rate players by action threat. Does not refit or write a file."""
     if partido is not None:
         raise ValueError("analyze_action_xt_rating does not accept partido (scope / alcance)")
-    match_mode = rival is not None or fecha is not None
-    if match_mode:
-        if not (torneo and equipo and rival and fecha):
-            raise ValueError("match scope requires torneo, equipo, rival and fecha")
+    if rival is not None:
+        if anio is None or not torneo or not equipo:
+            raise ValueError("match scope requires anio, torneo, equipo and rival")
         scope = "match"
         threshold = 0.0
     else:
-        if not torneo:
-            raise ValueError("tournament scope requires torneo")
-        if rival or fecha:
-            raise ValueError(
-                "tournament scope does not accept rival or fecha (scope / alcance)"
-            )
+        if fecha is not None:
+            raise ValueError("fecha solo acota el cruce; indicá rival")
+        if anio is None or not torneo:
+            raise ValueError("tournament scope requires anio and torneo")
         scope = "tournament"
         threshold = _MINUTES
 
@@ -103,11 +101,19 @@ def analyze_action_xt_rating(
     loader = DataLoader.get_instance()
     strategy = _packaged_xg()
     if scope == "match":
-        matches = loader.find_matches(
-            season_slug=torneo, team=equipo, rival=rival, kickoff_date=fecha
-        )
+        assert anio is not None and torneo and equipo and rival
+        matches = [
+            loader.resolve_fixture(
+                anio=str(anio),
+                torneo=torneo,
+                equipo=equipo,
+                rival=rival,
+                fecha=fecha,
+            )
+        ]
     else:
-        matches = loader.find_matches(season_slug=torneo, team=equipo)
+        assert anio is not None and torneo
+        matches = loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
 
     complete = [meta for meta in matches if meta.coverage == Coverage.complete]
     seen: set[str] = set()
@@ -137,7 +143,7 @@ def analyze_action_xt_rating(
         chains = isolate_chains(
             events,
             match_id=meta.match_id,
-            torneo=meta.season_slug,
+            torneo=meta.torneo,
             fecha=meta.kickoff_date,
             xg_by_event=xg_by_event,
         )

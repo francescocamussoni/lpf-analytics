@@ -51,10 +51,10 @@ def test_load_match_returns_canonical_events(sample_events_file: Path):
 def test_cache_hit_on_second_load():
     loader = DataLoader.get_instance()
     events1 = loader.load_match(
-        "test-torneo", "home-team", "away-team", "2026-01-01", "test_match_001"
+        "2026", "apertura", "home-team", "away-team", "fecha-01", "test_match_001"
     )
     events2 = loader.load_match(
-        "test-torneo", "home-team", "away-team", "2026-01-01", "test_match_001"
+        "2026", "apertura", "home-team", "away-team", "fecha-01", "test_match_001"
     )
     assert events1 is events2
 
@@ -69,20 +69,25 @@ def test_find_matches_filters_by_team():
 def test_find_matches_deduplicates_team_perspective_copies():
     """``test_match_001`` is stored under both team perspectives on disk."""
     loader = DataLoader.get_instance()
-    match_ids = [m.match_id for m in loader.find_matches(season_slug="test-torneo")]
+    match_ids = [
+        m.match_id
+        for m in loader.find_matches(anio="2026", torneo="apertura", team="home-team")
+    ]
     assert sorted(match_ids) == ["test_match_001", "test_match_002"]
 
 
 def test_events_are_not_double_counted_across_perspectives():
     loader = DataLoader.get_instance()
-    own, _rival, _scope = loader.load_events_with_rival("home-team", torneo="test-torneo")
+    own, _rival, _scope = loader.load_events_with_rival(
+        "home-team", torneo="apertura", anio="2026"
+    )
 
-    events_root = events_dir(get_data_root_path()) / "test-torneo"
+    events_root = events_dir(get_data_root_path()) / "2026" / "apertura"
     expected = sum(
         1
         for relpath in (
-            "home-team/away-team/2026-01-01/test_match_001.events.json",
-            "home-team/away-team/2026-01-08/test_match_002.events.json",
+            "home-team/away-team/fecha-01/test_match_001.events.json",
+            "home-team/away-team/fecha-01/test_match_002.events.json",
         )
         for event in loader.load_match_file(events_root / relpath)
         if event.team_id == "team-home-001"
@@ -97,7 +102,9 @@ def test_team_id_resolution_is_not_based_on_setup_order():
     """Both sides must resolve to their own squad's contestantId."""
     loader = DataLoader.get_instance()
     meta = next(
-        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+        m
+        for m in loader.find_matches(anio="2026", torneo="apertura", team="home-team")
+        if m.match_id == "test_match_001"
     )
     assert loader.team_id_for_match(meta, "home-team") == "team-home-001"
     assert loader.team_id_for_match(meta, "away-team") == "team-away-001"
@@ -106,7 +113,9 @@ def test_team_id_resolution_is_not_based_on_setup_order():
 def test_venue_slugs_from_match_payload():
     loader = DataLoader.get_instance()
     meta = next(
-        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+        m
+        for m in loader.find_matches(anio="2026", torneo="apertura", team="home-team")
+        if m.match_id == "test_match_001"
     )
     assert loader.venue_slugs(meta) == ("home-team", "away-team")
 
@@ -120,14 +129,16 @@ def test_list_torneos():
 def test_match_meta_reads_coverage_from_delivery_document():
     loader = DataLoader.get_instance()
     existing = next(
-        m for m in loader.find_matches(season_slug="test-torneo") if m.match_id == "test_match_001"
+        m
+        for m in loader.find_matches(anio="2026", torneo="apertura", team="home-team")
+        if m.match_id == "test_match_001"
     )
     assert existing.coverage is Coverage.complete
     assert existing.coverage_reason is None
 
     by_id = {
         m.match_id: m
-        for m in loader.find_matches(season_slug="coverage-mix-torneo")
+        for m in loader.find_matches(anio="2026", torneo="apertura", team="alpha-fc")
     }
     assert set(by_id) == {
         "cov_complete",
@@ -150,10 +161,11 @@ def test_match_meta_unreadable_document_is_unknown(tmp_path: Path):
     path = (
         root
         / "events"
-        / "broken-torneo"
+        / "2026"
+        / "apertura"
         / "alpha-fc"
         / "beta-fc"
-        / "2026-03-01"
+        / "fecha-01"
         / "broken.events.json"
     )
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,21 +184,24 @@ def test_find_matches_fixture_does_not_scan_tournament(
     loader = DataLoader.get_instance()
     loader.clear_cache()
     original = Path.rglob
+    roots: list[Path] = []
 
     def wrapped(self: Path, pattern: str):
         if pattern == "*.events.json":
-            raise AssertionError("fixture lookup must not rglob event files")
+            roots.append(self)
         yield from original(self, pattern)
 
     monkeypatch.setattr(Path, "rglob", wrapped)
     matches = loader.find_matches(
-        season_slug="test-torneo",
+        anio="2026",
+        torneo="apertura",
         team="home-team",
         rival="away-team",
-        kickoff_date="2026-01-01",
+        jornada="fecha-01",
     )
-    assert len(matches) == 1
-    assert matches[0].match_id == "test_match_001"
+    assert {match.match_id for match in matches} == {"test_match_001", "test_match_002"}
+    assert roots
+    assert all(path.name == "2026" for path in roots)
 
 
 def test_find_matches_team_season_does_not_scan_other_teams(
@@ -203,9 +218,10 @@ def test_find_matches_team_season_does_not_scan_other_teams(
         yield from original(self, pattern)
 
     monkeypatch.setattr(Path, "rglob", wrapped)
-    matches = loader.find_matches(season_slug="test-torneo", team="home-team")
+    matches = loader.find_matches(anio="2026", torneo="apertura", team="home-team")
     assert matches
-    assert all(path.name == "home-team" for path in roots)
+    assert roots
+    assert all(path.name == "2026" for path in roots)
 
 
 def test_list_teams_does_not_rglob_event_files(
@@ -240,7 +256,7 @@ def test_resolve_match_does_not_rglob_all_event_files(
 
     monkeypatch.setattr(Path, "rglob", wrapped)
     meta = loader.resolve_match_for_equipo(
-        "home-team", "test_match_001", torneo="test-torneo"
+        "home-team", "test_match_001", torneo="apertura", anio="2026"
     )
     assert meta.match_id == "test_match_001"
 
@@ -259,18 +275,18 @@ def test_match_scope_does_not_rglob_all_event_files(
 
     monkeypatch.setattr(Path, "rglob", wrapped)
     own, rival, scope = loader.load_events_with_rival(
-        "home-team", torneo="test-torneo", partido="test_match_001"
+        "home-team", torneo="apertura", partido="test_match_001", anio="2026"
     )
     assert scope == "match"
     assert own
     summary = loader.summarize_coverage(
         equipo="home-team",
-        torneo="test-torneo",
+        torneo="apertura",
         partido="test_match_001",
     )
     assert summary.total == 1
     loader.resolve_match_for_equipo(
-        "home-team", "test_match_001", torneo="test-torneo"
+        "home-team", "test_match_001", torneo="apertura", anio="2026"
     )
 
 

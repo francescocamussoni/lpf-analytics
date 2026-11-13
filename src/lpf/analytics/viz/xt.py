@@ -46,6 +46,7 @@ def _reject_named(selectors: dict[str, str | None]) -> None:
 def plot_xt_surface(
     surface: ThreatSurface,
     *,
+    anio: int | None = None,
     equipo: str | None = None,
     partido: str | None = None,
     torneo: str | None = None,
@@ -56,6 +57,7 @@ def plot_xt_surface(
     """Draw the 16×12 surface. Attack is to the right. Does not write a PNG."""
     _reject_named(
         {
+            "anio": str(anio) if anio is not None else None,
             "equipo": equipo,
             "partido": partido,
             "torneo": torneo,
@@ -137,6 +139,7 @@ def plot_xt_surface(
 def plot_xt_bars(
     surface: ThreatSurface,
     *,
+    anio: int,
     torneo: str,
     jugador: str | None = None,
     credit: str = "added",
@@ -152,6 +155,7 @@ def plot_xt_bars(
 
     table = analyze_xt_rating(
         surface,
+        anio=anio,
         torneo=torneo,
         jugador=jugador,
         credit=credit,

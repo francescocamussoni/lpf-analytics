@@ -254,11 +254,12 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
         self,
         *,
         equipo: str,
+        anio: int,
         torneo: str,
         jugador: str,
         coverage: CoverageSummary,
     ) -> PlayerRadarStatsDict:
-        lines, unique = self._load_tournament(torneo)
+        lines, unique = self._load_tournament(anio, torneo)
         from lpf.analytics.data.player_registry import PlayerRegistry
 
         registry = PlayerRegistry.get_instance()
@@ -280,32 +281,35 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
     def eligible_for_club(
         self,
         *,
+        anio: int,
         equipo: str,
         torneo: str,
         coverage: CoverageSummary,
     ) -> list[PlayerRadarStatsDict]:
         """One tournament pass; field players with ≥400 minutes at ``equipo``."""
-        return self._eligible(torneo=torneo, coverage=coverage, equipo=equipo)
+        return self._eligible(anio=anio, torneo=torneo, coverage=coverage, equipo=equipo)
 
     def eligible_for_tournament(
         self,
         *,
+        anio: int,
         torneo: str,
         coverage: CoverageSummary,
     ) -> list[PlayerRadarStatsDict]:
         """One tournament pass; field players with ≥400 minutes at any club."""
-        return self._eligible(torneo=torneo, coverage=coverage, equipo=None)
+        return self._eligible(anio=anio, torneo=torneo, coverage=coverage, equipo=None)
 
     def _eligible(
         self,
         *,
+        anio: int,
         torneo: str,
         coverage: CoverageSummary,
         equipo: str | None,
     ) -> list[PlayerRadarStatsDict]:
         from lpf.analytics.data.player_registry import PlayerRegistry
 
-        lines, unique = self._load_tournament(torneo)
+        lines, unique = self._load_tournament(anio, torneo)
         registry = PlayerRegistry.get_instance()
         years = {
             int(meta.kickoff_date[:4])
@@ -340,11 +344,11 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
         return rows
 
     def _load_tournament(
-        self, torneo: str
+        self, anio: int, torneo: str
     ) -> tuple[dict[tuple[str, str], _Line], dict[str, MatchMeta]]:
         loader = DataLoader.get_instance()
-        loader.require_torneo(torneo)
-        matches = loader.find_matches(season_slug=torneo)
+        loader.require_torneo(torneo, anio=str(anio))
+        matches = loader.find_matches(anio=str(anio), torneo=torneo)
         if not matches:
             raise data_root_error(f"No events for torneo '{torneo}'")
         unique: dict[str, MatchMeta] = {}
