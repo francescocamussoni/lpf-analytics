@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from lpf.scraping.catalog.db import open_catalog
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.catalog.models import Coverage, MatchStatus
 from lpf.scraping.settings import build_settings
 from lpf.scraping.store.json_layout import write_match_artifacts
@@ -14,6 +15,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sam
 MATCH_ID = "4z5dp6mexzfv93ifk6viw7z84"
 SEASON = "liga-test-2025"
 KICKOFF = "2025-03-10"
+_PLACEMENT = MatchPlacement("2025", "apertura", "fecha-10")
 
 
 def test_backfill_legacy_match_perspectives_from_date_path(tmp_path: Path) -> None:
@@ -31,11 +33,12 @@ def test_backfill_legacy_match_perspectives_from_date_path(tmp_path: Path) -> No
     delivery = build_delivery_document(
         payload,
         match_url="https://example.com/match",
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=KICKOFF,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     write_match_artifacts(
         settings,
@@ -142,11 +145,12 @@ def test_reconcile_runs_backfill(tmp_path: Path) -> None:
     delivery = build_delivery_document(
         payload,
         match_url="https://example.com/match",
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=KICKOFF,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     write_match_artifacts(
         settings,

@@ -11,6 +11,7 @@ import pytest
 from lpf.scraping.capture.process import ProcessOutcome, is_match_fully_skippable, process_one_match
 from lpf.scraping.catalog.db import open_catalog
 from lpf.scraping.catalog.models import Coverage, MatchStatus
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.settings import build_settings
 from lpf.scraping.store.json_layout import (
@@ -30,6 +31,7 @@ SEASON = "liga-test-2025"
 TEAM = "rosario-central"
 RIVAL = "platense"
 KICKOFF = "2025-03-10"
+_PLACEMENT = MatchPlacement("2025", "apertura", "fecha-10")
 
 
 @pytest.fixture
@@ -65,11 +67,12 @@ def _seed_complete_perspective(catalog, settings, payload: dict) -> None:
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=kickoff,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     delivery["storage_perspective"] = {"team_slug": TEAM, "rival_slug": RIVAL}
     write_perspective_artifacts(
@@ -186,11 +189,12 @@ def test_reconcile_imports_orphan_legacy_files(catalog, settings) -> None:
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=kickoff,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     write_match_artifacts(
         settings,
@@ -221,11 +225,12 @@ def test_reconcile_opens_gap_when_legacy_files_missing(catalog, settings) -> Non
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=kickoff,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     write_match_artifacts(
         settings,

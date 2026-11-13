@@ -18,7 +18,14 @@
     "competition": {
       "id": "comp-lp-2025",
       "name": "Liga Profesional 2025"
-    }
+    },
+    "tournamentCalendar": {
+      "name": "2025"
+    },
+    "stage": {
+      "name": "1st Phase"
+    },
+    "week": "10"
   },
   "liveData": {
     "event": [

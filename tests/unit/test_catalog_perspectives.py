@@ -15,6 +15,7 @@ from lpf.scraping.capture.process import (
 )
 from lpf.scraping.catalog.db import open_catalog
 from lpf.scraping.catalog.models import Coverage, MatchStatus
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.normalize.events import build_delivery_document, sha256_json
 from lpf.scraping.settings import build_settings
@@ -35,6 +36,7 @@ SEASON = "argentina-liga-profesional"
 TEAM = "rosario-central"
 RIVAL = "platense"
 KICKOFF = "2025-03-10"
+_PLACEMENT = MatchPlacement("2025", "apertura", "fecha-10")
 
 
 @pytest.fixture
@@ -95,11 +97,12 @@ def _write_perspective(
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=KICKOFF,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     delivery["storage_perspective"] = {
         "team_slug": team_slug,
@@ -169,9 +172,8 @@ def test_copy_perspective_artifacts_updates_delivery_paths(
         / f"{MATCH_ID}.matchevent.json"
     )
     doc = json.loads(events_path.read_text(encoding="utf-8"))
-    assert doc["provenance"]["raw_relpath"] == (
-        f"raw/{SEASON}/{RIVAL}/{TEAM}/{KICKOFF}/{MATCH_ID}.matchevent.json"
-    )
+    assert "raw_relpath" not in doc["provenance"]
+    assert "raw_sha256" not in doc["provenance"]
     assert doc["storage_perspective"] == {
         "team_slug": RIVAL,
         "rival_slug": TEAM,
@@ -246,11 +248,12 @@ def test_reconcile_imports_orphan_perspective_files(
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=KICKOFF,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     delivery["storage_perspective"] = {"team_slug": TEAM, "rival_slug": RIVAL}
     write_perspective_artifacts(

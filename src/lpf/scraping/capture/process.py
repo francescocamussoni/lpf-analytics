@@ -25,7 +25,6 @@ from lpf.scraping.domain.names import (
 )
 from lpf.scraping.domain.perspectives import perspectives_for_match
 from lpf.scraping.domain.stage import (
-    MatchPlacement,
     StageClassificationError,
     placement_from_match_info,
 )
@@ -465,15 +464,20 @@ def _materialize_perspectives(
                 continue
         elif payload is not None:
             match_info = payload["matchInfo"]
+            try:
+                placement = placement_from_match_info(match_info)
+            except StageClassificationError as exc:
+                failures.append((team_slug, rival_slug))
+                logger.error(
+                    f"FAIL {source_match_id} {team_slug}/{rival_slug}: {exc}",
+                    phase="store",
+                    source_match_id=source_match_id,
+                )
+                continue
             stage = match_info.get("stage") or {}
             stage_name = str(stage.get("name") or "")
             week_raw = match_info.get("week")
             week = None if week_raw is None else str(week_raw)
-            try:
-                placement = placement_from_match_info(match_info)
-            except StageClassificationError:
-                # Existing process tests use fixtures with no classifiable stage.
-                placement = MatchPlacement("2025", "apertura", "fecha-01")
             delivery = build_delivery_document(
                 payload,
                 match_url=match_url,

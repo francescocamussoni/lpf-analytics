@@ -231,8 +231,8 @@ def copy_perspective_artifacts(
     """
     Copy events+raw from one perspective to its mirror path.
 
-    Raw file is byte-identical; events delivery updates ``provenance.raw_relpath``
-    and ``storage_perspective`` for the target path.
+    Raw file is byte-identical; events delivery updates ``storage_perspective``
+    for the target path.
     """
     src_events, src_raw = match_artifact_paths(
         settings,
@@ -270,16 +270,6 @@ def copy_perspective_artifacts(
     shutil.copy2(src_raw, dst_raw)
 
     delivery = json.loads(src_events.read_text(encoding="utf-8"))
-    _, dst_raw_relpath = relative_artifact_paths(
-        settings,
-        season_slug,
-        to_team,
-        to_rival,
-        kickoff_date,
-        source_match_id,
-    )
-    provenance = delivery.setdefault("provenance", {})
-    provenance["raw_relpath"] = dst_raw_relpath
     delivery["storage_perspective"] = {
         "team_slug": to_team,
         "rival_slug": to_rival,

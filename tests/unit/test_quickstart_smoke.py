@@ -14,6 +14,7 @@ from lpf.scraping.capture.process import (
 )
 from lpf.scraping.catalog.db import open_catalog
 from lpf.scraping.catalog.models import Coverage, MatchStatus, RunCounters, RunStatus
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.report.run_report import write_run_report
 from lpf.scraping.settings import build_settings
@@ -34,6 +35,7 @@ SEASON = "argentina-liga-profesional"
 TEAM = "rosario-central"
 RIVAL = "platense"
 KICKOFF = "2025-03-10"
+_PLACEMENT = MatchPlacement("2025", "apertura", "fecha-10")
 
 
 def _payload() -> dict:
@@ -112,11 +114,12 @@ def test_quickstart_scenario3_partial_mirror_skip_without_refetch(
     delivery = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath=raw_relpath,
-        raw_sha256=raw_sha,
         season_slug=SEASON,
         kickoff_date=KICKOFF,
         source_match_id=MATCH_ID,
+        placement=_PLACEMENT,
+        stage_name="1st Phase",
+        week="10",
     )
     delivery["storage_perspective"] = {"team_slug": TEAM, "rival_slug": RIVAL}
     write_perspective_artifacts(
@@ -247,7 +250,7 @@ def test_quickstart_scenario6_status_and_report(tmp_path: Path) -> None:
 
 
 def test_quickstart_scenario7_delivery_provenance_path(tmp_path: Path) -> None:
-    """Principio I: provenance.raw_relpath uses team/rival/fecha layout."""
+    """Delivered events keep the match URL and do not store a raw path."""
     settings = build_settings(data_dir=tmp_path, team_filter=[TEAM])
     catalog = open_catalog(settings)
     process_one_match(
@@ -268,7 +271,9 @@ def test_quickstart_scenario7_delivery_provenance_path(tmp_path: Path) -> None:
     doc = json.loads(events_path.read_text(encoding="utf-8"))
     assert doc.get("source") == "scoresway-matchevent"
     assert doc["events"]
-    assert doc["provenance"]["raw_relpath"] == (
-        f"raw/{SEASON}/{TEAM}/{RIVAL}/{KICKOFF}/{MATCH_ID}.matchevent.json"
-    )
+    assert doc["anio"] == "2025"
+    assert doc["torneo"] == "apertura"
+    assert doc["jornada"] == "fecha-10"
+    assert "raw_relpath" not in doc["provenance"]
+    assert "raw_sha256" not in doc["provenance"]
     catalog.close()
