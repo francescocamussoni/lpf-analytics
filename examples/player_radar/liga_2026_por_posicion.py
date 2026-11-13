@@ -100,7 +100,7 @@ def main() -> None:
             f"Sin partidos para {TORNEO}. Revisá LPF_DATA_ROOT o ./data."
         )
 
-    coverage = loader.summarize_coverage(torneo=TORNEO)
+    coverage = loader.summarize_coverage(anio=str(ANIO), torneo=TORNEO)
     print(f"Cargando {TORNEO} (una pasada) ...", flush=True)
     rows = PlayerRadarAnalyzer().eligible_for_tournament(
         anio=ANIO,
