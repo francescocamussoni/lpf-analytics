@@ -190,7 +190,7 @@ def test_process_one_match_writes_catalog_official_scores(tmp_path: Path) -> Non
 
 
 def test_empty_event_list_is_written_as_partial(tmp_path: Path) -> None:
-    settings = build_settings(data_dir=tmp_path, team_filter=[TEAM])
+    settings = build_settings(data_dir=tmp_path)
     catalog = open_catalog(settings)
     logger = RunLogger(settings, "partial-run", "logs/test.jsonl")
     payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
@@ -206,17 +206,46 @@ def test_empty_event_list_is_written_as_partial(tmp_path: Path) -> None:
 
     assert result.outcome == ProcessOutcome.OK
     assert result.coverage == Coverage.PARTIAL
-    events_path = _events_file(settings, TEAM, RIVAL)
-    assert events_path.is_file()
-    delivery = json.loads(events_path.read_text(encoding="utf-8"))
-    assert delivery["coverage"] == "partial"
-    assert delivery["events"] == []
+    for team, rival in ((TEAM, RIVAL), (RIVAL, TEAM)):
+        events_path = _events_file(settings, team, rival)
+        assert events_path.is_file()
+        delivery = json.loads(events_path.read_text(encoding="utf-8"))
+        assert delivery["coverage"] == "partial"
+        assert delivery["events"] == []
+        perspective = catalog.get_perspective(MATCH_ID, team, rival)
+        assert perspective is not None
+        assert perspective["coverage"] == Coverage.PARTIAL.value
     row = catalog.get_match(MATCH_ID)
     assert row is not None
     assert row["coverage"] == Coverage.PARTIAL.value
-    perspective = catalog.get_perspective(MATCH_ID, TEAM, RIVAL)
-    assert perspective is not None
-    assert perspective["coverage"] == Coverage.PARTIAL.value
+
+    with patch(
+        "lpf.scraping.capture.process.capture_matchevent_payload",
+        return_value=payload,
+    ) as mock_capture:
+        second = process_one_match(
+            catalog,
+            settings,
+            logger,
+            match_url=MATCH_URL,
+            source_match_id=MATCH_ID,
+            season_slug=SEASON,
+        )
+
+    mock_capture.assert_called_once()
+    assert second.outcome == ProcessOutcome.OK
+    assert second.coverage == Coverage.PARTIAL
+    row = catalog.get_match(MATCH_ID)
+    assert row is not None
+    assert row["coverage"] == Coverage.PARTIAL.value
+    for team, rival in ((TEAM, RIVAL), (RIVAL, TEAM)):
+        delivery = json.loads(
+            _events_file(settings, team, rival).read_text(encoding="utf-8")
+        )
+        assert delivery["coverage"] == "partial"
+        perspective = catalog.get_perspective(MATCH_ID, team, rival)
+        assert perspective is not None
+        assert perspective["coverage"] == Coverage.PARTIAL.value
     catalog.close()
 
 

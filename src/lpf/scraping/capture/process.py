@@ -361,13 +361,23 @@ def _sort_pending_materialization(
     return copies + writes
 
 
-def _placement_from_events_file(path: Path) -> MatchPlacement | None:
-    """Return placement when the events JSON has anio, torneo, and jornada."""
+def _events_document(path: Path) -> dict[str, Any] | None:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
         return None
     if not isinstance(doc, dict):
+        return None
+    return doc
+
+
+def _placement_from_events_file(path: Path) -> MatchPlacement | None:
+    """Return placement when a complete events JSON has anio, torneo, and jornada.
+
+    A partial document is not a copy source: the next capture must fetch again.
+    """
+    doc = _events_document(path)
+    if doc is None or doc.get("coverage") != Coverage.COMPLETE.value:
         return None
     anio = doc.get("anio")
     torneo = doc.get("torneo")
@@ -375,6 +385,24 @@ def _placement_from_events_file(path: Path) -> MatchPlacement | None:
     if not anio or not torneo or not jornada:
         return None
     return MatchPlacement(str(anio), str(torneo), str(jornada))
+
+
+def _recorded_coverage(
+    path: Path,
+    fallback: Coverage,
+    fallback_reason: str | None,
+) -> tuple[Coverage, str | None]:
+    """Keep catalog coverage aligned with the events document."""
+    doc = _events_document(path)
+    if doc is None:
+        return fallback, fallback_reason
+    raw = doc.get("coverage")
+    if raw == Coverage.PARTIAL.value:
+        reason = doc.get("coverage_reason")
+        return Coverage.PARTIAL, str(reason) if reason else fallback_reason
+    if raw == Coverage.COMPLETE.value:
+        return Coverage.COMPLETE, None
+    return fallback, fallback_reason
 
 
 def _metadata_from_mirror_perspective(
@@ -574,6 +602,9 @@ def _materialize_perspectives(
 
         events_relpath = settings_relative(settings, events_abs).as_posix()
         patch_delivery_official_scores(events_abs, score_home, score_away)
+        recorded_coverage, recorded_reason = _recorded_coverage(
+            events_abs, coverage, coverage_reason
+        )
 
         catalog.upsert_perspective_stub(
             source_match_id=source_match_id,
@@ -584,11 +615,11 @@ def _materialize_perspectives(
             source_match_id=source_match_id,
             team_slug=team_slug,
             rival_slug=rival_slug,
-            coverage=coverage,
+            coverage=recorded_coverage,
             events_path=events_relpath,
             event_count=perspective_event_count,
             quality_flags=quality_flags,
-            coverage_reason=coverage_reason,
+            coverage_reason=recorded_reason,
         )
         written += 1
         succeeded.append((team_slug, rival_slug))
@@ -937,20 +968,32 @@ def process_one_match(
                 message="Todas las perspectivas ya existían",
                 perspective_stats=copy_stats,
             )
-        if first_events_path and is_match_fully_skippable(
-            catalog, provisional_id, team_filter=effective_filter
+        copied_coverage = Coverage.COMPLETE
+        copied_reason = None
+        if first_events_path:
+            copied_coverage, copied_reason = _recorded_coverage(
+                settings.data_dir / first_events_path,
+                Coverage.COMPLETE,
+                None,
+            )
+        if first_events_path and (
+            copied_coverage == Coverage.PARTIAL
+            or is_match_fully_skippable(
+                catalog, provisional_id, team_filter=effective_filter
+            )
         ):
             catalog.record_capture_success(
                 source_match_id=provisional_id,
-                coverage=Coverage.COMPLETE,
+                coverage=copied_coverage,
                 events_path=first_events_path,
                 event_count=event_count,
                 quality_flags=quality_flags,
+                coverage_reason=copied_reason,
             )
         return ProcessResult(
             outcome=ProcessOutcome.OK,
             source_match_id=provisional_id,
-            coverage=Coverage.COMPLETE,
+            coverage=copied_coverage,
             message=f"{written} perspectiva(s) copiada(s)",
             event_count=event_count,
             perspective_stats=copy_stats,
