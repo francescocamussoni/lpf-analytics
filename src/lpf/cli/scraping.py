@@ -861,7 +861,7 @@ def run_full_pipeline(
 
 
 def register_scrape_commands(scrape_app: typer.Typer) -> None:
-    """Attach discover / events / status / squads / crests / birthdays / full."""
+    """Attach discover / events / status / squads / crests / birthdays / migrate / full."""
 
     @scrape_app.command("discover")
     def discover(
@@ -1075,6 +1075,17 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         )
         _emit_outcome(ctx, "scrape birthdays", outcome)
         raise typer.Exit(code=outcome.exit_code)
+
+    @scrape_app.command("migrate")
+    def migrate(ctx: typer.Context) -> None:
+        """Move stored matches into the year and matchday tree."""
+        from lpf.scraping.store.migrate_layout import migrate_data_root
+
+        settings = _settings(ctx, torneo=None)
+        report = migrate_data_root(settings.data_dir)
+        typer.echo(
+            f"moved={report.moved} skipped={report.skipped_existing} failed={len(report.failed)}"
+        )
 
     @scrape_app.command("full")
     def full(
