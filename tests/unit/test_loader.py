@@ -2,22 +2,36 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 import lpf.analytics
 from lpf.analytics.config import get_data_root_path
-from lpf.analytics.data.loader import DataLoader
+from lpf.analytics.data.loader import DataLoader, data_root_error
 from lpf.analytics.data.team_registry import TeamRegistry
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.core.coverage import Coverage
 from lpf.core.paths import events_dir
 
 
+_YEAR_LAYOUT_TESTS = frozenset(
+    {
+        "test_resolve_unique_regular_without_fecha",
+        "test_two_regular_jornadas_require_fecha",
+        "test_no_regular_lists_rounds",
+        "test_anio_includes_both_tournaments_and_playoffs",
+        "test_torneo_without_anio_raises",
+    }
+)
+
+
 @pytest.fixture(autouse=True)
-def setup_loader(fixture_data_root: Path):
-    lpf.analytics.configure(data_root=fixture_data_root)
+def setup_loader(fixture_data_root: Path, request: pytest.FixtureRequest):
+    # Year-layout tests pin LPF_DATA_ROOT themselves. configure() would hide it.
+    if request.node.name not in _YEAR_LAYOUT_TESTS:
+        lpf.analytics.configure(data_root=fixture_data_root)
     loader = DataLoader.get_instance()
     loader.clear_cache()
     TeamRegistry.get_instance().clear_cache()
@@ -258,3 +272,80 @@ def test_match_scope_does_not_rglob_all_event_files(
     loader.resolve_match_for_equipo(
         "home-team", "test_match_001", torneo="test-torneo"
     )
+
+
+def _write(root: Path, anio, torneo, equipo, rival, jornada, match_id, kickoff):
+    path = root / "events" / anio / torneo / equipo / rival / jornada / f"{match_id}.events.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps(
+            {
+                "anio": anio,
+                "torneo": torneo,
+                "jornada": jornada,
+                "kickoff_date": kickoff,
+                "source_match_id": match_id,
+                "coverage": "complete",
+                "events": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_resolve_unique_regular_without_fecha(tmp_path, monkeypatch):
+    _write(
+        tmp_path,
+        "2025",
+        "apertura",
+        "san-lorenzo",
+        "deportivo-riestra",
+        "fecha-14",
+        "abc",
+        "2025-04-20",
+    )
+    monkeypatch.setenv("LPF_DATA_ROOT", str(tmp_path))
+    DataLoader.get_instance().clear_cache()
+    meta = DataLoader.get_instance().resolve_fixture(
+        anio="2025", torneo="apertura", equipo="san-lorenzo", rival="deportivo-riestra"
+    )
+    assert meta.jornada == "fecha-14"
+    assert meta.match_id == "abc"
+
+
+def test_two_regular_jornadas_require_fecha(tmp_path, monkeypatch):
+    _write(tmp_path, "2025", "apertura", "aa", "bb", "fecha-01", "m1", "2025-02-01")
+    _write(tmp_path, "2025", "apertura", "aa", "bb", "fecha-02", "m2", "2025-02-08")
+    monkeypatch.setenv("LPF_DATA_ROOT", str(tmp_path))
+    DataLoader.get_instance().clear_cache()
+    with pytest.raises(data_root_error) as exc:
+        DataLoader.get_instance().resolve_fixture(
+            anio="2025", torneo="apertura", equipo="aa", rival="bb"
+        )
+    assert "fecha" in str(exc.value)
+
+
+def test_no_regular_lists_rounds(tmp_path, monkeypatch):
+    _write(tmp_path, "2025", "apertura", "aa", "bb", "octavos", "m1", "2025-05-10")
+    monkeypatch.setenv("LPF_DATA_ROOT", str(tmp_path))
+    DataLoader.get_instance().clear_cache()
+    with pytest.raises(data_root_error) as exc:
+        DataLoader.get_instance().resolve_fixture(
+            anio="2025", torneo="apertura", equipo="aa", rival="bb"
+        )
+    assert "octavos" in str(exc.value)
+
+
+def test_anio_includes_both_tournaments_and_playoffs(tmp_path, monkeypatch):
+    _write(tmp_path, "2025", "apertura", "aa", "bb", "fecha-01", "m1", "2025-02-01")
+    _write(tmp_path, "2025", "clausura", "aa", "bb", "octavos", "m2", "2025-12-01")
+    _write(tmp_path, "2026", "apertura", "aa", "bb", "fecha-01", "m3", "2026-02-01")
+    monkeypatch.setenv("LPF_DATA_ROOT", str(tmp_path))
+    DataLoader.get_instance().clear_cache()
+    matches = DataLoader.get_instance().find_matches(anio="2025")
+    assert {m.match_id for m in matches} == {"m1", "m2"}
+
+
+def test_torneo_without_anio_raises():
+    with pytest.raises(ValueError, match="torneo requiere anio"):
+        DataLoader.get_instance().find_matches(torneo="apertura")

@@ -219,17 +219,11 @@ def crest_file(data_root: Path, slug: str, ext: str = "png") -> Path:
 # (i.e. the data-root and "events" prefix are already stripped).
 
 def is_canonical_layout(relative_parts: tuple[str, ...]) -> bool:
-    """Return ``True`` for the canonical 5-segment perspective layout.
+    """Return ``True`` for the year layout recognised by :func:`is_year_layout`.
 
-    Expected form: ``(torneo, team, rival, YYYY-MM-DD, filename)``
-
-    This is the only layout that the analysis domain processes normally.
+    Expected form: ``(año, torneo, team, rival, jornada, filename)``.
     """
-    return (
-        len(relative_parts) == 5
-        and not _is_date_segment(relative_parts[1])
-        and _is_date_segment(relative_parts[3])
-    )
+    return is_year_layout(relative_parts)
 
 
 def is_year_layout(relative_parts: tuple[str, ...]) -> bool:

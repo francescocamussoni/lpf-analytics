@@ -16,15 +16,28 @@ from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.core.config import DataRootOrigin, get_data_root
 from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage, read_coverage
 from lpf.core.paths import (
+    canonical_events_path,
     events_dir,
     is_canonical_layout,
     is_legacy_date_layout,
     is_perspective_without_date,
+    is_year_layout,
 )
 
 _slugify_name = slugify_team_name
 _DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_RONDAS = frozenset({"octavos", "cuartos", "semifinal", "final"})
 logger = logging.getLogger(__name__)
+
+
+def normalize_jornada(fecha: str) -> str:
+    if fecha.isdigit():
+        return f"fecha-{int(fecha):02d}"
+    return fecha
+
+
+def is_regular_jornada(jornada: str) -> bool:
+    return jornada.startswith("fecha-") and jornada[6:].isdigit()
 
 
 class DataRootError(FileNotFoundError):
@@ -32,7 +45,8 @@ class DataRootError(FileNotFoundError):
 
     Replaces the old ``EnvironmentError`` raised when configuration was
     absent (FR-016).  The message always includes the resolved path and
-    cascade origin (``explicit``, ``environment``, or ``default``).
+    cascade origin (``explicit``, ``environment``, or ``default``) when
+    ``path`` and ``origin`` are left to the current data root.
     """
 
     path: Path
@@ -42,22 +56,27 @@ class DataRootError(FileNotFoundError):
         self,
         message: str,
         *,
-        path: Path,
-        origin: DataRootOrigin,
+        path: Path | None = None,
+        origin: DataRootOrigin | None = None,
     ) -> None:
+        resolved_path = path
+        resolved_origin = origin
+        if resolved_path is None or resolved_origin is None:
+            resolution = get_data_root()
+            if resolved_path is None:
+                resolved_path = resolution.path
+            if resolved_origin is None:
+                resolved_origin = resolution.origin
+            message = (
+                f"{message} (data root: {resolved_path}, origin: {resolved_origin.value})"
+            )
         super().__init__(message)
-        self.path = Path(path)
-        self.origin = origin
+        self.path = Path(resolved_path)
+        self.origin = resolved_origin
 
 
-def data_root_error(reason: str) -> DataRootError:
-    """Build a :class:`DataRootError` for the currently resolved data root."""
-    resolution = get_data_root()
-    return DataRootError(
-        f"{reason} (data root: {resolution.path}, origin: {resolution.origin.value})",
-        path=resolution.path,
-        origin=resolution.origin,
-    )
+# Exception type. ``raise data_root_error("...")`` fills path and origin.
+data_root_error = DataRootError
 
 
 @dataclass(frozen=True)
@@ -66,20 +85,23 @@ class MatchMeta:
     Metadata for a discovered match event file.
 
     Event files are stored per team perspective under
-    ``events/{season}/{team}/{rival}/{date}/``, so ``team`` and ``rival`` describe
-    the directory layout, **not** which side played at home. The true home and
-    away sides live in the match payload.
+    ``events/{anio}/{torneo}/{team}/{rival}/{jornada}/``, so ``team`` and
+    ``rival`` describe the directory layout, **not** which side played at home.
+    The true home and away sides live in the match payload. ``kickoff_date``
+    is read from the JSON document.
 
     ``coverage`` and ``coverage_reason`` come from the delivery document
     (FR-014a, data-model.md).  A missing or unrecognised ``coverage`` field
     is ``Coverage.unknown`` — never treated as complete (FR-014c).
     """
 
-    match_id: str
-    season_slug: str
+    anio: str
+    torneo: str
     team: str
     rival: str
+    jornada: str
     kickoff_date: str
+    match_id: str
     file_path: Path
     coverage: Coverage
     coverage_reason: str | None
@@ -124,7 +146,7 @@ class DataLoader:
 
     def __init__(self) -> None:
         self._translator = OptaTranslator()
-        self._cache: dict[tuple[str, str, str, str, str], list[CanonicalEvent]] = {}
+        self._cache: dict[tuple[str, ...], list[CanonicalEvent]] = {}
         self._indexes: dict[Path, _EventsIndex] = {}
 
     @classmethod
@@ -140,18 +162,19 @@ class DataLoader:
 
     def load_match(
         self,
-        season_slug: str,
+        anio: str,
+        torneo: str,
         team: str,
         rival: str,
-        kickoff_date: str,
+        jornada: str,
         match_id: str,
     ) -> list[CanonicalEvent]:
         """Load and translate all events for a single match."""
-        cache_key = (season_slug, team, rival, kickoff_date, match_id)
+        cache_key = (anio, torneo, team, rival, jornada, match_id)
         if cache_key in self._cache:
             return self._cache[cache_key]
 
-        path = self._resolve_match_path(season_slug, team, rival, kickoff_date, match_id)
+        path = self._resolve_match_path(anio, torneo, team, rival, jornada, match_id)
         payload = json.loads(path.read_text(encoding="utf-8"))
         events = [self._translator.translate(event) for event in payload.get("events", [])]
         self._cache[cache_key] = events
@@ -164,46 +187,73 @@ class DataLoader:
 
     def find_matches(
         self,
-        season_slug: str | None = None,
+        anio: str | None = None,
+        torneo: str | None = None,
         team: str | None = None,
-        *,
         rival: str | None = None,
-        kickoff_date: str | None = None,
+        jornada: str | None = None,
     ) -> list[MatchMeta]:
         """
-        Discover match files, optionally filtered by tournament or team slug.
+        Discover year-layout match files.
 
-        ``rival`` and ``kickoff_date`` resolve a single fixture folder when
-        ``team`` is also set, without walking the rest of ``events/``.
-
-        Every match is written once per team perspective, so the same
-        ``match_id`` appears under both ``{a}/{b}/`` and ``{b}/{a}/`` with
-        identical events. Results are deduplicated per season and match so that
-        callers never aggregate a match twice.
+        ``torneo`` without ``anio`` is an error. The same ``match_id`` is
+        written once per team perspective; results are deduplicated by
+        ``(anio, torneo, match_id)``.
         """
-        if team and rival and kickoff_date:
-            matches = self._locate_fixture(
-                season_slug=season_slug,
-                team=team,
-                rival=rival,
-                kickoff_date=kickoff_date,
-            )
-            if matches or season_slug or team:
-                return matches
-        index = self._index_for_selectors(season_slug, team)
+        if torneo is not None and anio is None:
+            raise ValueError("torneo requiere anio")
+        events_root = self._events_root()
+        scan_root = events_root / anio if anio else events_root
+        if anio and not scan_root.is_dir():
+            return []
+        index = self._get_index(scan_root)
         if (
-            season_slug is None
+            anio is None
+            and torneo is None
             and team is None
+            and rival is None
+            and jornada is None
             and not index.has_files
         ):
             raise data_root_error(f"No event data under {index.root}")
         return self._filter_canonical(
             index,
-            season_slug=season_slug,
+            anio=anio,
+            torneo=torneo,
             team=team,
             rival=rival,
-            kickoff_date=kickoff_date,
+            jornada=jornada,
         )
+
+    def resolve_fixture(
+        self,
+        *,
+        anio: str,
+        torneo: str,
+        equipo: str,
+        rival: str,
+        fecha: str | None = None,
+    ) -> MatchMeta:
+        matches = self.find_matches(anio=anio, torneo=torneo, team=equipo, rival=rival)
+        if fecha is not None:
+            jornada = normalize_jornada(fecha)
+            chosen = [m for m in matches if m.jornada == jornada]
+            if len(chosen) != 1:
+                raise data_root_error(
+                    f"jornada '{jornada}' no resuelve un único partido "
+                    f"({len(chosen)} archivos)"
+                )
+            return chosen[0]
+        regular = [m for m in matches if is_regular_jornada(m.jornada)]
+        if len(regular) == 1:
+            return regular[0]
+        if len(regular) == 0:
+            rounds = sorted({m.jornada for m in matches})
+            raise data_root_error(
+                "no hay fase regular contra ese rival. Rondas: " + (", ".join(rounds) or "ninguna")
+            )
+        found = ", ".join(sorted(m.jornada for m in regular))
+        raise data_root_error(f"hay más de una jornada regular ({found}). Indicá fecha")
 
     def summarize_coverage(
         self,
@@ -375,10 +425,11 @@ class DataLoader:
                 )
                 continue
             cache_key = (
-                meta.season_slug,
+                meta.anio,
+                meta.torneo,
                 meta.team,
                 meta.rival,
-                meta.kickoff_date,
+                meta.jornada,
                 meta.match_id,
             )
             if cache_key in self._cache:
@@ -447,14 +498,7 @@ class DataLoader:
 
     def venue_slugs(self, meta: MatchMeta) -> tuple[str, str] | None:
         """Return ``(home_slug, away_slug)`` from the match payload, if present."""
-        path = self._resolve_match_path(
-            meta.season_slug,
-            meta.team,
-            meta.rival,
-            meta.kickoff_date,
-            meta.match_id,
-        )
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(meta.file_path.read_text(encoding="utf-8"))
         home = slugify_team_name(str(payload.get("home_team") or ""))
         away = slugify_team_name(str(payload.get("away_team") or ""))
         if not home or not away:
@@ -649,7 +693,7 @@ class DataLoader:
                 continue
             if equipo and equipo not in meta.teams:
                 continue
-            key = (meta.season_slug, meta.match_id)
+            key = (meta.anio, meta.torneo, meta.match_id)
             if key in seen:
                 continue
             seen.add(key)
@@ -684,16 +728,16 @@ class DataLoader:
         match_ids: set[str] | None,
     ) -> CoverageSummary:
         coverages: list[Coverage] = []
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str, str, str]] = set()
         for meta in metas:
-            key = (meta.season_slug, meta.match_id)
+            key = (meta.anio, meta.torneo, meta.match_id)
             if key in seen:
                 continue
             if not self._coverage_selectors_match(
                 torneo=torneo,
                 equipo=equipo,
                 match_ids=match_ids,
-                season=meta.season_slug,
+                season=meta.torneo,
                 match_id=meta.match_id,
                 teams=meta.teams,
             ):
@@ -711,16 +755,16 @@ class DataLoader:
         match_ids: set[str] | None,
     ) -> CoverageSummary:
         coverages: list[Coverage] = []
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str, str, str]] = set()
         for meta in index.canonical:
-            key = (meta.season_slug, meta.match_id)
+            key = (meta.anio, meta.torneo, meta.match_id)
             if key in seen:
                 continue
             if not self._coverage_selectors_match(
                 torneo=torneo,
                 equipo=equipo,
                 match_ids=match_ids,
-                season=meta.season_slug,
+                season=meta.torneo,
                 match_id=meta.match_id,
                 teams=meta.teams,
             ):
@@ -748,23 +792,26 @@ class DataLoader:
         self,
         index: _EventsIndex,
         *,
-        season_slug: str | None,
+        anio: str | None,
+        torneo: str | None,
         team: str | None,
         rival: str | None = None,
-        kickoff_date: str | None = None,
+        jornada: str | None = None,
     ) -> list[MatchMeta]:
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str, str, str]] = set()
         matches: list[MatchMeta] = []
         for meta in index.canonical:
-            if season_slug and meta.season_slug != season_slug:
+            if anio is not None and meta.anio != anio:
                 continue
-            if team and team not in meta.teams:
+            if torneo is not None and meta.torneo != torneo:
                 continue
-            if rival and rival not in meta.teams:
+            if team is not None and team not in (meta.team, meta.rival):
                 continue
-            if kickoff_date and meta.kickoff_date != kickoff_date:
+            if rival is not None and rival not in (meta.team, meta.rival):
                 continue
-            key = (meta.season_slug, meta.match_id)
+            if jornada is not None and meta.jornada != jornada:
+                continue
+            key = (meta.anio, meta.torneo, meta.match_id)
             if key in seen:
                 continue
             seen.add(key)
@@ -839,7 +886,7 @@ class DataLoader:
                 continue
             if team not in meta.teams or rival not in meta.teams:
                 continue
-            key = (meta.season_slug, meta.match_id)
+            key = (meta.anio, meta.torneo, meta.match_id)
             if key in seen:
                 continue
             seen.add(key)
@@ -868,7 +915,7 @@ class DataLoader:
                 parts = path.relative_to(events_root).parts
             except ValueError:
                 continue
-            if is_canonical_layout(parts):
+            if is_year_layout(parts):
                 meta = self._meta_from_path(path)
                 if meta is not None:
                     canonical.append(meta)
@@ -936,31 +983,23 @@ class DataLoader:
 
     def _resolve_match_path(
         self,
-        season_slug: str,
+        anio: str,
+        torneo: str,
         team: str,
         rival: str,
-        kickoff_date: str,
+        jornada: str,
         match_id: str,
     ) -> Path:
-        path = (
-            self._events_root()
-            / season_slug
-            / team
-            / rival
-            / kickoff_date
-            / f"{match_id}.events.json"
+        data_root = get_data_root().path
+        path = canonical_events_path(
+            data_root, anio, torneo, team, rival, jornada, match_id
         )
         if path.is_file():
             return path
 
         # The mirrored per-team-perspective copy holds the same events.
-        alt_path = (
-            self._events_root()
-            / season_slug
-            / rival
-            / team
-            / kickoff_date
-            / f"{match_id}.events.json"
+        alt_path = canonical_events_path(
+            data_root, anio, torneo, rival, team, jornada, match_id
         )
         if alt_path.is_file():
             return alt_path
@@ -994,19 +1033,33 @@ class DataLoader:
             )
             return None
 
-        season_slug, team, rival, kickoff_date, filename = parts
+        anio, torneo, team, rival, jornada, filename = parts
         match_id = filename.replace(".events.json", "")
         coverage, coverage_reason = self._read_delivery_coverage(path)
         return MatchMeta(
-            match_id=match_id,
-            season_slug=season_slug,
+            anio=anio,
+            torneo=torneo,
             team=team,
             rival=rival,
-            kickoff_date=kickoff_date,
+            jornada=jornada,
+            kickoff_date=self._kickoff_date(path),
+            match_id=match_id,
             file_path=path,
             coverage=coverage,
             coverage_reason=coverage_reason,
         )
+
+    @staticmethod
+    def _kickoff_date(path: Path) -> str:
+        """Read ``kickoff_date`` from the delivery document."""
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return ""
+        if not isinstance(payload, dict):
+            return ""
+        kickoff = payload.get("kickoff_date")
+        return kickoff if isinstance(kickoff, str) else ""
 
     @staticmethod
     def _read_delivery_coverage(path: Path) -> tuple[Coverage, str | None]:
