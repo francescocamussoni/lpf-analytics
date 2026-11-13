@@ -4,14 +4,15 @@ plus-minus-fit, plus-minus-player, plus-minus-ranking.
 
 Domain imports (``lpf.analytics``) happen inside each command so that
 ``import lpf.cli.analytics`` does not pull pandas, sklearn or matplotlib.
-Selector flags are ``--torneo`` / ``--equipo`` / ``--partido``; ``shot-map``
-also uses ``--rival`` / ``--fecha`` or ``--jugador``. ``pass-map`` requires
-``--rival`` / ``--fecha`` / ``--jugador`` (no ``--partido``).
-``pass-network`` requires ``--rival`` / ``--fecha`` and optional ``--umbral``
-(no ``--partido`` / ``--jugador``).
-``pass-heatmap`` and ``danger-pass-heatmap`` take ``--torneo --equipo`` and
-optional ``--rival`` / ``--fecha`` together (or neither), plus optional bins
-(no ``--partido`` / ``--jugador``).
+Selector flags are ``--anio`` / ``--torneo`` / ``--equipo`` / ``--partido``.
+``--torneo`` without ``--anio`` is an error. ``shot-map`` also uses
+``--rival`` / ``--fecha`` or ``--jugador``. ``pass-map`` requires ``--rival``
+/ ``--jugador`` and optional ``--fecha`` (no ``--partido``). ``pass-network``
+requires ``--rival`` and optional ``--fecha`` / ``--umbral`` (no ``--partido``
+/ ``--jugador``). ``pass-heatmap`` and ``danger-pass-heatmap`` take
+``--anio --torneo --equipo`` and optional ``--rival`` / ``--fecha``, plus
+optional bins (no ``--partido`` / ``--jugador``). ``--fecha`` is passed
+through; fixture resolution normalizes a bare matchday number.
 
 ``xg-fit --output`` persists the trained pipeline; ``plus-minus-fit --output``
 writes JSON coefficients; ``plus-minus-ranking --output`` writes a CSV of
@@ -98,6 +99,24 @@ def _reject_plus_minus_match_filters(
         )
 
 
+def _guard_analyze_selectors(
+    *,
+    anio: int | None = None,
+    torneo: str | None = None,
+    partido: str | list[str] | None = None,
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> None:
+    """Reject ``--torneo`` without ``--anio``, and ``--partido`` with a cruce."""
+    try:
+        if torneo is not None and anio is None:
+            raise ValueError("torneo requiere anio")
+        if partido and (rival or fecha):
+            raise ValueError("partido no se combina con rival ni fecha")
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+
 def _require_data_root() -> None:
     """Fail fast when the resolved data root is missing (FR-016, exit 1)."""
     from lpf.analytics.data.loader import data_root_error
@@ -115,16 +134,19 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_shots(
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Shot statistics for a team, tournament or match."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, partido=partido)
         _require_data_root()
         from lpf.analytics import analyze_shots as shots_stats
 
         stats = shots_stats(
             equipo,
+            anio=anio,
             torneo=torneo,
             partido=partido,
             jugador=jugador,
@@ -134,6 +156,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze shots",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "partido": partido,
@@ -149,16 +172,19 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
         partido: Annotated[str, typer.Option("--partido")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Pass statistics for a single match."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, partido=partido)
         _require_data_root()
         from lpf.analytics import analyze_passes as pass_stats
 
         stats = pass_stats(
             equipo,
             partido,
+            anio=anio,
             torneo=torneo,
             jugador=jugador,
         )
@@ -167,6 +193,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze passes",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "partido": partido,
@@ -185,18 +212,21 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             list[str],
             typer.Option("--partido", help="Match id (repeatable)"),
         ],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
     ) -> None:
         """Passing-network statistics for one or more matches."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, partido=partido)
         _require_data_root()
         from lpf.analytics import analyze_pass_network
 
-        stats = analyze_pass_network(equipo, partido, torneo=torneo)
+        stats = analyze_pass_network(equipo, partido, anio=anio, torneo=torneo)
         _emit(
             ctx,
             build_envelope(
                 command="analyze network",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "partido": partido,
@@ -210,19 +240,22 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_heatmap(
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
     ) -> None:
         """Pass-origin heat-map statistics."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, partido=partido)
         _require_data_root()
         from lpf.analytics import analyze_pass_heatmap
 
-        stats = analyze_pass_heatmap(equipo, torneo=torneo, partido=partido)
+        stats = analyze_pass_heatmap(equipo, anio=anio, torneo=torneo, partido=partido)
         _emit(
             ctx,
             build_envelope(
                 command="analyze heatmap",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "partido": partido,
@@ -236,18 +269,21 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_radar(
         ctx: typer.Context,
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
     ) -> None:
         """Tournament per-90 team metrics."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo)
         _require_data_root()
         from lpf.analytics import analyze_radar as radar_stats
 
-        stats = radar_stats(torneo, equipo=equipo)
+        assert anio is not None
+        stats = radar_stats(torneo, anio=anio, equipo=equipo)
         _emit(
             ctx,
             build_envelope(
                 command="analyze radar",
-                selectors={"torneo": torneo, "equipo": equipo},
+                selectors={"anio": anio, "torneo": torneo, "equipo": equipo},
                 result=_result(stats),
             ),
         )
@@ -259,12 +295,16 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         torneo: Annotated[str, typer.Option("--torneo")],
         equipo: Annotated[str, typer.Option("--equipo")],
         jugador: Annotated[str, typer.Option("--jugador")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Player radar for one club in one tournament (stats + figure)."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         _require_data_root()
         if rival or fecha or partido:
             raise ValueError(
@@ -273,7 +313,8 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             )
         from lpf.analytics import plot_radar_player
 
-        result = plot_radar_player(equipo, torneo=torneo, jugador=jugador)
+        assert anio is not None
+        result = plot_radar_player(equipo, anio=anio, torneo=torneo, jugador=jugador)
         output_path = None
         if output is not None:
             destination = Path(output)
@@ -287,7 +328,12 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             ctx,
             build_envelope(
                 command="analyze player-radar",
-                selectors={"torneo": torneo, "equipo": equipo, "jugador": jugador},
+                selectors={
+                    "anio": anio,
+                    "torneo": torneo,
+                    "equipo": equipo,
+                    "jugador": jugador,
+                },
                 result=payload,
                 output_path=output_path,
             ),
@@ -299,33 +345,35 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Shot map for a match (vs rival) or a player in a tournament."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         if jugador and (rival or fecha):
             raise ValueError(
                 "invalid combination: --jugador is not valid with --rival/--fecha "
                 "(alcance vs-rival)"
             )
-        if rival and not fecha:
-            raise ValueError("fecha is required with --rival (vs-rival scope)")
         if fecha and not rival:
             raise ValueError("rival is required with --fecha (vs-rival scope)")
-        if not jugador and (not rival or not fecha):
+        if not jugador and not rival:
             raise ValueError(
-                "invalid combination: vs-rival requires --rival and --fecha, "
+                "invalid combination: vs-rival requires --rival, "
                 "or player scope requires --jugador"
             )
 
+        assert anio is not None
         if jugador:
             from lpf.analytics import plot_shot_map_player
 
             result = plot_shot_map_player(
                 equipo,
+                anio=anio,
                 torneo=torneo,
                 jugador=jugador,
             )
@@ -334,6 +382,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
 
             result = plot_shot_map_vs_rival(
                 equipo,
+                anio=anio,
                 torneo=torneo,
                 rival=rival,
                 fecha=fecha,
@@ -353,6 +402,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze shot-map",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -371,16 +421,20 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str, typer.Option("--torneo")],
         rival: Annotated[str, typer.Option("--rival")],
-        fecha: Annotated[str, typer.Option("--fecha")],
         jugador: Annotated[str, typer.Option("--jugador")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Pass map for one player in one match (open play only)."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_pass_map_player
 
+        assert anio is not None
         result = plot_pass_map_player(
             equipo,
+            anio=anio,
             torneo=torneo,
             rival=rival,
             fecha=fecha,
@@ -401,6 +455,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze pass-map",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -419,16 +474,20 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str, typer.Option("--torneo")],
         rival: Annotated[str, typer.Option("--rival")],
-        fecha: Annotated[str, typer.Option("--fecha")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
+        fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         umbral: Annotated[int, typer.Option("--umbral")] = 1,
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Passing network for one club in one match (starting XI, open play)."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_pass_network
 
+        assert anio is not None
         result = plot_pass_network(
             equipo,
+            anio=anio,
             torneo=torneo,
             rival=rival,
             fecha=fecha,
@@ -449,6 +508,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze pass-network",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -465,6 +525,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         bins_x: Annotated[int, typer.Option("--bins-x")] = 6,
@@ -473,11 +534,14 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Pass-origin heatmap for one club (one fixture or a tournament)."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_pass_heatmap
 
+        assert anio is not None
         result = plot_pass_heatmap(
             equipo,
+            anio=anio,
             torneo=torneo,
             rival=rival,
             fecha=fecha,
@@ -500,6 +564,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze pass-heatmap",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -516,6 +581,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         equipo: Annotated[str, typer.Option("--equipo")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         bins_x: Annotated[int, typer.Option("--bins-x")] = 6,
@@ -524,11 +590,14 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Danger-pass origin heatmap for one club (fixture or tournament)."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_danger_pass_heatmap
 
+        assert anio is not None
         result = plot_danger_pass_heatmap(
             equipo,
+            anio=anio,
             torneo=torneo,
             rival=rival,
             fecha=fecha,
@@ -551,6 +620,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze danger-pass-heatmap",
                 selectors={
+                    "anio": anio,
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -588,6 +658,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("plus-minus-fit")
     def analyze_plus_minus_fit(
         ctx: typer.Context,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         random_state: Annotated[int, typer.Option("--random-state")] = 42,
         output: Annotated[Path | None, typer.Option("--output")] = None,
@@ -598,6 +669,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Fit the regularized plus-minus model (JSON artefact, not pickle)."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         _reject_plus_minus_match_filters(
             equipo=equipo, partido=partido, rival=rival, fecha=fecha
         )
@@ -617,7 +691,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             ctx,
             build_envelope(
                 command="analyze plus-minus-fit",
-                selectors={"torneo": torneo, "random_state": random_state},
+                selectors={"anio": anio, "torneo": torneo, "random_state": random_state},
                 result=_result(metrics),
                 output_path=output_path,
             ),
@@ -629,6 +703,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         jugador: Annotated[str, typer.Option("--jugador")],
         model: Annotated[Path, typer.Option("--model")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
@@ -636,6 +711,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
     ) -> None:
         """Query one player's plus-minus rating from a JSON model artefact."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         _reject_plus_minus_match_filters(
             equipo=equipo, partido=partido, rival=rival, fecha=fecha
         )
@@ -664,6 +742,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         output: Annotated[Path | None, typer.Option("--output")] = None,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
@@ -671,6 +750,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
     ) -> None:
         """List publicable plus-minus ratings for the whole fitted model."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         _reject_plus_minus_match_filters(
             equipo=equipo, partido=partido, rival=rival, fecha=fecha
         )
@@ -752,6 +834,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         xg_model: Annotated[Path | None, typer.Option("--xg-model")] = None,
         output: Annotated[Path | None, typer.Option("--output")] = None,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
@@ -760,6 +843,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Fit the position surface. JSON only when --output is set."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         if xg_model is not None:
             raise ValueError("xt-fit does not accept --xg-model (scope / alcance)")
         if any((equipo, partido, torneo, rival, fecha, jugador)):
@@ -788,6 +874,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
         credit: Annotated[str, typer.Option("--credit")] = "added",
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -796,6 +883,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
     ) -> None:
         """Print the tournament rating. A club limits the matches; a match does not."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         if credit not in {"added", "net"}:
             raise ValueError("credit must be 'added' or 'net'")
         if any((partido, rival, fecha)):
@@ -805,8 +895,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         _require_data_root()
         from lpf.analytics import analyze_xt_rating
 
+        assert anio is not None
         table = analyze_xt_rating(
             _load_xt_surface(model),
+            anio=anio,
             torneo=torneo,
             jugador=jugador,
             credit=credit,
@@ -817,6 +909,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze xt-rating",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "jugador": jugador,
@@ -833,6 +926,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         output: Annotated[Path | None, typer.Option("--output")] = None,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
@@ -841,6 +935,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Draw the zone surface. PNG only when --output is set."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         if any((equipo, partido, torneo, rival, fecha, jugador)):
             raise ValueError(
                 "xt-surface does not accept club or match selectors (scope / alcance)"
@@ -851,6 +948,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
 
         result = plot_xt_surface(
             _load_xt_surface(model),
+            anio=anio,
             equipo=equipo,
             partido=partido,
             torneo=torneo,
@@ -876,6 +974,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
         credit: Annotated[str, typer.Option("--credit")] = "added",
         output: Annotated[Path | None, typer.Option("--output")] = None,
@@ -885,6 +984,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
     ) -> None:
         """Draw the tournament rating. PNG only when --output is set."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         if credit not in {"added", "net"}:
             raise ValueError("credit must be 'added' or 'net'")
         if any((partido, rival, fecha)):
@@ -896,8 +998,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
 
         from lpf.analytics import plot_xt_bars
 
+        assert anio is not None
         result = plot_xt_bars(
             _load_xt_surface(model),
+            anio=anio,
             torneo=torneo,
             jugador=jugador,
             credit=credit,
@@ -910,6 +1014,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze xt-bars",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "jugador": jugador,
@@ -931,6 +1036,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_action_xt_fit(
         ctx: typer.Context,
         output: Annotated[Path | None, typer.Option("--output")] = None,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
@@ -939,6 +1045,9 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Fit action-based expected threat. Persist only with --output."""
+        _guard_analyze_selectors(
+            anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
+        )
         if any((equipo, partido, torneo, rival, fecha, jugador)):
             raise ValueError(
                 "action-xt-fit does not accept equipo, partido, torneo, rival, "
@@ -967,6 +1076,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
@@ -974,11 +1084,13 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         goal_end: Annotated[bool, typer.Option("--goal-end")] = False,
     ) -> None:
         """Print the most dangerous action chains."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import analyze_action_xt_chains
 
         table = analyze_action_xt_chains(
             _load_action_xt_model(model),
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -991,6 +1103,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze action-xt-chains",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,
@@ -1009,6 +1122,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         rank: Annotated[int | None, typer.Option("--rank")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
@@ -1018,6 +1132,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Draw ranked chain(s). With --goal-end and no --rank, plots all goals."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         import matplotlib.pyplot as plt
 
@@ -1030,6 +1145,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
 
         bundle = plot_action_xt_chain_ranks(
             _load_action_xt_model(model),
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -1055,6 +1171,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze action-xt-chain-plot",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "rank": plot_rank,
@@ -1085,17 +1202,20 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
         """Print action-threat player rating."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import analyze_action_xt_rating
 
         table = analyze_action_xt_rating(
             _load_action_xt_model(model),
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -1107,6 +1227,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze action-xt-rating",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,
@@ -1124,6 +1245,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         ctx: typer.Context,
         model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
@@ -1131,6 +1253,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
         """Draw action-threat player bars. PNG only when --output is set."""
+        _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         import matplotlib.pyplot as plt
 
@@ -1138,6 +1261,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
 
         result = plot_action_xt_bars(
             _load_action_xt_model(model),
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             rival=rival,
@@ -1151,6 +1275,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             build_envelope(
                 command="analyze action-xt-bars",
                 selectors={
+                    "anio": anio,
                     "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,

@@ -4,13 +4,42 @@ from __future__ import annotations
 
 import ast
 import json
+import shutil
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
-from lpf.cli.app import main
+from lpf.cli.app import get_app, main
+
+runner = CliRunner()
+
+
+def _write_year_xg_fixture(data_root: Path) -> None:
+    """Place the xG smoke matches on the year layout the loader reads."""
+    from smoke.test_fit_xg_model import _write_xg_fixture
+
+    _write_xg_fixture(data_root)
+    legacy = data_root / "events" / "test-torneo"
+    destination = (
+        data_root / "events" / "2026" / "apertura" / "home-team" / "away-team" / "fecha-01"
+    )
+    destination.mkdir(parents=True, exist_ok=True)
+    for path in legacy.rglob("*.events.json"):
+        (destination / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    shutil.rmtree(legacy)
 
 _ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
+
+
+def test_analyze_torneo_requires_anio() -> None:
+    app = get_app()
+    result = runner.invoke(
+        app,
+        ["analyze", "pass-map", "--torneo", "apertura", "--equipo", "aa", "--rival", "bb", "--jugador", "x"],
+    )
+    assert result.exit_code != 0
+    assert "torneo requiere anio" in result.stderr + result.stdout
 
 
 def test_analytics_cli_does_not_import_domain_at_module_level() -> None:
@@ -49,8 +78,10 @@ def test_analyze_shots_json_on_fixtures(
                 "shots",
                 "--equipo",
                 "home-team",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0
@@ -58,7 +89,7 @@ def test_analyze_shots_json_on_fixtures(
     assert payload["command"] == "analyze shots"
     assert payload["status"] == "ok"
     assert payload["selectors"]["equipo"] == "home-team"
-    assert payload["selectors"]["torneo"] == "test-torneo"
+    assert payload["selectors"]["torneo"] == "apertura"
     assert payload["result"]["scope"] == "tournament"
     assert "total_shots" in payload["result"]
     assert "coverage" not in payload["result"]
@@ -93,8 +124,10 @@ def test_analyze_passes_json_on_fixtures(
                 "home-team",
                 "--partido",
                 "test_match_001",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0
@@ -126,8 +159,10 @@ def test_analyze_network_json_on_fixtures(
                 "home-team",
                 "--partido",
                 "test_match_001",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0
@@ -152,8 +187,10 @@ def test_analyze_heatmap_json_on_fixtures(
                 "heatmap",
                 "--equipo",
                 "home-team",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0
@@ -195,8 +232,10 @@ def test_analyze_radar_json_on_fixtures(
                 str(fixture_data_root),
                 "analyze",
                 "radar",
+                "--anio",
+                "2026",
                 "--torneo",
-                "test-torneo",
+                "apertura",
                 "--equipo",
                 "home-team",
             ]
@@ -204,12 +243,17 @@ def test_analyze_radar_json_on_fixtures(
     assert excinfo.value.code == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["command"] == "analyze radar"
-    assert payload["selectors"]["torneo"] == "test-torneo"
-    assert payload["result"]["torneo"] == "test-torneo"
+    assert payload["selectors"]["torneo"] == "apertura"
+    assert payload["result"]["torneo"] == "apertura"
     assert "home-team" in payload["result"]["metrics"]
     assert "coverage" not in payload["result"]
-    assert payload["coverage"]["total"] == 2
-    assert payload["coverage"]["complete"] == 2
+    assert payload["coverage"] == {
+        "complete": 21,
+        "partial": 7,
+        "missing": 1,
+        "unknown": 1,
+        "total": 30,
+    }
     assert "output_path" not in payload
 
 
@@ -224,8 +268,10 @@ def test_analyze_player_radar_json_on_fixtures(
                 str(fixture_data_root),
                 "analyze",
                 "player-radar",
+                "--anio",
+                "2026",
                 "--torneo",
-                "player-radar-torneo",
+                "apertura",
                 "--equipo",
                 "home-fc",
                 "--jugador",
@@ -250,9 +296,7 @@ def test_analyze_radar_without_torneo_exits_nonzero() -> None:
 def test_analyze_xg_fit_persists_model_in_cli(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from smoke.test_fit_xg_model import _write_xg_fixture
-
-    _write_xg_fixture(tmp_path)
+    _write_year_xg_fixture(tmp_path)
     model_path = tmp_path / "models" / "xg_model.joblib"
     with pytest.raises(SystemExit) as excinfo:
         main(
@@ -290,9 +334,7 @@ def test_analyze_xg_fit_persists_model_in_cli(
 def test_analyze_xg_fit_without_output_does_not_write(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from smoke.test_fit_xg_model import _write_xg_fixture
-
-    _write_xg_fixture(tmp_path)
+    _write_year_xg_fixture(tmp_path)
     with pytest.raises(SystemExit) as excinfo:
         main(
             [
@@ -324,8 +366,10 @@ def test_analyze_shots_json_mixed_coverage_on_fixtures(
                 "shots",
                 "--equipo",
                 "alpha-fc",
+                "--anio",
+                "2026",
                 "--torneo",
-                "coverage-mix-torneo",
+                "apertura",
             ]
         )
     assert excinfo.value.code == 0
@@ -334,7 +378,7 @@ def test_analyze_shots_json_mixed_coverage_on_fixtures(
         "complete": 1,
         "partial": 1,
         "missing": 1,
-        "unknown": 2,
-        "total": 5,
+        "unknown": 1,
+        "total": 4,
     }
     assert "coverage" not in payload["result"]

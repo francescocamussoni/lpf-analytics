@@ -11,6 +11,23 @@ import pytest
 from lpf.cli.app import main
 
 _ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _isolated_cruce(tmp_path: Path, *event_paths: str) -> Path:
+    """Copy one canonical cruce (and players) so resolve_fixture has a single match."""
+    root = tmp_path / "data"
+    for relative in event_paths:
+        source = _FIXTURES / "events" / relative
+        destination = root / "events" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(source.read_bytes())
+    players = root / "players"
+    players.mkdir(parents=True, exist_ok=True)
+    for player_file in (_FIXTURES / "players").iterdir():
+        if player_file.is_file():
+            (players / player_file.name).write_bytes(player_file.read_bytes())
+    return root
 
 
 def _run(args: list[str]) -> None:
@@ -33,7 +50,7 @@ def test_pass_map_help_lists_required_flags(capsys: pytest.CaptureFixture[str]) 
         main(["analyze", "pass-map", "--help"])
     assert excinfo.value.code == 0
     text = capsys.readouterr().out
-    for flag in ("--torneo", "--equipo", "--rival", "--fecha", "--jugador", "--output"):
+    for flag in ("--anio", "--torneo", "--equipo", "--rival", "--fecha", "--jugador", "--output"):
         assert flag in text, flag
     assert "--partido" not in text
 
@@ -44,6 +61,10 @@ def test_pass_map_json_envelope_without_output(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    data_root = _isolated_cruce(
+        tmp_path,
+        "2026/apertura/home-fc/away-fc/fecha-01/pm_complete.events.json",
+    )
     monkeypatch.chdir(tmp_path)
     before = {path.resolve() for path in tmp_path.rglob("*") if path.is_file()}
     before |= {path.resolve() for path in fixture_data_root.rglob("*.png")}
@@ -52,17 +73,19 @@ def test_pass_map_json_envelope_without_output(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(data_root),
             "analyze",
             "pass-map",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-map-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
             "--rival",
             "away-fc",
             "--fecha",
-            "2026-06-10",
+            "1",
             "--jugador",
             "player-pass-map-001",
         ]
@@ -137,8 +160,10 @@ def test_analyze_passes_remains_stats_only(
             "home-team",
             "--partido",
             "test_match_001",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
         ]
     )
     payload = json.loads(capsys.readouterr().out)

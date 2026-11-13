@@ -12,6 +12,22 @@ import pytest
 from lpf.cli.app import main
 
 _ANALYTICS_CLI = Path(__file__).resolve().parents[2] / "src" / "lpf" / "cli" / "analytics.py"
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _isolated_cruce(tmp_path: Path, *event_paths: str) -> Path:
+    root = tmp_path / "data"
+    for relative in event_paths:
+        source = _FIXTURES / "events" / relative
+        destination = root / "events" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(source.read_bytes())
+    players = root / "players"
+    players.mkdir(parents=True, exist_ok=True)
+    for player_file in (_FIXTURES / "players").iterdir():
+        if player_file.is_file():
+            (players / player_file.name).write_bytes(player_file.read_bytes())
+    return root
 
 
 def _run(args: list[str]) -> None:
@@ -45,7 +61,7 @@ def test_pass_network_help_lists_required_flags_and_umbral_default(
         main(["analyze", "pass-network", "--help"])
     assert excinfo.value.code == 0
     text = capsys.readouterr().out
-    for flag in ("--torneo", "--equipo", "--rival", "--fecha", "--umbral", "--output"):
+    for flag in ("--anio", "--torneo", "--equipo", "--rival", "--fecha", "--umbral", "--output"):
         assert flag in text, flag
     assert "--partido" not in text
     assert "--jugador" not in text
@@ -58,6 +74,10 @@ def test_pass_network_json_envelope_without_output(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    data_root = _isolated_cruce(
+        tmp_path,
+        "2026/apertura/home-fc/away-fc/fecha-01/pn_complete.events.json",
+    )
     monkeypatch.chdir(tmp_path)
     before = {path.resolve() for path in tmp_path.rglob("*") if path.is_file()}
     before |= {path.resolve() for path in fixture_data_root.rglob("*.png")}
@@ -66,17 +86,19 @@ def test_pass_network_json_envelope_without_output(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(data_root),
             "analyze",
             "pass-network",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-network-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
             "--rival",
             "away-fc",
             "--fecha",
-            "2026-06-10",
+            "1",
         ]
     )
     payload = json.loads(capsys.readouterr().out)
@@ -94,10 +116,11 @@ def test_pass_network_json_envelope_without_output(
     assert result["sin_ubicacion"] == 1
     assert "output_path" not in payload
     selectors = payload["selectors"]
-    assert selectors["torneo"] == "pass-network-torneo"
+    assert selectors["anio"] == 2026
+    assert selectors["torneo"] == "apertura"
     assert selectors["equipo"] == "home-fc"
     assert selectors["rival"] == "away-fc"
-    assert selectors["fecha"] == "2026-06-10"
+    assert selectors["fecha"] == "1"
     assert "umbral" not in selectors
     assert "partido" not in selectors
     assert "jugador" not in selectors
@@ -109,24 +132,30 @@ def test_pass_network_json_envelope_without_output(
 
 
 def test_pass_network_umbral_two_in_envelope(
-    fixture_data_root: Path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    data_root = _isolated_cruce(
+        tmp_path,
+        "2026/apertura/home-fc/away-fc/fecha-01/pn_complete.events.json",
+    )
     _run(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(data_root),
             "analyze",
             "pass-network",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-network-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
             "--rival",
             "away-fc",
             "--fecha",
-            "2026-06-10",
+            "1",
             "--umbral",
             "2",
         ]
@@ -150,8 +179,10 @@ def test_pass_network_missing_fecha_exit_nonzero(
                 str(fixture_data_root),
                 "analyze",
                 "pass-network",
+                "--anio",
+                "2026",
                 "--torneo",
-                "pass-network-torneo",
+                "apertura",
                 "--equipo",
                 "home-fc",
                 "--rival",
@@ -186,26 +217,31 @@ def test_pass_network_cli_rejects_partido_and_jugador_flags(
 
 
 def test_pass_network_cli_writes_png_only_with_output(
-    fixture_data_root: Path,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     destination = tmp_path / "red.png"
+    data_root = _isolated_cruce(
+        tmp_path,
+        "2026/apertura/home-fc/away-fc/fecha-01/pn_complete.events.json",
+    )
     _run(
         [
             "--json",
             "--data-dir",
-            str(fixture_data_root),
+            str(data_root),
             "analyze",
             "pass-network",
+            "--anio",
+            "2026",
             "--torneo",
-            "pass-network-torneo",
+            "apertura",
             "--equipo",
             "home-fc",
             "--rival",
             "away-fc",
             "--fecha",
-            "2026-06-10",
+            "1",
             "--output",
             str(destination),
         ]
@@ -229,8 +265,10 @@ def test_analyze_network_cli_stays_stats_with_repeatable_partido(
             "network",
             "--equipo",
             "home-team",
+            "--anio",
+            "2026",
             "--torneo",
-            "test-torneo",
+            "apertura",
             "--partido",
             "test_match_001",
             "--partido",
@@ -257,7 +295,9 @@ def test_plot_pass_network_signature_has_no_partido_or_jugador() -> None:
         assert "partido" not in params
         assert "jugador" not in params
         assert params["umbral"].default == 1
-        assert params["torneo"].kind is inspect.Parameter.KEYWORD_ONLY
-        assert params["rival"].kind is inspect.Parameter.KEYWORD_ONLY
-        assert params["fecha"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert public.parameters["anio"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert public.parameters["torneo"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert public.parameters["rival"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert public.parameters["fecha"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert "meta" in club.parameters
     assert "equipo" in public.parameters
