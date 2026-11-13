@@ -23,11 +23,10 @@ def test_backfill_legacy_match_perspectives_from_date_path(tmp_path: Path) -> No
     catalog = open_catalog(settings)
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
-    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document
     from lpf.scraping.store.json_layout import legacy_date_relative_artifact_paths
 
-    raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
+    events_relpath, _raw_relpath = legacy_date_relative_artifact_paths(
         settings, SEASON, KICKOFF, MATCH_ID
     )
     delivery = build_delivery_document(
@@ -72,8 +71,6 @@ def test_backfill_legacy_match_perspectives_from_date_path(tmp_path: Path) -> No
         source_match_id=MATCH_ID,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256=raw_sha,
         event_count=len(delivery["events"]),
     )
 
@@ -92,11 +89,8 @@ def test_backfill_skips_non_legacy_paths(tmp_path: Path) -> None:
     settings = build_settings(data_dir=tmp_path)
     catalog = open_catalog(settings)
     events_relpath = f"events/{SEASON}/rosario-central/platense/{MATCH_ID}.events.json"
-    raw_relpath = f"raw/{SEASON}/rosario-central/platense/{MATCH_ID}.matchevent.json"
     (settings.data_dir / events_relpath).parent.mkdir(parents=True, exist_ok=True)
-    (settings.data_dir / raw_relpath).parent.mkdir(parents=True, exist_ok=True)
     (settings.data_dir / events_relpath).write_text("{}", encoding="utf-8")
-    (settings.data_dir / raw_relpath).write_text("{}", encoding="utf-8")
 
     catalog.ensure_tournament(
         source_tournament_id="comp-1",
@@ -121,8 +115,6 @@ def test_backfill_skips_non_legacy_paths(tmp_path: Path) -> None:
         source_match_id=MATCH_ID,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256="abc",
         event_count=1,
     )
 

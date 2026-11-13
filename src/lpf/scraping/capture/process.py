@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -42,7 +43,6 @@ from lpf.scraping.settings import Settings
 from lpf.scraping.store.json_layout import (
     CompleteFileExistsError,
     copy_perspective_events,
-    perspective_artifacts_exist,
     write_perspective_events,
 )
 
@@ -266,24 +266,36 @@ def _pending_perspectives(
     ]
 
 
+def _recorded_events_file(
+    catalog: Catalog,
+    settings: Settings,
+    source_match_id: str,
+    team_slug: str,
+    rival_slug: str,
+) -> Path | None:
+    """Events file stored on the perspective row, whatever layout it uses."""
+    row = catalog.get_perspective(source_match_id, team_slug, rival_slug)
+    rel = str((row or {}).get("events_path") or "")
+    if not rel:
+        return None
+    path = settings.data_dir / rel
+    if not path.is_file():
+        return None
+    return path
+
+
 def _available_perspective_sources(
     catalog: Catalog,
     settings: Settings,
-    season_slug: str,
     source_match_id: str,
-    kickoff_date: str,
     perspectives: list[tuple[str, str]],
 ) -> set[tuple[str, str]]:
+    """Perspectives whose catalog events file the mirror copy can read."""
     sources: set[tuple[str, str]] = set()
     for team_slug, rival_slug in perspectives:
-        if catalog.is_perspective_skippable(source_match_id, team_slug, rival_slug) or perspective_artifacts_exist(
-            settings,
-            season_slug,
-            team_slug,
-            rival_slug,
-            kickoff_date,
-            source_match_id,
-        ):
+        if _recorded_events_file(
+            catalog, settings, source_match_id, team_slug, rival_slug
+        ) is not None:
             sources.add((team_slug, rival_slug))
     return sources
 
@@ -322,13 +334,10 @@ def match_capture_needs_fetch(
     resolved_season = season_slug or catalog.get_tournament_slug_for_match(source_match_id)
     if not resolved_season:
         return True
-    kickoff_date = str(row.get("kickoff_date") or "1970-01-01")
     sources = _available_perspective_sources(
         catalog,
         settings,
-        resolved_season,
         source_match_id,
-        kickoff_date,
         in_scope,
     )
     return _pending_needs_network_fetch(pending, sources)
@@ -351,20 +360,7 @@ def _sort_pending_materialization(
     return copies + writes
 
 
-def _placement_from_perspective_file(
-    catalog: Catalog,
-    settings: Settings,
-    source_match_id: str,
-    team_slug: str,
-    rival_slug: str,
-) -> MatchPlacement:
-    row = catalog.get_perspective(source_match_id, team_slug, rival_slug)
-    rel = str((row or {}).get("events_path") or "")
-    path = settings.data_dir / rel if rel else None
-    if path is None or not path.is_file():
-        raise FileNotFoundError(
-            f"Falta events fuente {team_slug}/{rival_slug} para {source_match_id}"
-        )
+def _placement_from_events_file(path: Path) -> MatchPlacement:
     doc = json.loads(path.read_text(encoding="utf-8"))
     return MatchPlacement(str(doc["anio"]), str(doc["torneo"]), str(doc["jornada"]))
 
@@ -410,9 +406,7 @@ def _materialize_perspectives(
     sources = _available_perspective_sources(
         catalog,
         settings,
-        season_slug,
         source_match_id,
-        kickoff_date,
         in_scope,
     )
     written = 0
@@ -429,13 +423,19 @@ def _materialize_perspectives(
 
         if (mirror_team, mirror_rival) in sources:
             try:
-                mirror_placement = _placement_from_perspective_file(
+                source_events = _recorded_events_file(
                     catalog,
                     settings,
                     source_match_id,
                     mirror_team,
                     mirror_rival,
                 )
+                if source_events is None:
+                    raise FileNotFoundError(
+                        f"Falta events fuente {mirror_team}/{mirror_rival} "
+                        f"para {source_match_id}"
+                    )
+                mirror_placement = _placement_from_events_file(source_events)
                 events_abs = copy_perspective_events(
                     settings,
                     anio=mirror_placement.anio,
@@ -446,6 +446,7 @@ def _materialize_perspectives(
                     from_rival=mirror_rival,
                     to_team=team_slug,
                     to_rival=rival_slug,
+                    source_events=source_events,
                     allow_overwrite=False,
                 )
                 used_copy = True
@@ -829,16 +830,10 @@ def process_one_match(
     payload: dict[str, Any] | None = payload_override
     needs_fetch = payload_override is None
     if needs_fetch and provisional_id and early_pending and early_season:
-        early_row = catalog.get_match(provisional_id)
-        early_kickoff = str(
-            (early_row or {}).get("kickoff_date") or kickoff_date or "1970-01-01"
-        )
         sources = _available_perspective_sources(
             catalog,
             settings,
-            early_season,
             provisional_id,
-            early_kickoff,
             early_in_scope,
         )
         needs_fetch = _pending_needs_network_fetch(early_pending, sources)

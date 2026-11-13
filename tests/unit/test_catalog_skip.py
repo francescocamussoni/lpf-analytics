@@ -207,11 +207,10 @@ def test_reconcile_imports_orphan_legacy_files(catalog, settings) -> None:
 
 def test_reconcile_opens_gap_when_legacy_files_missing(catalog, settings) -> None:
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    from lpf.scraping.normalize.events import build_delivery_document, sha256_json
+    from lpf.scraping.normalize.events import build_delivery_document
 
     kickoff = "2025-03-10"
-    raw_sha = sha256_json(payload)
-    events_relpath, raw_relpath = legacy_date_relative_artifact_paths(
+    events_relpath, _raw_relpath = legacy_date_relative_artifact_paths(
         settings, SEASON, kickoff, MATCH_ID
     )
     delivery = build_delivery_document(
@@ -253,8 +252,6 @@ def test_reconcile_opens_gap_when_legacy_files_missing(catalog, settings) -> Non
         source_match_id=MATCH_ID,
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256=raw_sha,
         event_count=len(delivery["events"]),
     )
 

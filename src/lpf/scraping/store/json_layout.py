@@ -263,10 +263,15 @@ def copy_perspective_events(
     from_rival: str,
     to_team: str,
     to_rival: str,
+    source_events: Path | None = None,
     allow_overwrite: bool = False,
 ) -> Path:
-    """Copy one ``.events.json`` and rewrite ``storage_perspective`` for the target club."""
-    src = canonical_events_path(
+    """Copy one ``.events.json`` and rewrite ``storage_perspective`` for the target club.
+
+    ``source_events`` is the file already recorded for the source perspective.
+    When omitted, the canonical year/torneo/jornada path is used.
+    """
+    src = source_events or canonical_events_path(
         settings.data_dir,
         anio,
         torneo,
@@ -286,8 +291,7 @@ def copy_perspective_events(
     )
     if not src.is_file():
         raise FileNotFoundError(
-            f"Falta events fuente en {anio}/{torneo}/{from_team}/{from_rival}/{jornada} "
-            f"para {source_match_id}"
+            f"Falta events fuente {src} para {source_match_id}"
         )
     if not allow_overwrite and dst.is_file():
         existing = json.loads(dst.read_text(encoding="utf-8"))

@@ -102,11 +102,8 @@ def test_perspective_coverage_counts_with_team_filter(tmp_path: Path) -> None:
         match_status=MatchStatus.FINISHED,
     )
     events_relpath = "events/liga-test/rosario-central/platense/m1.events.json"
-    raw_relpath = "raw/liga-test/rosario-central/platense/m1.matchevent.json"
     (settings.data_dir / events_relpath).parent.mkdir(parents=True, exist_ok=True)
-    (settings.data_dir / raw_relpath).parent.mkdir(parents=True, exist_ok=True)
     (settings.data_dir / events_relpath).write_text("{}", encoding="utf-8")
-    (settings.data_dir / raw_relpath).write_text("{}", encoding="utf-8")
     catalog.upsert_perspective_stub(
         source_match_id="m1",
         team_slug="rosario-central",
@@ -118,8 +115,6 @@ def test_perspective_coverage_counts_with_team_filter(tmp_path: Path) -> None:
         rival_slug="platense",
         coverage=Coverage.COMPLETE,
         events_path=events_relpath,
-        raw_path=raw_relpath,
-        raw_sha256="abc",
         event_count=3,
     )
     catalog.upsert_perspective_stub(

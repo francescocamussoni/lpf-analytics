@@ -603,7 +603,7 @@ class Catalog:
         rows = self._conn.execute(
             """
             SELECT * FROM matches
-            WHERE coverage = ? AND events_path IS NOT NULL AND raw_path IS NOT NULL
+            WHERE coverage = ? AND events_path IS NOT NULL
             """,
             (Coverage.COMPLETE.value,),
         ).fetchall()
@@ -611,7 +611,6 @@ class Catalog:
         for row in rows:
             data = dict(row)
             events_path = str(data.get("events_path") or "")
-            raw_path = str(data.get("raw_path") or "")
             if not _is_legacy_relative_artifact_path(events_path):
                 continue
             if not self._artifact_paths_exist(events_path):
@@ -646,8 +645,6 @@ class Catalog:
                 rival_slug=rival_slug,
                 coverage=Coverage.COMPLETE,
                 events_path=events_path,
-                raw_path=raw_path,
-                raw_sha256=str(data.get("raw_sha256") or ""),
                 event_count=int(data.get("event_count") or 0),
                 quality_flags=quality_flags,
             )
@@ -793,7 +790,7 @@ class Catalog:
 
         kickoff_date = kickoff_date or str(doc.get("kickoff_date") or "1970-01-01")
         if use_canonical_paths:
-            events_relpath, raw_relpath = relative_artifact_paths(
+            events_relpath, _raw_relpath = relative_artifact_paths(
                 self.settings,
                 season_slug,
                 team_slug,
@@ -803,15 +800,11 @@ class Catalog:
             )
         else:
             events_relpath = settings_relative(self.settings, events_path).as_posix()
-            raw_relpath = events_relpath.replace(
-                "events/", "raw/"
-            ).replace(".events.json", ".matchevent.json")
         if not self._artifact_paths_exist(events_relpath):
             return
         if self.is_perspective_skippable(source_match_id, team_slug, rival_slug):
             return
 
-        raw_sha = (doc.get("provenance") or {}).get("raw_sha256") or ""
         event_count = len(doc.get("events") or [])
         tournament_id = str(doc.get("source_tournament_id") or season_slug)
         home = str(doc.get("home_team") or "unknown")
@@ -854,8 +847,6 @@ class Catalog:
             rival_slug=rival_slug,
             coverage=Coverage.COMPLETE,
             events_path=events_relpath,
-            raw_path=raw_relpath,
-            raw_sha256=raw_sha,
             event_count=event_count,
             quality_flags=quality_flags if isinstance(quality_flags, list) else [],
         )
@@ -1002,16 +993,12 @@ class Catalog:
         coverage: Coverage,
         events_path: str,
         event_count: int,
-        raw_path: str | None = None,
-        raw_sha256: str | None = None,
         quality_flags: list[str] | None = None,
     ) -> None:
         if coverage != Coverage.COMPLETE:
             raise ValueError("record_perspective_success solo acepta coverage=complete")
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
-        # raw_path / raw_sha256 stay in the schema and are always stored as NULL.
-        _ = raw_path, raw_sha256
 
         flags_json = json.dumps(quality_flags or [], ensure_ascii=False)
         self._conn.execute(
@@ -1158,16 +1145,12 @@ class Catalog:
         coverage: Coverage,
         events_path: str,
         event_count: int,
-        raw_path: str | None = None,
-        raw_sha256: str | None = None,
         quality_flags: list[str] | None = None,
     ) -> None:
         if coverage != Coverage.COMPLETE:
             raise ValueError("record_capture_success solo acepta coverage=complete")
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
-        # raw_path / raw_sha256 stay in the schema and are always stored as NULL.
-        _ = raw_path, raw_sha256
 
         flags_json = json.dumps(quality_flags or [], ensure_ascii=False)
         self._conn.execute(
