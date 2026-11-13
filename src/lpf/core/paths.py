@@ -140,6 +140,21 @@ def events_path(
     )
 
 
+def canonical_events_path(
+    data_root: Path,
+    anio: str,
+    torneo: str,
+    team: str,
+    rival: str,
+    jornada: str,
+    match_id: str,
+) -> Path:
+    return (
+        events_dir(data_root) / anio / torneo / team / rival / jornada
+        / f"{match_id}.events.json"
+    )
+
+
 def raw_path(
     data_root: Path,
     torneo: str,
@@ -215,6 +230,21 @@ def is_canonical_layout(relative_parts: tuple[str, ...]) -> bool:
         and not _is_date_segment(relative_parts[1])
         and _is_date_segment(relative_parts[3])
     )
+
+
+def is_year_layout(relative_parts: tuple[str, ...]) -> bool:
+    if len(relative_parts) != 6:
+        return False
+    anio, torneo, _team, _rival, jornada, filename = relative_parts
+    if len(anio) != 4 or not anio.isdigit():
+        return False
+    if torneo not in {"apertura", "clausura"}:
+        return False
+    if not filename.endswith(".events.json"):
+        return False
+    if jornada in {"octavos", "cuartos", "semifinal", "final"}:
+        return True
+    return len(jornada) == 8 and jornada.startswith("fecha-") and jornada[6:].isdigit()
 
 
 def is_perspective_without_date(relative_parts: tuple[str, ...]) -> bool:
