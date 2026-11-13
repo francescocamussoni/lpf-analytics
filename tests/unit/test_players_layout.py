@@ -33,17 +33,17 @@ def test_wrap_squads_jsonp_matches_player_registry_envelope() -> None:
     assert inner["squad"][0]["contestantId"] == "team-1"
 
 
-def test_persist_writes_jsonp_delivery_and_raw_snapshot(tmp_path: Path) -> None:
+def test_persist_writes_jsonp_delivery(tmp_path: Path) -> None:
     status = persist_squads_year(tmp_path, 2026, _PAYLOAD)
     assert status == "written"
     delivery = players_file(tmp_path, 2026)
     assert delivery.is_file()
     text = delivery.read_text(encoding="utf-8")
-    assert _JSONP.match(text.strip())
-    raw = tmp_path / "raw" / "squads" / "players_2026.json"
-    assert raw.is_file()
-    raw_obj = json.loads(raw.read_text(encoding="utf-8"))
-    assert raw_obj["squad"][0]["contestantId"] == "team-1"
+    match = _JSONP.match(text.strip())
+    assert match is not None
+    inner = json.loads(match.group(1))
+    assert inner["squad"][0]["contestantId"] == "team-1"
+    assert not (tmp_path / "raw").exists()
 
 
 def test_persist_replaces_previous_file_on_success(tmp_path: Path) -> None:
@@ -75,3 +75,11 @@ def test_persist_failed_without_prior_file_creates_nothing(tmp_path: Path) -> No
     assert status == "failed"
     assert not players_file(tmp_path, 2025).exists()
     assert not (tmp_path / "raw" / "squads" / "players_2025.json").exists()
+
+
+def test_persist_squads_does_not_write_raw(tmp_path: Path):
+    payload = {"squad": [{"contestantId": "abc", "person": [{"id": "1", "type": "player"}]}]}
+    status = persist_squads_year(tmp_path, 2025, payload)
+    assert status == "written"
+    assert (tmp_path / "players" / "players_2025.json").is_file()
+    assert not (tmp_path / "raw").exists()

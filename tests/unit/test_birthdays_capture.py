@@ -186,8 +186,7 @@ def test_two_clubs_dual_id_same_date(tmp_path: Path) -> None:
     assert loan_dobs == ["2001-04-12", "2001-04-12"]
     dumped = json.dumps(payload)
     assert '"age"' not in dumped
-    raw_alpha = tmp_path / "raw" / "squads" / "club" / "2025" / "club-alpha.json"
-    assert raw_alpha.is_file()
+    assert not (tmp_path / "raw").exists()
     events = tmp_path / "events"
     if events.exists():
         assert list(events.rglob("*.events.json")) == []

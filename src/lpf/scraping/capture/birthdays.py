@@ -39,7 +39,6 @@ from lpf.scraping.store.players_layout import (
     extract_birthday_index,
     load_players_year,
     persist_birthdays_year,
-    persist_club_squad_raw,
 )
 
 ProgressFn = Callable[[str], None]
@@ -306,9 +305,6 @@ def process_birthdays_year(
     )
     if abort is not None and abort.is_set():
         return BirthdaysYearResult(year=year, status="failed", error="aborted")
-
-    for club, payload in ok:
-        persist_club_squad_raw(data_root, year, club.contestant_id, payload)
 
     dates = _merge_dates(ok)
     status = persist_birthdays_year(data_root, year, plantel, dates)

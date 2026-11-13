@@ -309,18 +309,13 @@ def candidates_from_squads_payload(
 
 def load_local_squads(data_root: Path, year: int) -> dict[str, Any] | None:
     """Read a previously ingested squads file; never writes ``players/``."""
-    paths = (
-        players_file(data_root, year),
-        data_root / "raw" / "squads" / f"players_{year}.json",
-    )
-    for path in paths:
-        if not path.is_file():
-            continue
-        try:
-            return parse_squads_payload(path.read_text(encoding="utf-8"))
-        except ValueError:
-            continue
-    return None
+    path = players_file(data_root, year)
+    if not path.is_file():
+        return None
+    try:
+        return parse_squads_payload(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
 
 
 def contestant_id_from_attrs(attrs: dict[str, str], src: str) -> str | None:

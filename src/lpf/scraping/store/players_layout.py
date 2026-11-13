@@ -66,7 +66,7 @@ def persist_squads_year(
     year: int,
     payload: dict[str, Any] | None,
 ) -> PersistStatus:
-    """Write ``players_{year}.json`` and a raw snapshot, or leave disk unchanged."""
+    """Write ``players_{year}.json``, or leave disk unchanged."""
     if payload is None:
         return "failed"
     try:
@@ -75,12 +75,7 @@ def persist_squads_year(
         return "failed"
 
     delivery = players_file(data_root, year)
-    raw_path = data_root / "raw" / "squads" / f"players_{year}.json"
     _atomic_write_text(delivery, wrap_squads_jsonp(validated))
-    _atomic_write_text(
-        raw_path,
-        json.dumps(validated, ensure_ascii=False, indent=2),
-    )
     return "written"
 
 
@@ -255,25 +250,6 @@ def load_players_year(data_root: Path, year: int) -> dict[str, Any] | None:
         return parse_squads_payload(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
-
-
-def persist_club_squad_raw(
-    data_root: Path,
-    year: int,
-    contestant_id: str,
-    payload: dict[str, Any],
-) -> Path:
-    """Write the chosen club ``squads`` body under ``raw/squads/club/``."""
-    path = (
-        data_root
-        / "raw"
-        / "squads"
-        / "club"
-        / str(year)
-        / f"{contestant_id}.json"
-    )
-    _atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
-    return path
 
 
 def persist_birthdays_year(
