@@ -60,7 +60,7 @@ events/2025/apertura/deportivo-riestra/san-lorenzo/fecha-14/{match_id}.events.js
 
 No se escribe `{match_id}.matchevent.json`. El JSON de Scoresway se usa en memoria al capturar, y en la migración se lee el archivo que ya está en disco. `players/` y `crests/` siguen por año. `raw/` deja de existir como lugar donde se guarda algo: ni el partido ni el plantel.
 
-El `.events.json` guarda `anio`, `torneo`, `jornada` y `kickoff_date`. El día del partido queda dentro del archivo. `provenance` guarda la URL de la ficha y el momento de la captura. No guarda ruta ni hash de un `.matchevent.json`.
+El `.events.json` guarda `anio`, `torneo`, `jornada` y `kickoff_date`. También guarda el texto original de Scoresway: `stage_name` (`stage.name`, por ejemplo `1st Phase` o `Apertura - 8th Finals`) y `week` (el número de fecha, o `null` en eliminatorias). La analítica y el dibujo no los leen. Sirven por si más adelante hacen falta, sin volver a guardar el JSON entero. El día del partido queda dentro del archivo. `provenance` guarda la URL de la ficha y el momento de la captura. No guarda ruta ni hash de un `.matchevent.json`.
 
 `año` sale de `tournamentCalendar.name`.
 

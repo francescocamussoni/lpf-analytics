@@ -14,7 +14,7 @@
 - Dos copias por partido, una por club. El contenido de eventos es el mismo. Cambia `storage_perspective`.
 - No se escribe `{match_id}.matchevent.json` en capturas nuevas.
 - `raw/` fue un error de diseño. No se escribe más. Para no volver a bajar un partido alcanzan `catalog.sqlite` y el `.events.json`. La migración es la única lectura de los `.matchevent.json` ya guardados, y los borra al escribir el archivo nuevo. Los planteles viven en `players/players_{año}.json`. `lpf scrape migrate` borra `data/raw/squads/` aunque algún partido quede sin mover. Analítica no abre el SQLite: lee `events/` y `players/`.
-- `año` sale de `tournamentCalendar.name`.
+- `año` sale de `tournamentCalendar.name`. El `.events.json` también guarda `stage_name` y `week` tal como llegan de Scoresway. La analítica y el dibujo no los leen.
 - Prefijo `Apertura` o `1st Phase` → carpeta `apertura`. Prefijo `Clausura` o `2nd Phase` → carpeta `clausura`.
 - Sin sufijo y con `week` numérico → `fecha-NN` (dos dígitos). `8th Finals` → `octavos`. `Quarter-finals` → `cuartos`. `Semi-finals` → `semifinal`. `Final` → `final`.
 - Stage fuera de la tabla, sufijo desconocido, o fase regular sin `week` numérico: no se escribe. La corrida anota el id y el `stage.name` y sigue.
@@ -308,7 +308,7 @@ git commit -m "Add the year, tournament, and matchday events path."
 
 **Interfaces:**
 - Consumes: `MatchPlacement` de Task 1
-- Produces: `build_delivery_document(..., placement: MatchPlacement) -> dict` con claves `anio`, `torneo`, `jornada`, `kickoff_date`. `provenance` tiene `match_url` y `extracted_at`. No tiene `raw_relpath` ni `raw_sha256`.
+- Produces: `build_delivery_document(..., placement: MatchPlacement, stage_name: str, week: str | None) -> dict` con claves `anio`, `torneo`, `jornada`, `kickoff_date`, `stage_name` y `week`. `week` es `null` cuando el JSON de Scoresway no lo trae. `provenance` tiene `match_url` y `extracted_at`. No tiene `raw_relpath` ni `raw_sha256`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -335,10 +335,14 @@ def test_delivery_records_placement_without_raw_path():
         kickoff_date="2025-04-20",
         source_match_id="abc",
         placement=MatchPlacement("2025", "apertura", "fecha-14"),
+        stage_name="1st Phase",
+        week="14",
     )
     assert doc["anio"] == "2025"
     assert doc["torneo"] == "apertura"
     assert doc["jornada"] == "fecha-14"
+    assert doc["stage_name"] == "1st Phase"
+    assert doc["week"] == "14"
     assert doc["kickoff_date"] == "2025-04-20"
     assert "raw_relpath" not in doc["provenance"]
     assert "raw_sha256" not in doc["provenance"]
@@ -352,12 +356,14 @@ Expected: FAIL con `TypeError` por el argumento `placement` inesperado.
 
 - [ ] **Step 3: Write minimal implementation**
 
-En `build_delivery_document`, agregar el argumento `placement: MatchPlacement` y estas claves al dict que ya devuelve:
+En `build_delivery_document`, agregar los argumentos `placement: MatchPlacement`, `stage_name: str` y `week: str | None`, y estas claves al dict que ya devuelve:
 
 ```python
 "anio": placement.anio,
 "torneo": placement.torneo,
 "jornada": placement.jornada,
+"stage_name": stage_name,
+"week": week,
 "kickoff_date": kickoff_date,
 ```
 
@@ -942,6 +948,8 @@ def test_migrate_moves_pair_and_deletes_old(tmp_path: Path):
     assert dest.is_file()
     body = json.loads(dest.read_text(encoding="utf-8"))
     assert body["jornada"] == "fecha-14"
+    assert body["stage_name"] == "1st Phase"
+    assert body["week"] == "14"
     assert not old_events.exists()
     assert not old_raw.exists()
     assert report.moved == 1
