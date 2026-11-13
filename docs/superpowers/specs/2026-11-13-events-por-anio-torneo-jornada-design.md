@@ -13,6 +13,18 @@ El slug del sitio es el año entero. Apertura y clausura no se distinguen. La ú
 
 Además, cada partido se guarda dos veces en `events/` (una carpeta por club) y otras dos en `raw/` con el JSON de Scoresway. Analítica solo lee `events/`. El JSON de Scoresway pesa casi lo mismo y el catálogo lo exige para marcar el partido como completo.
 
+## `raw/` fue un error
+
+`raw/` duplica datos que ya tienen otro lugar. No se vuelve a escribir nada ahí.
+
+Para no volver a bajar un partido alcanzan `catalog.sqlite` y el `.events.json`. El catálogo guarda qué partidos se descubrieron y cuáles están `complete`. Si el `.events.json` de un `complete` sigue en disco, la corrida siguiente no abre Scoresway.
+
+La migración es la única pasada que lee los `.matchevent.json` que ya están. El `.events.json` viejo no trae `stage.name` ni `week`, y sin eso no se puede armar la carpeta nueva. Cuando el archivo nuevo quedó escrito, ese `.matchevent.json` se borra.
+
+Los planteles no pasan por el catálogo. El archivo es `players/players_{año}.json`. `scrape squads` y `scrape birthdays` leen y escriben ese archivo. No hace falta `raw/squads/`.
+
+Analítica no abre `catalog.sqlite`. Lee `events/` y `players/`.
+
 ## Términos
 
 El **JSON de Scoresway** es la respuesta que llega al abrir la ficha de un partido. Hoy se persiste como `{match_id}.matchevent.json`. Adentro, `matchInfo` trae:

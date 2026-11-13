@@ -4,7 +4,7 @@
 
 **Goal:** Guardar cada partido en `events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json` y hacer que scrape, analyze y las funciones `plot_*` / `analyze_*` lo pidan con `anio`, `torneo` (`apertura` o `clausura`) y `fecha` de jornada.
 
-**Architecture:** Un módulo puro clasifica `stage.name` y `week`. La captura escribe solo el `.events.json` (dos copias, una por club) y el catálogo marca `complete` si ese archivo existe. El loader solo lee ese árbol. La migración corre después de bajar 10 partidos de prueba y usa los `.matchevent.json` que ya están en disco.
+**Architecture:** `raw/` no se conserva: duplicaba `events/` y `players/`. Un módulo puro clasifica `stage.name` y `week`. La captura escribe solo el `.events.json` (dos copias, una por club) y el catálogo marca `complete` si ese archivo existe; con eso no se vuelve a abrir Scoresway. El loader de analítica solo lee ese árbol y no abre el SQLite. La migración es la única pasada que lee los `.matchevent.json` ya bajados, porque el `.events.json` viejo no tiene `stage.name` ni `week`, y después los borra.
 
 **Tech Stack:** Python 3.12, Typer, pytest, SQLite catalog, Playwright para la captura en vivo. Rama existente: `feature/refactor_data_pathing`. No crear otra rama ni un worktree.
 
@@ -13,7 +13,7 @@
 - Ruta: `events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json`
 - Dos copias por partido, una por club. El contenido de eventos es el mismo. Cambia `storage_perspective`.
 - No se escribe `{match_id}.matchevent.json` en capturas nuevas.
-- `players/` y `crests/` siguen por año. `lpf scrape squads` escribe solo `players/players_{año}.json`. `lpf scrape birthdays` no escribe `raw/squads/club/`. Los escudos leen `players/players_{año}.json`. `lpf scrape migrate` borra `data/raw/squads/` aunque algún partido quede sin mover.
+- `raw/` fue un error de diseño. No se escribe más. Para no volver a bajar un partido alcanzan `catalog.sqlite` y el `.events.json`. La migración es la única lectura de los `.matchevent.json` ya guardados, y los borra al escribir el archivo nuevo. Los planteles viven en `players/players_{año}.json`. `lpf scrape migrate` borra `data/raw/squads/` aunque algún partido quede sin mover. Analítica no abre el SQLite: lee `events/` y `players/`.
 - `año` sale de `tournamentCalendar.name`.
 - Prefijo `Apertura` o `1st Phase` → carpeta `apertura`. Prefijo `Clausura` o `2nd Phase` → carpeta `clausura`.
 - Sin sufijo y con `week` numérico → `fecha-NN` (dos dígitos). `8th Finals` → `octavos`. `Quarter-finals` → `cuartos`. `Semi-finals` → `semifinal`. `Final` → `final`.
