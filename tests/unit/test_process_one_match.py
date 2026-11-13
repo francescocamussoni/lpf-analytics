@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
-from lpf.scraping.capture.process import ProcessOutcome, process_one_match
+from lpf.scraping.capture.process import (
+    ProcessOutcome,
+    match_capture_needs_fetch,
+    process_one_match,
+)
 from lpf.scraping.catalog.db import open_catalog
 from lpf.scraping.catalog.models import Coverage, MatchStatus, RunStatus
 from lpf.scraping.logutil import RunLogger
@@ -181,4 +186,108 @@ def test_process_one_match_writes_catalog_official_scores(tmp_path: Path) -> Non
     delivery = json.loads(_events_file(settings, TEAM, RIVAL).read_text(encoding="utf-8"))
     assert delivery["score_home"] == 2
     assert delivery["score_away"] == 1
+    catalog.close()
+
+
+def test_empty_event_list_is_written_as_partial(tmp_path: Path) -> None:
+    settings = build_settings(data_dir=tmp_path, team_filter=[TEAM])
+    catalog = open_catalog(settings)
+    logger = RunLogger(settings, "partial-run", "logs/test.jsonl")
+    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    payload["liveData"]["event"] = []
+
+    result = process_one_match(
+        catalog,
+        settings,
+        logger,
+        match_url=MATCH_URL,
+        payload_override=payload,
+    )
+
+    assert result.outcome == ProcessOutcome.OK
+    assert result.coverage == Coverage.PARTIAL
+    events_path = _events_file(settings, TEAM, RIVAL)
+    assert events_path.is_file()
+    delivery = json.loads(events_path.read_text(encoding="utf-8"))
+    assert delivery["coverage"] == "partial"
+    assert delivery["events"] == []
+    row = catalog.get_match(MATCH_ID)
+    assert row is not None
+    assert row["coverage"] == Coverage.PARTIAL.value
+    perspective = catalog.get_perspective(MATCH_ID, TEAM, RIVAL)
+    assert perspective is not None
+    assert perspective["coverage"] == Coverage.PARTIAL.value
+    catalog.close()
+
+
+def test_legacy_events_without_placement_still_fetches(tmp_path: Path) -> None:
+    settings = build_settings(data_dir=tmp_path)
+    catalog = open_catalog(settings)
+    logger = RunLogger(settings, "legacy-run", "logs/test.jsonl")
+    legacy = (
+        settings.events_dir
+        / SEASON
+        / TEAM
+        / RIVAL
+        / "2025-03-10"
+        / f"{MATCH_ID}.events.json"
+    )
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(
+        json.dumps({"coverage": "complete", "events": []}),
+        encoding="utf-8",
+    )
+    catalog.ensure_tournament(
+        source_tournament_id="comp-lp-2025",
+        slug=SEASON,
+        display_name="Liga Profesional",
+        label_family="liga_profesional",
+    )
+    catalog.upsert_match_stub(
+        source_match_id=MATCH_ID,
+        source_tournament_id="comp-lp-2025",
+        kickoff_date="2025-03-10",
+        home_team="Rosario Central",
+        away_team="Platense",
+        home_team_slug=TEAM,
+        away_team_slug=RIVAL,
+        venue_role="home",
+        opponent="Platense",
+        match_url=MATCH_URL,
+        match_status=MatchStatus.FINISHED,
+    )
+    catalog.upsert_perspective_stub(
+        source_match_id=MATCH_ID,
+        team_slug=TEAM,
+        rival_slug=RIVAL,
+    )
+    rel = legacy.relative_to(settings.data_dir).as_posix()
+    catalog.record_perspective_success(
+        source_match_id=MATCH_ID,
+        team_slug=TEAM,
+        rival_slug=RIVAL,
+        coverage=Coverage.COMPLETE,
+        events_path=rel,
+        event_count=0,
+    )
+
+    assert match_capture_needs_fetch(catalog, settings, MATCH_ID, season_slug=SEASON)
+
+    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    with patch(
+        "lpf.scraping.capture.process.capture_matchevent_payload",
+        return_value=payload,
+    ) as mock_capture:
+        result = process_one_match(
+            catalog,
+            settings,
+            logger,
+            match_url=MATCH_URL,
+            source_match_id=MATCH_ID,
+            season_slug=SEASON,
+        )
+
+    mock_capture.assert_called_once()
+    assert result.outcome == ProcessOutcome.OK
+    assert _events_file(settings, RIVAL, TEAM).is_file()
     catalog.close()

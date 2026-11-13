@@ -994,9 +994,12 @@ class Catalog:
         events_path: str,
         event_count: int,
         quality_flags: list[str] | None = None,
+        coverage_reason: str | None = None,
     ) -> None:
-        if coverage != Coverage.COMPLETE:
-            raise ValueError("record_perspective_success solo acepta coverage=complete")
+        if coverage not in (Coverage.COMPLETE, Coverage.PARTIAL):
+            raise ValueError(
+                "record_perspective_success solo acepta coverage=complete o partial"
+            )
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
 
@@ -1007,10 +1010,10 @@ class Catalog:
                 source_match_id, team_slug, rival_slug, coverage,
                 coverage_reason, events_path, raw_path, raw_sha256,
                 event_count, extracted_at, last_error, quality_flags
-            ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
             ON CONFLICT(source_match_id, team_slug, rival_slug) DO UPDATE SET
                 coverage = excluded.coverage,
-                coverage_reason = NULL,
+                coverage_reason = excluded.coverage_reason,
                 events_path = excluded.events_path,
                 raw_path = excluded.raw_path,
                 raw_sha256 = excluded.raw_sha256,
@@ -1024,6 +1027,7 @@ class Catalog:
                 team_slug,
                 rival_slug,
                 coverage.value,
+                coverage_reason,
                 events_path,
                 None,
                 None,
@@ -1146,9 +1150,12 @@ class Catalog:
         events_path: str,
         event_count: int,
         quality_flags: list[str] | None = None,
+        coverage_reason: str | None = None,
     ) -> None:
-        if coverage != Coverage.COMPLETE:
-            raise ValueError("record_capture_success solo acepta coverage=complete")
+        if coverage not in (Coverage.COMPLETE, Coverage.PARTIAL):
+            raise ValueError(
+                "record_capture_success solo acepta coverage=complete o partial"
+            )
         if not (self.settings.data_dir / events_path).is_file():
             raise FileNotFoundError(f"Falta events_path: {events_path}")
 
@@ -1157,7 +1164,7 @@ class Catalog:
             """
             UPDATE matches SET
                 coverage = ?,
-                coverage_reason = NULL,
+                coverage_reason = ?,
                 events_path = ?,
                 raw_path = ?,
                 raw_sha256 = ?,
@@ -1169,6 +1176,7 @@ class Catalog:
             """,
             (
                 coverage.value,
+                coverage_reason,
                 events_path,
                 None,
                 None,

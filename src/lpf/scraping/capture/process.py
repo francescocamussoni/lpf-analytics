@@ -290,12 +290,13 @@ def _available_perspective_sources(
     source_match_id: str,
     perspectives: list[tuple[str, str]],
 ) -> set[tuple[str, str]]:
-    """Perspectives whose catalog events file the mirror copy can read."""
+    """Perspectives whose events file can be copied onto the canonical path."""
     sources: set[tuple[str, str]] = set()
     for team_slug, rival_slug in perspectives:
-        if _recorded_events_file(
+        recorded = _recorded_events_file(
             catalog, settings, source_match_id, team_slug, rival_slug
-        ) is not None:
+        )
+        if recorded is not None and _placement_from_events_file(recorded) is not None:
             sources.add((team_slug, rival_slug))
     return sources
 
@@ -360,9 +361,20 @@ def _sort_pending_materialization(
     return copies + writes
 
 
-def _placement_from_events_file(path: Path) -> MatchPlacement:
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    return MatchPlacement(str(doc["anio"]), str(doc["torneo"]), str(doc["jornada"]))
+def _placement_from_events_file(path: Path) -> MatchPlacement | None:
+    """Return placement when the events JSON has anio, torneo, and jornada."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    anio = doc.get("anio")
+    torneo = doc.get("torneo")
+    jornada = doc.get("jornada")
+    if not anio or not torneo or not jornada:
+        return None
+    return MatchPlacement(str(anio), str(torneo), str(jornada))
 
 
 def _metadata_from_mirror_perspective(
@@ -430,12 +442,16 @@ def _materialize_perspectives(
                     mirror_team,
                     mirror_rival,
                 )
-                if source_events is None:
+                mirror_placement = (
+                    _placement_from_events_file(source_events)
+                    if source_events is not None
+                    else None
+                )
+                if source_events is None or mirror_placement is None:
                     raise FileNotFoundError(
                         f"Falta events fuente {mirror_team}/{mirror_rival} "
                         f"para {source_match_id}"
                     )
-                mirror_placement = _placement_from_events_file(source_events)
                 events_abs = copy_perspective_events(
                     settings,
                     anio=mirror_placement.anio,
@@ -472,15 +488,22 @@ def _materialize_perspectives(
                 ):
                     sources.add((team_slug, rival_slug))
                 continue
-            except FileNotFoundError as exc:
-                failures.append((team_slug, rival_slug))
-                logger.error(
-                    f"FAIL {source_match_id} {team_slug}/{rival_slug}: {exc}",
-                    phase="store",
-                    source_match_id=source_match_id,
-                )
-                continue
-        elif payload is not None:
+            except (
+                FileNotFoundError,
+                json.JSONDecodeError,
+                KeyError,
+                TypeError,
+                ValueError,
+            ) as exc:
+                if payload is None:
+                    failures.append((team_slug, rival_slug))
+                    logger.error(
+                        f"FAIL {source_match_id} {team_slug}/{rival_slug}: {exc}",
+                        phase="store",
+                        source_match_id=source_match_id,
+                    )
+                    continue
+        if events_abs is None and payload is not None:
             match_info = payload["matchInfo"]
             try:
                 placement = placement_from_match_info(match_info)
@@ -541,7 +564,7 @@ def _materialize_perspectives(
                 ):
                     sources.add((team_slug, rival_slug))
                 continue
-        else:
+        elif events_abs is None:
             failures.append((team_slug, rival_slug))
             continue
 
@@ -561,10 +584,11 @@ def _materialize_perspectives(
             source_match_id=source_match_id,
             team_slug=team_slug,
             rival_slug=rival_slug,
-            coverage=Coverage.COMPLETE,
+            coverage=coverage,
             events_path=events_relpath,
             event_count=perspective_event_count,
             quality_flags=quality_flags,
+            coverage_reason=coverage_reason,
         )
         written += 1
         succeeded.append((team_slug, rival_slug))
@@ -735,7 +759,10 @@ def process_pending_matches(
                     )
             elif proc.outcome == ProcessOutcome.OK:
                 result.counters.attempted += 1
-                result.counters.completed += 1
+                if proc.coverage == Coverage.PARTIAL:
+                    result.counters.partial += 1
+                else:
+                    result.counters.completed += 1
             else:
                 result.counters.attempted += 1
                 if proc.coverage == Coverage.PARTIAL:
@@ -1035,22 +1062,6 @@ def process_one_match(
     )
     raw_sha = sha256_json(payload)
 
-    if coverage != Coverage.COMPLETE:
-        return _record_failure(
-            catalog,
-            logger,
-            match_url=match_url,
-            source_match_id=resolved_id,
-            season_slug=resolved_season,
-            kickoff_date=resolved_date,
-            coverage=coverage,
-            reason=coverage_reason or "Cobertura incompleta",
-            error=coverage_reason,
-            payload=payload,
-            team_filter=effective_filter,
-            perspectives=pending,
-        )
-
     _upsert_catalog_from_payload(
         catalog,
         payload,
@@ -1090,6 +1101,9 @@ def process_one_match(
         succeeded=succeeded,
         failed=failures,
     )
+    if coverage == Coverage.PARTIAL:
+        ok_stats.perspectives_partial += ok_stats.perspectives_complete
+        ok_stats.perspectives_complete = 0
 
     if failures:
         team_slug, rival_slug = failures[0]
@@ -1114,21 +1128,25 @@ def process_one_match(
             perspective_stats=ok_stats,
         )
 
-    if first_events_path and is_match_fully_skippable(
-        catalog, resolved_id, team_filter=effective_filter
+    if first_events_path and (
+        coverage == Coverage.PARTIAL
+        or is_match_fully_skippable(
+            catalog, resolved_id, team_filter=effective_filter
+        )
     ):
         catalog.record_capture_success(
             source_match_id=resolved_id,
-            coverage=Coverage.COMPLETE,
+            coverage=coverage,
             events_path=first_events_path,
             event_count=len(raw_events),
             quality_flags=quality_flags,
+            coverage_reason=coverage_reason,
         )
 
     return ProcessResult(
         outcome=ProcessOutcome.OK,
         source_match_id=resolved_id,
-        coverage=Coverage.COMPLETE,
+        coverage=coverage,
         message=f"{written} perspectiva(s) escrita(s)",
         event_count=len(raw_events),
         perspective_stats=ok_stats,
