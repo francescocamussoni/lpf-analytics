@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from lpf.scraping.domain.stage import MatchPlacement
+
 SOURCE_NAME = "scoresway-matchevent"
 FEED_ID = "api.performfeed.com/soccerdata/matchevent"
 
@@ -247,11 +249,12 @@ def build_delivery_document(
     payload: dict[str, Any],
     *,
     match_url: str,
-    raw_relpath: str,
-    raw_sha256: str,
     season_slug: str,
     kickoff_date: str,
     source_match_id: str,
+    placement: MatchPlacement,
+    stage_name: str,
+    week: str | None,
     coverage: str = "complete",
     coverage_reason: str | None = None,
     score_home: int | None = None,
@@ -295,6 +298,11 @@ def build_delivery_document(
         "source_match_id": source_match_id,
         "source_tournament_id": (match_info.get("competition") or {}).get("id"),
         "season_slug": season_slug,
+        "anio": placement.anio,
+        "torneo": placement.torneo,
+        "jornada": placement.jornada,
+        "stage_name": stage_name,
+        "week": week,
         "kickoff_date": kickoff_date,
         "home_team": home_team,
         "away_team": away_team,
@@ -308,8 +316,6 @@ def build_delivery_document(
             "match_url": match_url,
             "feed": FEED_ID,
             "extracted_at": datetime.now(UTC).isoformat(),
-            "raw_relpath": raw_relpath,
-            "raw_sha256": raw_sha256,
         },
         "events": events,
     }

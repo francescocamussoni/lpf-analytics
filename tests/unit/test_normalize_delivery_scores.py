@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.normalize.events import (
     backfill_events_official_scores,
     build_delivery_document,
     patch_delivery_official_scores,
     resolve_official_scores,
-    sha256_json,
 )
 
 _SAMPLE = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
@@ -48,11 +48,12 @@ def _document(
     return build_delivery_document(
         payload,
         match_url=_MATCH_URL,
-        raw_relpath="raw/example/id.matchevent.json",
-        raw_sha256=sha256_json(payload),
         season_slug="example-torneo",
         kickoff_date="2026-04-10",
         source_match_id="score-match",
+        placement=MatchPlacement("2026", "apertura", "fecha-01"),
+        stage_name="1st Phase",
+        week="1",
         score_home=score_home,
         score_away=score_away,
     )

@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from lpf.scraping.domain.stage import MatchPlacement
 from lpf.scraping.normalize.events import (
     build_delivery_document,
     extract_raw_events,
     metadata_from_payload,
     normalize_event,
-    sha256_json,
 )
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "matchevent" / "sample_match.json"
@@ -60,15 +60,15 @@ def test_normalize_event_qualifiers_passthrough() -> None:
 
 def test_build_delivery_document_provenance() -> None:
     payload = _load_fixture()
-    raw_sha = sha256_json(payload)
     doc = build_delivery_document(
         payload,
         match_url=MATCH_URL,
-        raw_relpath="raw/argentina-liga-profesional/2025-03-10/id.matchevent.json",
-        raw_sha256=raw_sha,
         season_slug="argentina-liga-profesional",
         kickoff_date="2025-03-10",
         source_match_id="4z5dp6mexzfv93ifk6viw7z84",
+        placement=MatchPlacement("2025", "apertura", "fecha-01"),
+        stage_name="1st Phase",
+        week="1",
     )
 
     assert doc["source"] == "scoresway-matchevent"
@@ -82,8 +82,43 @@ def test_build_delivery_document_provenance() -> None:
     assert len(doc["events"]) == 3
     assert doc["events"][2]["seq"] == 2
     assert doc["provenance"]["match_url"] == MATCH_URL
-    assert doc["provenance"]["raw_sha256"] == raw_sha
+    assert "raw_relpath" not in doc["provenance"]
+    assert "raw_sha256" not in doc["provenance"]
     assert "matchevent" in doc["provenance"]["feed"]
+
+
+def test_delivery_records_placement_without_raw_path():
+    from lpf.scraping.domain.stage import MatchPlacement
+    from lpf.scraping.normalize.events import build_delivery_document
+
+    payload = {
+        "matchInfo": {
+            "contestant": [
+                {"name": "San Lorenzo", "position": "home"},
+                {"name": "Deportivo Riestra", "position": "away"},
+            ]
+        },
+        "liveData": {"event": [{"id": 1, "typeId": 1}]},
+    }
+    doc = build_delivery_document(
+        payload,
+        match_url="https://www.scoresway.com/match/abc",
+        season_slug="unused",
+        kickoff_date="2025-04-20",
+        source_match_id="abc",
+        placement=MatchPlacement("2025", "apertura", "fecha-14"),
+        stage_name="1st Phase",
+        week="14",
+    )
+    assert doc["anio"] == "2025"
+    assert doc["torneo"] == "apertura"
+    assert doc["jornada"] == "fecha-14"
+    assert doc["stage_name"] == "1st Phase"
+    assert doc["week"] == "14"
+    assert doc["kickoff_date"] == "2025-04-20"
+    assert "raw_relpath" not in doc["provenance"]
+    assert "raw_sha256" not in doc["provenance"]
+    assert doc["provenance"]["match_url"].endswith("/abc")
 
 
 def test_metadata_from_payload() -> None:

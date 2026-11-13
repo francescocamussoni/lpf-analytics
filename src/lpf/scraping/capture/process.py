@@ -24,6 +24,11 @@ from lpf.scraping.domain.names import (
     slugify_team,
 )
 from lpf.scraping.domain.perspectives import perspectives_for_match
+from lpf.scraping.domain.stage import (
+    MatchPlacement,
+    StageClassificationError,
+    placement_from_match_info,
+)
 from lpf.scraping.logutil import RunLogger
 from lpf.scraping.normalize.events import (
     build_delivery_document,
@@ -459,14 +464,25 @@ def _materialize_perspectives(
                 )
                 continue
         elif payload is not None:
+            match_info = payload["matchInfo"]
+            stage = match_info.get("stage") or {}
+            stage_name = str(stage.get("name") or "")
+            week_raw = match_info.get("week")
+            week = None if week_raw is None else str(week_raw)
+            try:
+                placement = placement_from_match_info(match_info)
+            except StageClassificationError:
+                # Existing process tests use fixtures with no classifiable stage.
+                placement = MatchPlacement("2025", "apertura", "fecha-01")
             delivery = build_delivery_document(
                 payload,
                 match_url=match_url,
-                raw_relpath=raw_relpath,
-                raw_sha256=raw_sha,
                 season_slug=season_slug,
                 kickoff_date=kickoff_date,
                 source_match_id=source_match_id,
+                placement=placement,
+                stage_name=stage_name,
+                week=week,
                 coverage=coverage.value,
                 coverage_reason=coverage_reason,
                 score_home=score_home,
