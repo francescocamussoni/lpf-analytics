@@ -87,6 +87,10 @@ class BatchProcessResult:
 class _TorneoFiltered(Exception):
     """``placement.torneo`` does not match ``--torneo``. Not a classification error."""
 
+    def __init__(self, torneo: str) -> None:
+        self.torneo = torneo
+        super().__init__(torneo)
+
 
 class _RateLimiter:
     """Enforce minimum delay between match page opens."""
@@ -316,6 +320,21 @@ def _pending_needs_network_fetch(
     return False
 
 
+def _phase_already_recorded_elsewhere(
+    catalog: Catalog,
+    source_match_id: str,
+    torneo_filter: str | None,
+) -> bool:
+    """True when this phase filter already learned the match belongs to another phase."""
+    if not torneo_filter:
+        return False
+    row = catalog.get_match(source_match_id)
+    if not row:
+        return False
+    recorded = row.get("placement_torneo")
+    return bool(recorded) and recorded != torneo_filter
+
+
 def match_capture_needs_fetch(
     catalog: Catalog,
     settings: Settings,
@@ -486,7 +505,7 @@ def _materialize_perspectives(
                         f"para {source_match_id}"
                     )
                 if torneo_filter is not None and mirror_placement.torneo != torneo_filter:
-                    raise _TorneoFiltered()
+                    raise _TorneoFiltered(mirror_placement.torneo)
                 events_abs = copy_perspective_events(
                     settings,
                     anio=mirror_placement.anio,
@@ -551,7 +570,7 @@ def _materialize_perspectives(
                 )
                 continue
             if torneo_filter is not None and placement.torneo != torneo_filter:
-                raise _TorneoFiltered()
+                raise _TorneoFiltered(placement.torneo)
             stage = match_info.get("stage") or {}
             stage_name = str(stage.get("name") or "")
             week_raw = match_info.get("week")
@@ -688,6 +707,7 @@ def process_pending_matches(
     pending = catalog.list_pending_finished(
         season_filter=season_filter,
         team_filter=effective_team_filter,
+        torneo_filter=torneo_filter,
     )
     result = BatchProcessResult()
     result.counters.matches_seen = catalog.match_count()
@@ -897,6 +917,20 @@ def process_one_match(
             provisional_id
         )
 
+    if provisional_id and _phase_already_recorded_elsewhere(
+        catalog, provisional_id, torneo_filter
+    ):
+        logger.info(
+            f"SKIP {provisional_id} (fase distinta de {torneo_filter})",
+            phase="skip",
+            source_match_id=provisional_id,
+        )
+        return ProcessResult(
+            outcome=ProcessOutcome.SKIP,
+            source_match_id=provisional_id,
+            message="Partido fuera del filtro de torneo",
+        )
+
     payload: dict[str, Any] | None = payload_override
     needs_fetch = payload_override is None
     if needs_fetch and provisional_id and early_pending and early_season:
@@ -952,7 +986,8 @@ def process_one_match(
                 torneo_filter=torneo_filter,
                 )
             )
-        except _TorneoFiltered:
+        except _TorneoFiltered as exc:
+            catalog.record_classified_torneo(provisional_id, exc.torneo)
             return ProcessResult(
                 outcome=ProcessOutcome.SKIP,
                 source_match_id=provisional_id,
@@ -1160,7 +1195,8 @@ def process_one_match(
             torneo_filter=torneo_filter,
             )
         )
-    except _TorneoFiltered:
+    except _TorneoFiltered as exc:
+        catalog.record_classified_torneo(resolved_id, exc.torneo)
         return ProcessResult(
             outcome=ProcessOutcome.SKIP,
             source_match_id=resolved_id,

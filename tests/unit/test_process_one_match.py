@@ -75,6 +75,51 @@ def test_process_one_match_skips_other_phase_without_classification_error(
     assert "clasific" not in result.message.lower()
     assert not _events_file(settings, TEAM, RIVAL).is_file()
     assert list(settings.data_dir.rglob("*.events.json")) == []
+
+    row = catalog.get_match(MATCH_ID)
+    assert row is not None
+    assert row["coverage"] != Coverage.COMPLETE.value
+    assert row["placement_torneo"] == "apertura"
+    same_phase = catalog.list_pending_finished(
+        team_filter=[TEAM], torneo_filter="clausura"
+    )
+    assert MATCH_ID not in {item["source_match_id"] for item in same_phase}
+    other_phase = catalog.list_pending_finished(
+        team_filter=[TEAM], torneo_filter="apertura"
+    )
+    assert MATCH_ID in {item["source_match_id"] for item in other_phase}
+    unfiltered = catalog.list_pending_finished(team_filter=[TEAM])
+    assert MATCH_ID in {item["source_match_id"] for item in unfiltered}
+
+    logger = RunLogger(settings, "phase-retry", "logs/test.jsonl")
+    with patch(
+        "lpf.scraping.capture.process.capture_matchevent_payload",
+        side_effect=AssertionError("no debe bajar de nuevo"),
+    ) as fetch:
+        again = process_one_match(
+            catalog,
+            settings,
+            logger,
+            match_url=MATCH_URL,
+            source_match_id=MATCH_ID,
+            torneo_filter="clausura",
+        )
+    assert again.outcome == ProcessOutcome.SKIP
+    fetch.assert_not_called()
+    assert not _events_file(settings, TEAM, RIVAL).is_file()
+
+    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    written = process_one_match(
+        catalog,
+        settings,
+        logger,
+        match_url=MATCH_URL,
+        payload_override=payload,
+        torneo_filter="apertura",
+        source_match_id=MATCH_ID,
+    )
+    assert written.outcome == ProcessOutcome.OK
+    assert _events_file(settings, TEAM, RIVAL).is_file()
     catalog.close()
 
 

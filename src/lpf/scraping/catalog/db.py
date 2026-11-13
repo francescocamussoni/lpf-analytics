@@ -117,6 +117,7 @@ CREATE INDEX IF NOT EXISTS idx_perspectives_coverage ON match_perspectives(cover
 _SCHEMA_MIGRATIONS: list[tuple[str, str, str]] = [
     ("matches", "home_team_slug", "TEXT"),
     ("matches", "away_team_slug", "TEXT"),
+    ("matches", "placement_torneo", "TEXT"),
     ("runs", "team_filter", "TEXT"),
     ("runs", "perspectives_seen", "INTEGER DEFAULT 0"),
     ("runs", "perspectives_skipped_complete", "INTEGER DEFAULT 0"),
@@ -413,6 +414,23 @@ class Catalog:
         return (self.settings.data_dir / events_path).is_file()
 
     @_locked_db
+    def record_classified_torneo(self, source_match_id: str, torneo: str) -> None:
+        """Remember ``placement.torneo`` without marking the match complete.
+
+        The events file was not written. Coverage stays absent so a later run
+        with the matching phase, or with no phase filter, can still capture it.
+        """
+        self._conn.execute(
+            """
+            UPDATE matches
+            SET placement_torneo = ?
+            WHERE source_match_id = ?
+            """,
+            (torneo, source_match_id),
+        )
+        self._conn.commit()
+
+    @_locked_db
     def is_skippable(self, source_match_id: str) -> bool:
         """True when catalog says complete and the events JSON exists on disk."""
         row = self.get_match(source_match_id)
@@ -445,6 +463,7 @@ class Catalog:
         *,
         season_filter: str | None = None,
         team_filter: list[str] | None = None,
+        torneo_filter: str | None = None,
     ) -> list[dict[str, Any]]:
         """Finished matches with at least one pending perspective in scope."""
         from lpf.scraping.capture.process import is_match_fully_skippable
@@ -474,6 +493,13 @@ class Catalog:
             home_slug = data.get("home_team_slug") or slugify_team(str(data["home_team"]))
             away_slug = data.get("away_team_slug") or slugify_team(str(data["away_team"]))
             if not perspectives_for_match(str(home_slug), str(away_slug), filter_set):
+                continue
+            recorded_torneo = data.get("placement_torneo")
+            if (
+                torneo_filter
+                and recorded_torneo
+                and recorded_torneo != torneo_filter
+            ):
                 continue
             pending_rows.append(data)
         return pending_rows
