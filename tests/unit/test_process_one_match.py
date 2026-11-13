@@ -43,12 +43,15 @@ def _run_with_fixture(
     tmp_path: Path,
     *,
     team_filter: list[str] | None = None,
+    torneo_filter: str | None = None,
+    payload: dict | None = None,
 ) -> tuple:
     settings = build_settings(data_dir=tmp_path, team_filter=team_filter)
     catalog = open_catalog(settings)
     run = catalog.start_run(workers=1)
     logger = RunLogger(settings, run.run_id, run.log_path or "logs/test.jsonl")
-    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    if payload is None:
+        payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
     result = process_one_match(
         catalog,
@@ -56,8 +59,50 @@ def _run_with_fixture(
         logger,
         match_url=MATCH_URL,
         payload_override=payload,
+        torneo_filter=torneo_filter,
     )
     return settings, catalog, result
+
+
+def test_process_one_match_skips_other_phase_without_classification_error(
+    tmp_path: Path,
+) -> None:
+    settings, catalog, result = _run_with_fixture(
+        tmp_path, team_filter=[TEAM], torneo_filter="clausura"
+    )
+
+    assert result.outcome == ProcessOutcome.SKIP
+    assert "clasific" not in result.message.lower()
+    assert not _events_file(settings, TEAM, RIVAL).is_file()
+    assert list(settings.data_dir.rglob("*.events.json")) == []
+    catalog.close()
+
+
+def test_process_one_match_writes_matching_phase(tmp_path: Path) -> None:
+    settings, catalog, result = _run_with_fixture(
+        tmp_path, team_filter=[TEAM], torneo_filter="apertura"
+    )
+
+    assert result.outcome == ProcessOutcome.OK
+    assert _events_file(settings, TEAM, RIVAL).is_file()
+    catalog.close()
+
+
+def test_process_one_match_unknown_stage_stays_a_classification_error(
+    tmp_path: Path,
+) -> None:
+    payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    payload["matchInfo"]["stage"]["name"] = "Grupo A"
+    settings, catalog, result = _run_with_fixture(
+        tmp_path,
+        team_filter=[TEAM],
+        torneo_filter="apertura",
+        payload=payload,
+    )
+
+    assert result.outcome == ProcessOutcome.FAIL
+    assert not _events_file(settings, TEAM, RIVAL).is_file()
+    catalog.close()
 
 
 def test_process_one_match_writes_perspective_artifacts_and_catalog(

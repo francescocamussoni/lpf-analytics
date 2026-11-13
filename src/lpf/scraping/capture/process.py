@@ -84,6 +84,10 @@ class BatchProcessResult:
     aborted: bool = False
 
 
+class _TorneoFiltered(Exception):
+    """``placement.torneo`` does not match ``--torneo``. Not a classification error."""
+
+
 class _RateLimiter:
     """Enforce minimum delay between match page opens."""
 
@@ -442,6 +446,7 @@ def _materialize_perspectives(
     coverage_reason: str | None,
     score_home: int | None = None,
     score_away: int | None = None,
+    torneo_filter: str | None = None,
 ) -> tuple[int, str | None, str | None, list[tuple[str, str]], list[tuple[str, str]]]:
     sources = _available_perspective_sources(
         catalog,
@@ -480,6 +485,8 @@ def _materialize_perspectives(
                         f"Falta events fuente {mirror_team}/{mirror_rival} "
                         f"para {source_match_id}"
                     )
+                if torneo_filter is not None and mirror_placement.torneo != torneo_filter:
+                    raise _TorneoFiltered()
                 events_abs = copy_perspective_events(
                     settings,
                     anio=mirror_placement.anio,
@@ -543,6 +550,8 @@ def _materialize_perspectives(
                     source_match_id=source_match_id,
                 )
                 continue
+            if torneo_filter is not None and placement.torneo != torneo_filter:
+                raise _TorneoFiltered()
             stage = match_info.get("stage") or {}
             stage_name = str(stage.get("name") or "")
             week_raw = match_info.get("week")
@@ -671,6 +680,7 @@ def process_pending_matches(
     *,
     season_filter: str | None = None,
     team_filter: list[str] | None = None,
+    torneo_filter: str | None = None,
     abort_event: threading.Event | None = None,
 ) -> BatchProcessResult:
     """Capture all finished matches that are not skippable, using a worker pool."""
@@ -759,6 +769,7 @@ def process_pending_matches(
             score_home=row.get("score_home"),
             score_away=row.get("score_away"),
             team_filter=effective_team_filter,
+            torneo_filter=torneo_filter,
         )
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -835,6 +846,7 @@ def process_one_match(
     score_home: int | None = None,
     score_away: int | None = None,
     team_filter: list[str] | None = None,
+    torneo_filter: str | None = None,
 ) -> ProcessResult:
     """Capture (or use override), normalize, persist per perspective, update catalog."""
     effective_filter = team_filter if team_filter is not None else settings.team_filter
@@ -917,27 +929,35 @@ def process_one_match(
         else:
             quality_flags = list(quality_flags_raw or [])
 
-        written, first_events_path, _first_raw_path, failures, succeeded = (
-            _materialize_perspectives(
-            catalog,
-            settings,
-            logger,
-            source_match_id=provisional_id,
-            season_slug=early_season,
-            match_url=str(row.get("match_url") or match_url),
-            kickoff_date=str(row.get("kickoff_date") or kickoff_date or "1970-01-01"),
-            pending=early_pending,
-            in_scope=early_in_scope,
-            payload=None,
-            raw_sha=raw_sha,
-            raw_events=[None] * event_count,
-            quality_flags=quality_flags,
-            coverage=Coverage.COMPLETE,
-            coverage_reason=None,
-            score_home=_optional_int(row.get("score_home")),
-            score_away=_optional_int(row.get("score_away")),
+        try:
+            written, first_events_path, _first_raw_path, failures, succeeded = (
+                _materialize_perspectives(
+                catalog,
+                settings,
+                logger,
+                source_match_id=provisional_id,
+                season_slug=early_season,
+                match_url=str(row.get("match_url") or match_url),
+                kickoff_date=str(row.get("kickoff_date") or kickoff_date or "1970-01-01"),
+                pending=early_pending,
+                in_scope=early_in_scope,
+                payload=None,
+                raw_sha=raw_sha,
+                raw_events=[None] * event_count,
+                quality_flags=quality_flags,
+                coverage=Coverage.COMPLETE,
+                coverage_reason=None,
+                score_home=_optional_int(row.get("score_home")),
+                score_away=_optional_int(row.get("score_away")),
+                torneo_filter=torneo_filter,
+                )
             )
-        )
+        except _TorneoFiltered:
+            return ProcessResult(
+                outcome=ProcessOutcome.SKIP,
+                source_match_id=provisional_id,
+                message="Partido fuera del filtro de torneo",
+            )
         skipped_at_start = _skipped_perspectives_in_scope(
             catalog, provisional_id, early_in_scope
         )
@@ -1117,27 +1137,35 @@ def process_one_match(
     )
 
     materialize_payload = payload if (needs_fetch or payload_override is not None) else None
-    written, first_events_path, _first_raw_path, failures, succeeded = (
-        _materialize_perspectives(
-        catalog,
-        settings,
-        logger,
-        source_match_id=resolved_id,
-        season_slug=resolved_season,
-        match_url=match_url,
-        kickoff_date=resolved_date,
-        pending=pending,
-        in_scope=in_scope,
-        payload=materialize_payload,
-        raw_sha=raw_sha,
-        raw_events=raw_events,
-        quality_flags=quality_flags,
-        coverage=coverage,
-        coverage_reason=coverage_reason,
-        score_home=score_home,
-        score_away=score_away,
+    try:
+        written, first_events_path, _first_raw_path, failures, succeeded = (
+            _materialize_perspectives(
+            catalog,
+            settings,
+            logger,
+            source_match_id=resolved_id,
+            season_slug=resolved_season,
+            match_url=match_url,
+            kickoff_date=resolved_date,
+            pending=pending,
+            in_scope=in_scope,
+            payload=materialize_payload,
+            raw_sha=raw_sha,
+            raw_events=raw_events,
+            quality_flags=quality_flags,
+            coverage=coverage,
+            coverage_reason=coverage_reason,
+            score_home=score_home,
+            score_away=score_away,
+            torneo_filter=torneo_filter,
+            )
         )
-    )
+    except _TorneoFiltered:
+        return ProcessResult(
+            outcome=ProcessOutcome.SKIP,
+            source_match_id=resolved_id,
+            message="Partido fuera del filtro de torneo",
+        )
     ok_stats = _build_perspective_stats(
         in_scope,
         skipped_complete=skipped_at_start,

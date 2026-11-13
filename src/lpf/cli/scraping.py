@@ -181,7 +181,25 @@ def _finish_support_command(
     )
 
 
-def _run_events_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any, list[tuple[str, ...]], Any, bool]:
+def _season_slug_and_phase(
+    anio: int | None, torneo: str | None
+) -> tuple[str | None, str | None]:
+    """Map ``--anio`` / ``--torneo`` to a calendar slug and a phase filter."""
+    if torneo is not None and anio is None:
+        raise typer.BadParameter("torneo requiere anio")
+    if torneo is not None and torneo not in {"apertura", "clausura"}:
+        raise typer.BadParameter("torneo debe ser apertura o clausura")
+    season_slug = f"liga-profesional-argentina-{anio}" if anio is not None else None
+    return season_slug, torneo
+
+
+def _run_events_pipeline(
+    catalog: Any,
+    settings: Any,
+    logger: Any,
+    *,
+    torneo_filter: str | None = None,
+) -> tuple[Any, list[tuple[str, ...]], Any, bool]:
     from lpf.scraping.capture.process import process_pending_matches
     from lpf.scraping.catalog.models import RunCounters, RunStatus
     from lpf.scraping.discover.browser import DiscoveryBrowserError
@@ -238,6 +256,7 @@ def _run_events_pipeline(catalog: Any, settings: Any, logger: Any) -> tuple[Any,
         settings,
         logger,
         season_filter=settings.season,
+        torneo_filter=torneo_filter,
         abort_event=_abort_event,
     )
     counters.skipped_complete = batch.counters.skipped_complete
@@ -268,6 +287,8 @@ def run_events_step(
     match_url: str | None,
     workers: int,
     delay: float,
+    anio: int | None = None,
+    season_slug: str | None = None,
 ) -> StepOutcome:
     """Capture matchevent coverage gaps. Does not emit an envelope or exit."""
     from lpf.scraping.capture.process import (
@@ -287,7 +308,7 @@ def run_events_step(
     _install_sigint_handler()
 
     settings = _settings(
-        ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+        ctx, torneo=season_slug, equipo=equipo, workers=workers, delay=delay
     )
     catalog = open_catalog(settings)
     run_record = catalog.start_run(
@@ -330,7 +351,7 @@ def run_events_step(
                     catalog,
                     settings,
                     source_match_id,
-                    season_slug=torneo or settings.season,
+                    season_slug=season_slug or settings.season,
                     team_filter=settings.team_filter,
                 )
             )
@@ -341,8 +362,9 @@ def run_events_step(
             settings,
             logger,
             match_url=match_url,
-            season_slug=torneo or settings.season,
+            season_slug=season_slug or settings.season,
             source_match_id=source_match_id,
+            torneo_filter=torneo,
         )
         counters = RunCounters(matches_seen=1)
         _merge_perspective_stats(counters, result.perspective_stats)
@@ -391,13 +413,18 @@ def run_events_step(
                 "missing": counters.missing,
                 "report_path": str(report_path),
             },
-            selectors={"torneo": torneo, "equipo": equipo, "partido": source_match_id},
+            selectors={
+                "anio": anio,
+                "torneo": torneo,
+                "equipo": equipo,
+                "partido": source_match_id,
+            },
             data_root=_data_root(settings),
         )
 
     try:
         counters, errors, run_status, aborted = _run_events_pipeline(
-            catalog, settings, logger
+            catalog, settings, logger, torneo_filter=torneo
         )
     except typer.Exit as exc:
         catalog.finish_run(run_record.run_id, RunStatus.INCOMPLETE)
@@ -431,7 +458,7 @@ def run_events_step(
             "run_status": run_status.value,
         },
         envelope_status="error" if aborted else "ok",
-        selectors={"torneo": torneo, "equipo": equipo},
+        selectors={"anio": anio, "torneo": torneo, "equipo": equipo},
         data_root=_data_root(settings),
     )
 
@@ -768,13 +795,15 @@ def run_full_pipeline(
     workers: int,
     delay: float,
     refresh: bool,
+    anio: int | None = None,
+    season_slug: str | None = None,
 ) -> tuple[StepOutcome, dict[str, Any]]:
     """Run events → squads → birthdays → crests; stop on the first nonzero exit."""
     settings = _settings(
-        ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+        ctx, torneo=season_slug, equipo=equipo, workers=workers, delay=delay
     )
     data_root = _data_root(settings)
-    selectors = {"torneo": torneo, "equipo": equipo}
+    selectors = {"anio": anio, "torneo": torneo, "equipo": equipo}
     steps: dict[str, Any] = {}
     sequence: list[tuple[str, Any]] = [
         (
@@ -786,19 +815,21 @@ def run_full_pipeline(
                 match_url=None,
                 workers=workers,
                 delay=delay,
+                anio=anio,
+                season_slug=season_slug,
             ),
         ),
-        ("squads", lambda: run_squads_step(ctx, torneo=torneo, delay=delay)),
+        ("squads", lambda: run_squads_step(ctx, torneo=season_slug, delay=delay)),
         (
             "birthdays",
             lambda: run_birthdays_step(
-                ctx, torneo=torneo, equipo=equipo, workers=workers, delay=delay
+                ctx, torneo=season_slug, equipo=equipo, workers=workers, delay=delay
             ),
         ),
         (
             "crests",
             lambda: run_crests_step(
-                ctx, torneo=torneo, delay=delay, refresh=refresh
+                ctx, torneo=season_slug, delay=delay, refresh=refresh
             ),
         ),
     ]
@@ -835,6 +866,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
     @scrape_app.command("discover")
     def discover(
         ctx: typer.Context,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         equipo: Annotated[
             list[str] | None,
@@ -848,11 +880,12 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         from lpf.scraping.discover.fixtures import run_discovery
         from lpf.scraping.logutil import RunLogger
 
-        settings = _settings(ctx, torneo=torneo, equipo=equipo)
+        season_slug, torneo = _season_slug_and_phase(anio, torneo)
+        settings = _settings(ctx, torneo=season_slug, equipo=equipo)
         catalog = open_catalog(settings)
         run_record = catalog.start_run(
             workers=1,
-            season_filter=torneo,
+            season_filter=season_slug,
             team_filter=equipo,
         )
         logger = RunLogger(
@@ -874,7 +907,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
                 settings,
                 logger,
                 rules,
-                season_filter=torneo,
+                season_filter=season_slug,
                 team_filter=equipo,
                 headless=True,
             )
@@ -912,7 +945,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
             build_envelope(
                 command="scrape discover",
                 data_root=_data_root(settings),
-                selectors={"torneo": torneo, "equipo": equipo},
+                selectors={"anio": anio, "torneo": torneo, "equipo": equipo},
                 result={
                     "tournaments": [
                         {"slug": item.slug, "display_name": item.display_name}
@@ -928,6 +961,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
     @scrape_app.command("events")
     def events(
         ctx: typer.Context,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         equipo: Annotated[
             list[str] | None,
@@ -938,6 +972,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         delay: Annotated[float, typer.Option("--delay")] = 2.0,
     ) -> None:
         """Capture match-event coverage gaps incrementally."""
+        season_slug, torneo = _season_slug_and_phase(anio, torneo)
         outcome = run_events_step(
             ctx,
             torneo=torneo,
@@ -945,6 +980,8 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
             match_url=match_url,
             workers=workers,
             delay=delay,
+            anio=anio,
+            season_slug=season_slug,
         )
         _emit_outcome(ctx, "scrape events", outcome)
         raise typer.Exit(code=outcome.exit_code)
@@ -1042,6 +1079,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
     @scrape_app.command("full")
     def full(
         ctx: typer.Context,
+        anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         equipo: Annotated[
             list[str] | None,
@@ -1052,6 +1090,7 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
         refresh: Annotated[bool, typer.Option("--refresh")] = False,
     ) -> None:
         """Run events, then squads, birthdays and crests; stop on the first failure."""
+        season_slug, torneo = _season_slug_and_phase(anio, torneo)
         outcome, _steps = run_full_pipeline(
             ctx,
             torneo=torneo,
@@ -1059,6 +1098,8 @@ def register_scrape_commands(scrape_app: typer.Typer) -> None:
             workers=workers,
             delay=delay,
             refresh=refresh,
+            anio=anio,
+            season_slug=season_slug,
         )
         _emit_outcome(ctx, "scrape full", outcome)
         raise typer.Exit(code=outcome.exit_code)
