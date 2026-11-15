@@ -43,22 +43,17 @@ print(resolution.path, resolution.origin)
 
 ```text
 data/
-├── events/
-│   └── {torneo}/
-│       └── {equipo}/
-│           └── {rival}/
-│               └── {YYYY-MM-DD}/
-│                   └── {partido_id}.events.json
-├── players/                 # `lpf scrape squads` (+ `scrape birthdays` para dateOfBirth)
-│   ├── players_2025.json
-│   └── players_2026.json
-├── crests/                  # `lpf scrape crests` (mismo slug que events/{equipo}/)
-│   └── rosario-central.png
-└── raw/
-    └── squads/              # crudo del feed planteles; no lo lee el análisis
-        ├── players_2026.json
-        └── club/            # payloads de ficha (`scrape birthdays`); no lo lee el análisis
-            └── 2026/
+└── {año}/
+    ├── events/
+    │   └── {apertura|clausura}/
+    │       └── {equipo}/
+    │           └── {rival}/
+    │               └── {jornada}/
+    │                   └── {partido_id}.events.json
+    ├── players/             # `lpf scrape squads` (+ `scrape birthdays` para dateOfBirth)
+    │   └── players_{año}.json
+    └── crests/              # `lpf scrape crests` (mismo slug que la carpeta del club)
+        └── rosario-central.png
 ```
 
 Detalle: [storage-layout.md](storage-layout.md).
@@ -66,26 +61,26 @@ Detalle: [storage-layout.md](storage-layout.md).
 ### Campos del envelope JSON
 
 - `source_match_id` → valor de `partido` en la API y `--partido` en la CLI
-- `season_slug` → valor de `torneo`
-- `kickoff_date`, `home_team`, `away_team`
+- `anio`, `torneo` (`apertura` o `clausura`) y `jornada` → selectores del archivo
+- `kickoff_date`, `home_team`, `away_team` (el día del partido no ubica el archivo)
 
 ### Slugs
 
-Usar exactamente los nombres de carpeta: `boca-juniors`, `river-plate`,
-`liga-profesional-argentina-2026`, …
+Usar exactamente los nombres de carpeta de club: `boca-juniors`, `river-plate`.
+La fase es `apertura` o `clausura`, junto con el año (`2026`).
 
 ## Caché interna
 
 `DataLoader`, `PlayerRegistry` y `TeamRegistry` son singletons en memoria. Los eventos de un
 partido se cargan una vez por proceso. El descubrimiento de archivos se cachea por prefijo
-(`events/`, un torneo, o `events/{torneo}/{equipo}/`): un análisis de un club no recorre el
+(`{año}/events/`, un año, o `{año}/events/{torneo}/`): un análisis de una fase no recorre el
 resto del árbol. Para forzar recarga, reiniciá el kernel o el proceso.
 
 ## Checklist de primera ejecución
 
 1. `pip install -e ".[analytics]"` (o `".[all]"`)
-2. Tener `events/` bajo la raíz resuelta (recolectar con `lpf scrape events` o copiar un árbol ya
-   capturado). Nombres de jugador: `lpf scrape squads` (o copiar `players_{año}.json`).
+2. Tener `{año}/events/` bajo la raíz resuelta (recolectar con `lpf scrape events` o copiar un árbol ya
+   capturado). Nombres de jugador: `lpf scrape squads` (o copiar `{año}/players/players_{año}.json`).
    Fechas de nacimiento en el plantel: `lpf scrape birthdays` (requiere el JSON de squads;
    un `squads` posterior puede borrar las fechas). Escudos: `lpf scrape crests` (opcional).
 3. Opcional: `LPF_DATA_ROOT` o `lpf.configure("data")`

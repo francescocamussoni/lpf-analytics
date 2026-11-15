@@ -288,7 +288,7 @@ def _draw_vs_rival(
 
     ax_pitch.text(
         -7.5,
-        40,
+        34,
         home_name,
         rotation=90,
         ha="center",
@@ -298,8 +298,8 @@ def _draw_vs_rival(
         fontfamily=FONT_FAMILY,
     )
     ax_pitch.text(
-        127.5,
-        40,
+        112.5,
+        34,
         away_name,
         rotation=270,
         ha="center",
@@ -309,8 +309,8 @@ def _draw_vs_rival(
         fontfamily=FONT_FAMILY,
     )
 
-    draw_crest(ax_head, slug=home_slug, x=0.3, y=0.45, zoom=0.4)
-    draw_crest(ax_head, slug=away_slug, x=0.7, y=0.45, zoom=0.4)
+    draw_crest(ax_head, slug=home_slug, x=0.3, y=0.45, zoom=0.4, anio=anio)
+    draw_crest(ax_head, slug=away_slug, x=0.7, y=0.45, zoom=0.4, anio=anio)
     ax_head.text(
         0.5,
         0.62,
@@ -367,7 +367,7 @@ def _draw_player(
 
     ax_pitch.text(
         -7.5,
-        40,
+        34,
         "Como local",
         rotation=90,
         ha="center",
@@ -377,8 +377,8 @@ def _draw_player(
         fontfamily=FONT_FAMILY,
     )
     ax_pitch.text(
-        127.5,
-        40,
+        112.5,
+        34,
         "Como visitante",
         rotation=270,
         ha="center",
@@ -423,7 +423,7 @@ def _draw_player(
     )
     _draw_split_outcome_legend(ax_foot, legend, venue_colors)
     _stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.3, y=0.45, zoom=0.4)
+    draw_crest(ax_head, slug=equipo, x=0.3, y=0.45, zoom=0.4, anio=anio)
     return fig
 
 

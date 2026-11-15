@@ -214,7 +214,8 @@ def test_process_year_writes_gap_without_inventing(tmp_path: Path) -> None:
     assert year_result.without_dob >= 1
 
 
-def test_effective_workers_clamped_to_four() -> None:
-    assert effective_workers(18) == 4
+def test_effective_workers_clamped_to_twelve() -> None:
+    assert effective_workers(18) == 12
+    assert effective_workers(12) == 12
     assert effective_workers(1) == 1
     assert effective_workers(0) == 1

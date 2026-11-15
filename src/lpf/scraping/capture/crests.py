@@ -27,7 +27,7 @@ from lpf.core.media import (
     is_placeholder_crest_file,
     png_dimensions,
 )
-from lpf.core.paths import players_file
+from lpf.core.paths import resolve_players_file
 from lpf.scraping.capture.player_stats import (
     CrestsCaptureError,
     SeasonOption,
@@ -309,7 +309,7 @@ def candidates_from_squads_payload(
 
 def load_local_squads(data_root: Path, year: int) -> dict[str, Any] | None:
     """Read a previously ingested squads file; never writes ``players/``."""
-    path = players_file(data_root, year)
+    path = resolve_players_file(data_root, year)
     if not path.is_file():
         return None
     try:
@@ -619,8 +619,11 @@ def persist_candidate(
     refresh: bool,
     registry: TeamSlugRegistry,
 ) -> str:
+    if candidate.season_year is None:
+        return "failed"
     return persist_crest(
         data_root,
+        year=candidate.season_year,
         display_name=candidate.display_name,
         image_bytes=image_bytes,
         content_type=content_type,
@@ -647,7 +650,7 @@ def run_crests_year_loop(
     result = CrestsRunResult()
     emit = progress or (lambda _msg: None)
     registry = TeamSlugRegistry()
-    handled: set[str] = set()
+    handled: set[tuple[int, str]] = set()
 
     for index, option in enumerate(options):
         result.years_visited.append(option.year)
@@ -680,10 +683,11 @@ def run_crests_year_loop(
             if page is not None:
                 candidate.image_url = _absolute_url(page, candidate.image_url)
             slug = registry.slug_for(candidate.display_name, candidate.contestant_id)
-            if slug in handled:
+            key = (option.year, slug)
+            if key in handled:
                 continue
-            promote_prefixed_crest(data_root, slug)
-            existing = existing_crest_path(data_root, slug)
+            promote_prefixed_crest(data_root, slug, year=option.year)
+            existing = existing_crest_path(data_root, slug, year=option.year)
             if (
                 existing is not None
                 and not refresh
@@ -692,12 +696,12 @@ def run_crests_year_loop(
             ):
                 emit(f"SKIP crest {slug}")
                 result.skipped += 1
-                handled.add(slug)
+                handled.add(key)
                 continue
             if not candidate.image_url:
                 emit(f"FAIL crest {slug}: missing image src")
                 result.missing += 1
-                handled.add(slug)
+                handled.add(key)
                 continue
             emit(f"FETCH crest {slug}")
             try:
@@ -705,7 +709,7 @@ def run_crests_year_loop(
             except Exception as exc:  # noqa: BLE001 — club isolation
                 emit(f"FAIL crest {slug}: {exc}")
                 result.failed += 1
-                handled.add(slug)
+                handled.add(key)
                 continue
             status = persist_candidate(
                 data_root,
@@ -715,10 +719,10 @@ def run_crests_year_loop(
                 refresh=refresh,
                 registry=registry,
             )
-            handled.add(slug)
+            handled.add(key)
             if status == "written":
                 result.written += 1
-                path = existing_crest_path(data_root, slug)
+                path = existing_crest_path(data_root, slug, year=option.year)
                 if path is not None:
                     result.files.append(str(path))
                 result.slugs_written.append(slug)

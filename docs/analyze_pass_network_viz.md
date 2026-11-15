@@ -12,16 +12,16 @@ ni umbral.
 result = lpf.analytics.plot_pass_network(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
     umbral: int = 1,
 )
 ```
 
 CLI: `lpf analyze pass-network` ([cli.md](cli.md)). Extra `analytics` (matplotlib + mplsoccer).
-No hay `--partido` ni `--jugador`. El cruce es `torneo` + `equipo` + `rival` + `fecha`
-(`YYYY-MM-DD`). `umbral` es un **filtro de figura**, no un selector de partido.
+No hay `--partido` ni `--jugador`. El cruce es `anio` + `torneo` (`apertura` o `clausura`) + `equipo` + `rival`. `fecha` es la jornada (`fecha-12`, `octavos`, …) y hace falta si hay más de una jornada regular. `umbral` es un **filtro de figura**, no un selector de partido.
 
 ## Selectores
 
@@ -74,10 +74,11 @@ import lpf.analytics
 import matplotlib.pyplot as plt
 
 result = lpf.analytics.plot_pass_network(
-    equipo="home-fc",
-    torneo="pass-network-torneo",
-    rival="away-fc",
-    fecha="2026-06-10",
+    equipo="rosario-central",
+    anio=2026,
+    torneo="apertura",
+    rival="river-plate",
+    fecha="fecha-12",
 )
 print(result["scope"], result["umbral"], result["n_edges"], result["total_passes"])
 plt.close(result["figure"])
@@ -88,4 +89,4 @@ plt.close(result["figure"])
 | Excepción | Condición |
 |-----------|-----------|
 | `FileNotFoundError` | Sin documento para ese cruce |
-| `ValueError` | Fecha inválida; más de un cruce ese día; el `equipo` no juega; XI no resoluble; `umbral` inválido |
+| `ValueError` | `torneo` sin `anio`; más de una jornada regular sin `fecha`; el `equipo` no juega; XI no resoluble; `umbral` inválido |

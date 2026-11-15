@@ -145,6 +145,7 @@ class PlayerRadarStatsDict(TypedDict):
     """Statistics returned by ``analyze_radar_player``."""
 
     scope: str
+    anio: int
     torneo: str
     equipo: str
     jugador_id: str

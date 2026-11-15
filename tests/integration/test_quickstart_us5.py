@@ -17,7 +17,8 @@ from lpf.cli.app import main
 from lpf.core.coverage import CoverageSummary
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_REAL_TORNEO = "liga-profesional-argentina-2026"
+_REAL_ANIO = "2026"
+_REAL_TORNEO = "apertura"
 _COVERAGE_KEYS = ("complete", "partial", "missing", "unknown", "total")
 
 
@@ -100,7 +101,7 @@ def test_scenario_5_json_coverage(
 def test_scenario_5_shots_json_on_real_corpus(
     real_data_root: Path,
 ) -> None:
-    rosario = real_data_root / "events" / _REAL_TORNEO / "rosario-central"
+    rosario = real_data_root / "events" / _REAL_ANIO / _REAL_TORNEO / "rosario-central"
     if not rosario.is_dir():
         pytest.skip("rosario-central not in configured data root")
     result = _run_module(
@@ -111,6 +112,8 @@ def test_scenario_5_shots_json_on_real_corpus(
         "shots",
         "--equipo",
         "rosario-central",
+        "--anio",
+        _REAL_ANIO,
         "--torneo",
         _REAL_TORNEO,
     )

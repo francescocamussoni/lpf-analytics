@@ -31,7 +31,7 @@ def test_migrate_moves_pair_and_deletes_old(tmp_path: Path):
     )
     old_events.write_text(json.dumps({"events": [{"id": 1}], "coverage": "complete"}), encoding="utf-8")
     report = migrate_data_root(tmp_path)
-    dest = tmp_path / "events/2025/apertura/san-lorenzo/deportivo-riestra/fecha-14" / f"{match_id}.events.json"
+    dest = tmp_path / "2025/events/apertura/san-lorenzo/deportivo-riestra/fecha-14" / f"{match_id}.events.json"
     assert dest.is_file()
     body = json.loads(dest.read_text(encoding="utf-8"))
     assert body["jornada"] == "fecha-14"

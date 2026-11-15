@@ -50,7 +50,7 @@ class Settings(BaseModel):
 
     data_dir: Path = Field(default_factory=lambda: resolve_data_root().path)
     data_root_origin: DataRootOrigin = DataRootOrigin.default
-    workers: int = Field(default=2, ge=1, le=18)
+    workers: int = Field(default=2, ge=1, le=12)
     delay: float = Field(default=2.0, ge=0.0)
     verbosity: int = Field(default=0, ge=0)
     quiet: bool = False
@@ -132,15 +132,14 @@ def default_competitions_path() -> Path:
 
 
 def ensure_data_root(settings: Settings) -> None:
-    """Create the data root and canonical layout dirs if they are missing.
+    """Create the data root, logs, and reports if they are missing.
 
-    Scraping creates the tree on first use (research.md R6). Analytics never
-    calls this: the loader requires an existing populated root.
+    Event JSON is written under ``{año}/events/`` when a match is captured.
+    The legacy ``events/`` and ``raw/`` trees are not created up front.
+    Analytics never calls this: the loader requires an existing populated root.
     """
     for path in (
         settings.data_dir,
-        settings.events_dir,
-        settings.raw_dir,
         settings.logs_dir,
         settings.reports_dir,
     ):
@@ -165,8 +164,8 @@ def build_settings(
     ``LPF_DATA_ROOT`` or ``./data`` wins.  An explicit path is treated as
     the top cascade level.
 
-    The resolved root and canonical subdirectories are created if they do
-    not exist (scraping policy: research.md R6, T048).
+    The resolved root, ``logs/`` and ``reports/`` are created if they do
+    not exist. Event files create ``{año}/events/`` when they are written.
     """
     resolution = resolve_data_root(explicit=data_dir)
     settings = Settings(

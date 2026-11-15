@@ -1,0 +1,89 @@
+rank,jugador,equipo,equipo_slug,position_group,minutes,nineties,appearances,area,mean_percentile,cohort_size
+1,F. Cobos,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,lateral,584.8,6.50,8,1.08787,66.9,88
+2,G. Hernández,SAN Lorenzo,san-lorenzo,lateral,848.9,9.43,9,1.07914,72.1,88
+3,L. Di Plácido,Atletico Tucuman,atletico-tucuman,lateral,597.6,6.64,7,1.01958,63.0,88
+4,A. Méndez,Newell S OLD Boys,newell-s-old-boys,lateral,1234.5,13.72,14,0.99799,60.9,88
+5,L. Vargas,Union,union,lateral,1559.2,17.32,17,0.94518,64.3,88
+6,M. Valenzuela,Independiente,independiente,lateral,419.7,4.66,7,0.92595,53.3,88
+7,T. Silva,Platense,platense,lateral,1249.4,13.88,13,0.89377,59.7,88
+8,F. Mansilla,Central Cordoba SDE,central-cordoba-sde,lateral,1175.3,13.06,13,0.87637,60.2,88
+9,M. Acuña,River Plate,river-plate,lateral,1092.0,12.13,15,0.87462,61.2,88
+10,F. Álvarez,Tigre,tigre,lateral,1211.8,13.46,14,0.85118,57.9,88
+11,F. Zabala,Independiente,independiente,lateral,1215.1,13.50,15,0.84896,51.7,88
+12,G. Campi,Barracas Central,barracas-central,lateral,587.9,6.53,7,0.84751,56.6,88
+13,D. Martínez,Defensa y Justicia,defensa-y-justicia,lateral,973.7,10.82,12,0.84233,62.7,88
+14,T. Palacios,Estudiantes,estudiantes,lateral,1098.8,12.21,12,0.83526,57.5,88
+15,S. Arias,Independiente,independiente,lateral,988.0,10.98,13,0.83238,52.3,88
+16,N. Meriano,Banfield,banfield,lateral,941.5,10.46,12,0.82843,52.1,88
+17,F. Román,Aldosivi,aldosivi,lateral,1102.6,12.25,15,0.80619,56.2,88
+18,J. Elordi,Independiente Rivadavia,independiente-rivadavia,lateral,1191.9,13.24,16,0.79754,61.0,88
+19,J. Barinaga,Boca Juniors,boca-juniors,lateral,739.0,8.21,9,0.78626,58.4,88
+20,T. Ostchega,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,lateral,851.6,9.46,11,0.77582,40.0,88
+21,A. Maidana,Talleres de Cordoba,talleres-de-cordoba,lateral,783.8,8.71,9,0.77564,52.7,88
+22,L. Montenegro,SAN Lorenzo,san-lorenzo,lateral,571.4,6.35,6,0.77074,55.3,88
+23,R. González,Aldosivi,aldosivi,lateral,1194.0,13.27,14,0.77027,50.2,88
+24,E. Martínez,Gimnasia la Plata,gimnasia-la-plata,lateral,1526.2,16.96,16,0.76826,54.7,88
+25,G. Benedetti,Estudiantes,estudiantes,lateral,1181.3,13.13,14,0.76816,56.4,88
+26,R. Lozano,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,lateral,457.1,5.08,6,0.76784,54.1,88
+27,M. Palazzo,Huracan,huracan,lateral,436.0,4.84,6,0.76564,54.0,88
+28,M. de Ritis,SAN Lorenzo,san-lorenzo,lateral,926.1,10.29,13,0.76276,49.9,88
+29,J. Saborido,Platense,platense,lateral,1374.8,15.28,15,0.76232,56.3,88
+30,A. Soto,Rosario Central,rosario-central,lateral,868.1,9.65,16,0.75977,63.2,88
+31,G. Báez,Talleres de Cordoba,talleres-de-cordoba,lateral,513.0,5.70,6,0.75884,58.3,88
+32,N. Demartini,Barracas Central,barracas-central,lateral,951.6,10.57,10,0.75003,60.3,88
+33,F. Miño,Deportivo Riestra,deportivo-riestra,lateral,1021.5,11.35,15,0.74807,49.3,88
+34,I. Galván,Atletico Tucuman,atletico-tucuman,lateral,944.6,10.50,13,0.74597,53.3,88
+35,S. Moyano,Central Cordoba SDE,central-cordoba-sde,lateral,1082.2,12.02,14,0.73899,49.8,88
+36,T. Rodríguez Pagano,SAN Lorenzo,san-lorenzo,lateral,612.7,6.81,9,0.73671,49.2,88
+37,S. Prieto,Argentinos Juniors,argentinos-juniors,lateral,1462.8,16.25,18,0.73092,49.3,88
+38,L. Gómez,Independiente Rivadavia,independiente-rivadavia,lateral,645.5,7.17,12,0.72801,43.3,88
+39,S. Lucero,Defensa y Justicia,defensa-y-justicia,lateral,502.6,5.58,9,0.72494,54.1,88
+40,P. Ramírez,Deportivo Riestra,deportivo-riestra,lateral,920.7,10.23,11,0.72340,49.8,88
+41,L. Lozano,Argentinos Juniors,argentinos-juniors,lateral,1292.2,14.36,14,0.71469,54.1,88
+42,A. Spörle,Belgrano,belgrano,lateral,1154.8,12.83,16,0.71014,51.5,88
+43,M. Valenti,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,lateral,954.8,10.61,12,0.70727,53.8,88
+44,E. Gómez,Velez Sarsfield,velez-sarsfield,lateral,1530.0,17.00,16,0.70057,49.4,88
+45,A. Quiroga,Central Cordoba SDE,central-cordoba-sde,lateral,847.1,9.41,13,0.69809,46.5,88
+46,C. Ibáñez,Huracan,huracan,lateral,1423.7,15.82,16,0.69600,52.1,88
+47,G. Cerato,Instituto,instituto,lateral,1513.0,16.81,16,0.69363,47.1,88
+48,R. Gallo,Deportivo Riestra,deportivo-riestra,lateral,424.1,4.71,8,0.68801,42.3,88
+49,M. del Blanco,Union,union,lateral,1645.7,18.29,18,0.68468,38.3,88
+50,I. González,Gimnasia Mendoza,gimnasia-mendoza,lateral,614.2,6.82,7,0.68252,53.4,88
+51,L. Blanco,Boca Juniors,boca-juniors,lateral,1253.3,13.93,14,0.68230,54.0,88
+52,L. Paredes,Gimnasia Mendoza,gimnasia-mendoza,lateral,989.0,10.99,13,0.67917,50.9,88
+53,M. Villa,Atletico Tucuman,atletico-tucuman,lateral,1054.6,11.72,12,0.67904,47.7,88
+54,A. Schott,Talleres de Cordoba,talleres-de-cordoba,lateral,1472.7,16.36,16,0.66942,49.9,88
+55,R. Barrios,Barracas Central,barracas-central,lateral,508.5,5.65,9,0.65163,48.2,88
+56,A. García Basso,Racing Club,racing-club,lateral,547.4,6.08,7,0.64481,53.5,88
+57,Ignacio Abraham,Banfield,banfield,lateral,1518.9,16.88,16,0.64147,47.1,88
+58,G. Rojas,Racing Club,racing-club,lateral,1337.2,14.86,14,0.64020,44.7,88
+59,P. Silva,Gimnasia la Plata,gimnasia-la-plata,lateral,1577.2,17.52,18,0.63965,47.5,88
+60,S. Marcich,Lanus,lanus,lateral,1379.8,15.33,16,0.63518,45.8,88
+61,L. Rivero,River Plate,river-plate,lateral,1690.2,18.78,18,0.63301,51.0,88
+62,J. Canale,Lanus,lanus,lateral,1242.2,13.80,13,0.62209,53.0,88
+63,T. Santamaría,Sarmiento,sarmiento,lateral,879.5,9.77,12,0.61669,41.7,88
+64,E. Cannavo,Racing Club,racing-club,lateral,1209.3,13.44,13,0.61625,49.8,88
+65,L. Suárez,Sarmiento,sarmiento,lateral,670.4,7.45,11,0.61578,45.9,88
+66,J. García,Velez Sarsfield,velez-sarsfield,lateral,1118.2,12.42,13,0.61475,47.7,88
+67,F. Ricca,Belgrano,belgrano,lateral,771.7,8.57,11,0.60499,47.0,88
+68,F. Vera,Huracan,huracan,lateral,474.8,5.28,6,0.59832,44.7,88
+69,E. Mancuso,Estudiantes,estudiantes,lateral,876.0,9.73,15,0.59620,49.6,88
+70,K. Coronel,Argentinos Juniors,argentinos-juniors,lateral,568.0,6.31,7,0.58694,40.5,88
+71,L. Carrizo,Huracan,huracan,lateral,1162.8,12.92,14,0.58396,48.3,88
+72,É. Godoy,Argentinos Juniors,argentinos-juniors,lateral,627.8,6.97,12,0.58094,47.1,88
+73,G. Montiel,River Plate,river-plate,lateral,1475.2,16.39,16,0.57677,48.0,88
+74,F. Saavedra,Gimnasia Mendoza,gimnasia-mendoza,lateral,1160.4,12.89,13,0.57332,37.3,88
+75,E. Bonifacio,Independiente Rivadavia,independiente-rivadavia,lateral,605.6,6.73,12,0.56632,45.6,88
+76,F. Bustos,River Plate,river-plate,lateral,413.7,4.60,6,0.55660,52.6,88
+77,A. Sández,Rosario Central,rosario-central,lateral,1128.1,12.53,15,0.55165,46.9,88
+78,L. Rodríguez,Aldosivi,aldosivi,lateral,762.4,8.47,11,0.54057,38.4,88
+79,G. Martirena,Racing Club,racing-club,lateral,511.2,5.68,7,0.53358,40.6,88
+80,M. Viña,River Plate,river-plate,lateral,623.2,6.92,10,0.52450,36.4,88
+81,S. Studer,Independiente Rivadavia,independiente-rivadavia,lateral,1333.1,14.81,14,0.51376,42.9,88
+82,M. Bracamonte,Deportivo Riestra,deportivo-riestra,lateral,436.0,4.84,5,0.50653,42.7,88
+83,D. Sosa,Instituto,instituto,lateral,1451.5,16.13,16,0.49130,34.8,88
+84,R. Insúa,Barracas Central,barracas-central,lateral,1532.6,17.03,16,0.44314,30.4,88
+85,M. Rojo,Racing Club,racing-club,lateral,678.5,7.54,9,0.42421,43.9,88
+86,E. Pereyra,Defensa y Justicia,defensa-y-justicia,lateral,577.6,6.42,11,0.41349,37.7,88
+87,L. Godoy,Independiente,independiente,lateral,646.8,7.19,9,0.38626,22.0,88
+88,N. Pasquini,Sarmiento,sarmiento,lateral,456.7,5.07,6,0.33053,28.4,88

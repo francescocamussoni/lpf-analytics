@@ -47,3 +47,16 @@ Thumbs.db
 
 # ── Other ───────────────────────────────────────────────────────────────────────
 research/*
+
+examples/**/*.png
+examples/**/*.jpg
+examples/**/*.jpeg
+examples/**/*.gif
+examples/**/*.bmp
+examples/**/*.tiff
+examples/**/*.webp
+examples/**/*.svg
+examples/**/*.ico
+examples/**/*.pdf
+examples/**/*.doc
+examples/**/*.docx

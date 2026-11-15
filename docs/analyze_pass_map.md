@@ -8,15 +8,16 @@ No escribe archivos. `analyze_passes` sigue siendo **solo estadísticas**
 result = lpf.analytics.plot_pass_map_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
     jugador: str,
 )
 ```
 
 CLI: `lpf analyze pass-map` ([cli.md](cli.md)). Extra `analytics` (matplotlib + mplsoccer).
-No hay `--partido`. El cruce es `torneo` + `equipo` + `rival` + `fecha` (`YYYY-MM-DD`).
+No hay `--partido`. El cruce es `anio` + `torneo` (`apertura` o `clausura`) + `equipo` + `rival`. `fecha` es la jornada (`fecha-12`, `octavos`, …) y hace falta si hay más de una jornada regular.
 
 ## Selectores
 
@@ -57,10 +58,11 @@ import lpf.analytics
 import matplotlib.pyplot as plt
 
 result = lpf.analytics.plot_pass_map_player(
-    equipo="home-fc",
-    torneo="pass-map-torneo",
-    rival="away-fc",
-    fecha="2026-06-10",
+    equipo="rosario-central",
+    anio=2026,
+    torneo="apertura",
+    rival="river-plate",
+    fecha="fecha-12",
     jugador="player-pass-map-001",
 )
 print(result["scope"], result["legend"]["completados"], result["total_passes"])
@@ -72,4 +74,4 @@ plt.close(result["figure"])
 | Excepción | Condición |
 |-----------|-----------|
 | `FileNotFoundError` | Sin documento para ese cruce |
-| `ValueError` | Fecha inválida; más de un cruce ese día; jugador no resuelto; el `equipo` no juega ese partido |
+| `ValueError` | `torneo` sin `anio`; más de una jornada regular sin `fecha`; jugador no resuelto; el `equipo` no juega ese partido |

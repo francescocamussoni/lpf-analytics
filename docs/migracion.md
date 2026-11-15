@@ -51,7 +51,7 @@ Los `analyze_*` públicos devuelven stats (sin figuras). El mapa de tiros nuevo 
 events-scrapper run --season liga-profesional-argentina-2026 --team rosario-central
 
 # Ahora
-lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central
+lpf scrape events --anio 2026 --torneo apertura --equipo rosario-central
 ```
 
 ## CLI de análisis

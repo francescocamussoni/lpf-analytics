@@ -8,14 +8,16 @@ No escriben archivos. `analyze_shots` sigue siendo **solo estadísticas**
 vs = lpf.analytics.plot_shot_map_vs_rival(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str,
-    fecha: str,
+    fecha: str | None = None,
 )
 
 player = lpf.analytics.plot_shot_map_player(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     jugador: str,
 )
@@ -25,7 +27,7 @@ CLI: `lpf analyze shot-map` ([cli.md](cli.md)). Extra `analytics` (matplotlib + 
 
 ## Vs rival
 
-Un cruce (`torneo` + `equipo` + `rival` + `fecha` `YYYY-MM-DD`). Ambos clubes en la misma
+Un cruce (`anio` + `torneo` `apertura`|`clausura` + `equipo` + `rival`). `fecha` es la jornada (`fecha-12`, `octavos`, `cuartos`, `semifinal`, `final`) y hace falta si hay más de una jornada regular. Ambos clubes en la misma
 cancha: local ataca a la izquierda (`x → 105−x`), visitante a la derecha (`y → 68−y`). Marcador oficial
 del documento de entrega (`s/d` si falta un lado). Escudos desde `crests/` por slug; si no
 hay PNG, un hueco visible (nunca el de otro club).
@@ -60,10 +62,11 @@ import lpf.analytics
 import matplotlib.pyplot as plt
 
 result = lpf.analytics.plot_shot_map_vs_rival(
-    equipo="home-fc",
-    torneo="shot-map-torneo",
-    rival="away-fc",
-    fecha="2026-04-10",
+    equipo="rosario-central",
+    anio=2026,
+    torneo="apertura",
+    rival="river-plate",
+    fecha="fecha-12",
 )
 print(result["scope"], result["legend"]["goles"])
 plt.close(result["figure"])
@@ -74,4 +77,4 @@ plt.close(result["figure"])
 | Excepción | Condición |
 |-----------|-----------|
 | `FileNotFoundError` | Sin documento para ese cruce o sin eventos del club/torneo |
-| `ValueError` | Fecha inválida; más de un cruce ese día; `jugador` mezclado con `rival`/`fecha`; jugador no resuelto; el `equipo` no juega ese partido |
+| `ValueError` | `torneo` sin `anio`; más de una jornada regular sin `fecha`; `jugador` mezclado con `rival`/`fecha`; jugador no resuelto; el `equipo` no juega ese partido |

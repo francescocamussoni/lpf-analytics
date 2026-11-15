@@ -531,9 +531,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         bins_x: Annotated[int, typer.Option("--bins-x")] = 6,
         bins_y: Annotated[int, typer.Option("--bins-y")] = 5,
         jugadores: Annotated[bool, typer.Option("--jugadores/--sin-jugadores")] = False,
+        punto: Annotated[str, typer.Option("--punto")] = "salida",
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Pass-origin heatmap for one club (one fixture or a tournament)."""
+        """Pass heatmap for one club (one fixture or a tournament)."""
         _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_pass_heatmap
@@ -548,6 +549,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             bins_x=bins_x,
             bins_y=bins_y,
             jugadores=jugadores,
+            punto=punto,  # type: ignore[arg-type]
         )
         output_path = None
         if output is not None:
@@ -569,6 +571,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                     "equipo": equipo,
                     "rival": rival,
                     "fecha": fecha,
+                    "punto": punto,
                 },
                 result=payload,
                 output_path=output_path,
@@ -587,9 +590,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         bins_x: Annotated[int, typer.Option("--bins-x")] = 6,
         bins_y: Annotated[int, typer.Option("--bins-y")] = 5,
         jugadores: Annotated[bool, typer.Option("--jugadores/--sin-jugadores")] = False,
+        punto: Annotated[str, typer.Option("--punto")] = "salida",
         output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Danger-pass origin heatmap for one club (fixture or tournament)."""
+        """Danger-pass heatmap for one club (fixture or tournament)."""
         _guard_analyze_selectors(anio=anio, torneo=torneo, rival=rival, fecha=fecha)
         _require_data_root()
         from lpf.analytics import plot_danger_pass_heatmap
@@ -604,6 +608,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             bins_x=bins_x,
             bins_y=bins_y,
             jugadores=jugadores,
+            punto=punto,  # type: ignore[arg-type]
         )
         output_path = None
         if output is not None:
@@ -625,6 +630,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                     "equipo": equipo,
                     "rival": rival,
                     "fecha": fecha,
+                    "punto": punto,
                 },
                 result=payload,
                 output_path=output_path,

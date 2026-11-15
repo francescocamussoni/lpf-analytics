@@ -1,0 +1,92 @@
+rank,jugador,equipo,equipo_slug,position_group,minutes,nineties,appearances,area,mean_percentile,cohort_size
+1,Y. Casermeiro,Central Cordoba SDE,central-cordoba-sde,central,564.4,6.27,8,1.55146,73.2,91
+2,J. Laso,Tigre,tigre,central,1284.2,14.27,14,1.51568,68.4,91
+3,M. Barbieri,Deportivo Riestra,deportivo-riestra,central,579.6,6.44,9,1.46729,69.5,91
+4,K. Jappert,Barracas Central,barracas-central,central,590.1,6.56,9,1.41003,70.7,91
+5,Damián Fernández,Defensa y Justicia,defensa-y-justicia,central,910.2,10.11,12,1.34711,69.5,91
+6,N. Zalazar,Aldosivi,aldosivi,central,1319.3,14.66,14,1.28650,70.8,91
+7,A. Maciel,Central Cordoba SDE,central-cordoba-sde,central,1334.2,14.82,14,1.26465,62.2,91
+8,I. Vázquez,Platense,platense,central,1057.4,11.75,11,1.23856,65.3,91
+9,J. Insaurralde,Sarmiento,sarmiento,central,1247.5,13.86,13,1.15328,60.7,91
+10,F. Alarcón,Instituto,instituto,central,1202.7,13.36,13,1.14507,60.5,91
+11,D. Mondino,Gimnasia Mendoza,gimnasia-mendoza,central,927.5,10.31,11,1.13230,63.9,91
+12,J. Galván,Instituto,instituto,central,982.8,10.92,13,1.12274,61.2,91
+13,O. Salomón,Newell S OLD Boys,newell-s-old-boys,central,542.4,6.03,8,1.11948,56.1,91
+14,L. Di Lollo,Boca Juniors,boca-juniors,central,1238.4,13.76,13,1.11794,65.5,91
+15,D. Arboleda,Banfield,banfield,central,1260.3,14.00,14,1.10679,69.5,91
+16,J. Palomino,Talleres de Cordoba,talleres-de-cordoba,central,571.3,6.35,8,1.09172,63.5,91
+17,J. Ludueña,Union,union,central,1511.7,16.80,17,1.06983,63.6,91
+18,A. Seyral,Sarmiento,sarmiento,central,775.8,8.62,11,1.05868,53.3,91
+19,S. Salcedo,Newell S OLD Boys,newell-s-old-boys,central,1327.4,14.75,14,1.04202,61.8,91
+20,S. Núñez,Estudiantes,estudiantes,central,802.4,8.92,10,1.04065,60.1,91
+21,C. Izquierdoz,Lanus,lanus,central,1334.5,14.83,14,0.99309,54.8,91
+22,R. Dejesús,Lanus,lanus,central,597.8,6.64,9,0.98681,56.4,91
+23,C. Paz,Deportivo Riestra,deportivo-riestra,central,1414.8,15.72,15,0.98564,50.9,91
+24,A. Benítez,Belgrano,belgrano,central,1054.6,11.72,16,0.97484,49.8,91
+25,M. Di Césare,Racing Club,racing-club,central,1352.4,15.03,15,0.97481,54.8,91
+26,J. Novillo,Aldosivi,aldosivi,central,680.8,7.56,8,0.93735,57.0,91
+27,C. Ferreira,Atletico Tucuman,atletico-tucuman,central,794.7,8.83,10,0.92973,53.8,91
+28,S. Valdéz,Independiente,independiente,central,1255.0,13.94,14,0.91409,53.6,91
+29,R. Giampaoli,Gimnasia la Plata,gimnasia-la-plata,central,1341.6,14.91,16,0.90181,58.2,91
+30,J. Pignani,Central Cordoba SDE,central-cordoba-sde,central,690.2,7.67,8,0.89317,54.3,91
+31,L. Blondel,Huracan,huracan,central,881.0,9.79,10,0.88341,51.7,91
+32,F. Pereyra,Huracan,huracan,central,1627.2,18.08,17,0.88324,52.7,91
+33,J. Antonini,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,central,948.9,10.54,11,0.88162,53.5,91
+34,A. Cabrera,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,central,746.4,8.29,11,0.87664,58.1,91
+35,J. Fedorco,Independiente,independiente,central,588.5,6.54,10,0.87422,49.5,91
+36,F. Mallo,Rosario Central,rosario-central,central,605.0,6.72,8,0.87224,60.4,91
+37,L. González Pírez,Estudiantes,estudiantes,central,1267.5,14.08,15,0.85244,52.4,91
+38,A. Barrionuevo,Tigre,tigre,central,1433.2,15.92,15,0.84947,58.6,91
+39,I. Villalba,Independiente Rivadavia,independiente-rivadavia,central,1183.2,13.15,15,0.83771,48.6,91
+40,G. Arturia,Sarmiento,sarmiento,central,442.6,4.92,6,0.82858,46.5,91
+41,F. Álvarez,Argentinos Juniors,argentinos-juniors,central,1714.9,19.05,18,0.81996,54.2,91
+42,R. Riquelme,Argentinos Juniors,argentinos-juniors,central,1249.7,13.89,13,0.81691,49.6,91
+43,E. Meza,Estudiantes,estudiantes,central,899.6,10.00,12,0.81504,44.6,91
+44,S. Vittor,Banfield,banfield,central,1047.2,11.64,13,0.80350,49.2,91
+45,N. Capraro,Barracas Central,barracas-central,central,1061.9,11.80,13,0.79613,48.1,91
+46,K. Lomónaco,Independiente,independiente,central,1440.1,16.00,17,0.79505,44.4,91
+47,F. Martínez,Central Cordoba SDE,central-cordoba-sde,central,635.4,7.06,14,0.79099,36.7,91
+48,M. Rodríguez,Union,union,central,1643.1,18.26,18,0.78818,48.5,91
+49,L. Souto,Defensa y Justicia,defensa-y-justicia,central,1383.3,15.37,15,0.78660,48.1,91
+50,G. Ávila,Rosario Central,rosario-central,central,1060.5,11.78,13,0.78401,51.4,91
+51,E. Muñoz,Gimnasia Mendoza,gimnasia-mendoza,central,1165.0,12.94,13,0.78235,51.3,91
+52,G. Maffini,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,central,1150.7,12.79,12,0.77880,47.0,91
+53,S. Moya,Aldosivi,aldosivi,central,672.0,7.47,7,0.77490,43.2,91
+54,J. Romaña,SAN Lorenzo,san-lorenzo,central,1383.5,15.37,15,0.77449,51.9,91
+55,N. Colombo,Racing Club,racing-club,central,444.9,4.94,8,0.76816,39.2,91
+56,L. Mosevich,Instituto,instituto,central,1539.6,17.11,16,0.75903,49.8,91
+57,N. Sansotre,Deportivo Riestra,deportivo-riestra,central,1216.1,13.51,13,0.75769,44.0,91
+58,M. Catalán,Talleres de Cordoba,talleres-de-cordoba,central,1451.5,16.13,17,0.75484,46.4,91
+59,V. Moreno,Tigre,tigre,central,749.5,8.33,9,0.75111,46.1,91
+60,L. López,Belgrano,belgrano,central,1283.5,14.26,15,0.74645,54.9,91
+61,T. Guidara,Lanus,lanus,central,1252.0,13.91,15,0.71800,44.6,91
+62,R. Herrera,Newell S OLD Boys,newell-s-old-boys,central,1106.9,12.30,14,0.71789,38.4,91
+63,A. Osella,Independiente Rivadavia,independiente-rivadavia,central,979.5,10.88,13,0.71784,43.6,91
+64,D. Martínez,Barracas Central,barracas-central,central,528.8,5.88,10,0.71041,40.3,91
+65,G. Suso,Atletico Tucuman,atletico-tucuman,central,1495.5,16.62,16,0.71010,47.7,91
+66,A. Costa,Boca Juniors,boca-juniors,central,1238.4,13.76,13,0.70837,51.0,91
+67,S. Fernández,Talleres de Cordoba,talleres-de-cordoba,central,1188.0,13.20,13,0.70118,44.6,91
+68,A. Maldonado,Belgrano,belgrano,central,1298.5,14.43,17,0.69872,46.8,91
+69,E. Herrera,SAN Lorenzo,san-lorenzo,central,1511.3,16.79,16,0.69032,43.1,91
+70,F. Pardo,Racing Club,racing-club,central,813.9,9.04,14,0.68531,47.4,91
+71,L. Martínez Quarta,River Plate,river-plate,central,1805.5,20.06,19,0.68469,46.7,91
+72,G. Ferrari,Atletico Tucuman,atletico-tucuman,central,769.5,8.55,9,0.67241,35.1,91
+73,M. Weigandt,Boca Juniors,boca-juniors,central,826.7,9.19,11,0.67218,47.2,91
+74,L. Magallán,Velez Sarsfield,velez-sarsfield,central,1410.9,15.68,15,0.66812,45.8,91
+75,Emiliano Amor,Defensa y Justicia,defensa-y-justicia,central,1373.5,15.26,15,0.64036,48.3,91
+76,V. Cuesta,Platense,platense,central,869.2,9.66,9,0.63661,47.3,91
+77,E. Coronel,Rosario Central,rosario-central,central,1020.2,11.34,14,0.63539,37.4,91
+78,E. Raggio,Platense,platense,central,760.1,8.45,8,0.62358,42.7,91
+79,S. Ojeda,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,central,762.3,8.47,8,0.61147,33.4,91
+80,L. Morales,Belgrano,belgrano,central,1562.2,17.36,18,0.61045,38.3,91
+81,R. Orihuela,Sarmiento,sarmiento,central,531.8,5.91,6,0.61038,38.0,91
+82,F. Tobio,Barracas Central,barracas-central,central,1316.6,14.63,14,0.57673,35.9,91
+83,E. Mammana,Velez Sarsfield,velez-sarsfield,central,1435.8,15.95,17,0.57316,39.0,91
+84,Y. Goitía,Deportivo Riestra,deportivo-riestra,central,886.3,9.85,13,0.56871,35.5,91
+85,N. Goitea,Newell S OLD Boys,newell-s-old-boys,central,902.8,10.03,10,0.55889,33.3,91
+86,J. Randazzo,Deportivo Riestra,deportivo-riestra,central,997.5,11.08,12,0.53981,38.7,91
+87,L. Costa,Independiente Rivadavia,independiente-rivadavia,central,1127.5,12.53,16,0.49609,31.0,91
+88,I. Ovando,Rosario Central,rosario-central,central,1505.4,16.73,16,0.48547,37.5,91
+89,A. Quirós,Velez Sarsfield,velez-sarsfield,central,416.6,4.63,7,0.48288,32.4,91
+90,I. Campo,Huracan,huracan,central,784.5,8.72,10,0.42899,25.7,91
+91,G. Compagnucci,Atletico Tucuman,atletico-tucuman,central,406.8,4.52,10,0.33205,23.5,91

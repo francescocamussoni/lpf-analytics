@@ -29,8 +29,9 @@ RIVAL = "platense"
 
 def _events_file(settings, team: str, rival: str) -> Path:
     return (
-        settings.events_dir
+        settings.data_dir
         / "2025"
+        / "events"
         / "apertura"
         / team
         / rival

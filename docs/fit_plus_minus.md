@@ -6,12 +6,12 @@ Ajusta el plus-minus regularizado. **No escribe archivos.** Método: [plus_minus
 import lpf.analytics as A
 
 model, metrics = A.fit_plus_minus()  # todos los complete
-model, metrics = A.fit_plus_minus(torneo="liga-profesional-argentina-2026", random_state=42)
+model, metrics = A.fit_plus_minus(random_state=42)
 ```
 
 | Parámetro | Default | Alcance |
 |-----------|---------|---------|
-| `torneo` | `None` (corpus) | Slug de temporada |
+| `torneo` | `None` (corpus) | No recorta por año ni por fase. `apertura` y `clausura` se ignoran; el ajuste usa todos los partidos complete |
 | `random_state` | `42` | Se acepta y no cambia $\lambda$ |
 
 Retorno: `(PlusMinusModel, PlusMinusFitMetricsDict)`. `model.ratings` es $f_{\mathrm{AUX}}$ (goles por 90, con edad). Pasar `model` a las consultas.

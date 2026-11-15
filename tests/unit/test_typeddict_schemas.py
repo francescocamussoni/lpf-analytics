@@ -98,6 +98,7 @@ def test_radar_stats_dict_schema():
 def test_player_radar_stats_dict_schema():
     assert set(PlayerRadarStatsDict.__annotations__) == {
         "scope",
+        "anio",
         "torneo",
         "equipo",
         "jugador_id",

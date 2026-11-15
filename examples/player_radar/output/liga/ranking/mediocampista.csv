@@ -1,0 +1,62 @@
+rank,jugador,equipo,equipo_slug,position_group,minutes,nineties,appearances,area,mean_percentile,cohort_size
+1,F. Ibarra,Rosario Central,rosario-central,mediocampista,1555.5,17.28,17,1.31845,82.4,61
+2,R. Aliendro,Velez Sarsfield,velez-sarsfield,mediocampista,847.0,9.41,17,1.09829,68.4,61
+3,I. Pais,Banfield,banfield,mediocampista,1021.9,11.35,12,1.07312,70.0,61
+4,A. Sánchez,Belgrano,belgrano,mediocampista,1736.2,19.29,19,0.96680,73.0,61
+5,M. Galarza,Talleres de Cordoba,talleres-de-cordoba,mediocampista,1415.2,15.72,17,0.96477,58.7,61
+6,B. Zuculini,Racing Club,racing-club,mediocampista,784.1,8.71,16,0.96091,58.7,61
+7,L. Paredes,Boca Juniors,boca-juniors,mediocampista,1118.4,12.43,15,0.95702,49.7,61
+8,E. Rolón,Aldosivi,aldosivi,mediocampista,856.8,9.52,14,0.92769,49.2,61
+9,T. Cravero,Central Cordoba SDE,central-cordoba-sde,mediocampista,683.0,7.59,12,0.92594,48.9,61
+10,J. Domínguez,Atletico Tucuman,atletico-tucuman,mediocampista,713.8,7.93,12,0.90481,63.0,61
+11,I. Marcone,Independiente,independiente,mediocampista,1291.7,14.35,15,0.89939,63.8,61
+12,G. Neves,Estudiantes,estudiantes,mediocampista,524.2,5.83,12,0.88808,54.6,61
+13,A. Medina,Lanus,lanus,mediocampista,885.2,9.84,13,0.87819,64.5,61
+14,J. Mattar,Newell S OLD Boys,newell-s-old-boys,mediocampista,692.2,7.69,13,0.84504,54.5,61
+15,A. Max,Gimnasia la Plata,gimnasia-la-plata,mediocampista,1284.9,14.28,15,0.84040,61.7,61
+16,I. Miramón,Gimnasia la Plata,gimnasia-la-plata,mediocampista,992.9,11.03,13,0.82163,62.9,61
+17,M. Vera,Central Cordoba SDE,central-cordoba-sde,mediocampista,1224.1,13.60,15,0.81766,59.5,61
+18,J. Florentín,Independiente Rivadavia,independiente-rivadavia,mediocampista,1435.6,15.95,16,0.76616,56.8,61
+19,M. Amarfil,Platense,platense,mediocampista,1021.8,11.35,14,0.75942,58.5,61
+20,L. Villegas,Banfield,banfield,mediocampista,756.0,8.40,14,0.75268,53.8,61
+21,T. Bottari,Independiente Rivadavia,independiente-rivadavia,mediocampista,873.5,9.71,11,0.75234,53.6,61
+22,S. Esquivel,Banfield,banfield,mediocampista,475.6,5.28,8,0.75223,58.8,61
+23,U. Sánchez,Gimnasia Mendoza,gimnasia-mendoza,mediocampista,764.2,8.49,12,0.75110,57.9,61
+24,F. Antonini,Gimnasia Mendoza,gimnasia-mendoza,mediocampista,784.8,8.72,12,0.73489,51.2,61
+25,R. Fernández Cedrés,Independiente,independiente,mediocampista,542.6,6.03,12,0.73141,55.3,61
+26,L. Regiardo,Newell S OLD Boys,newell-s-old-boys,mediocampista,1009.1,11.21,11,0.73055,49.2,61
+27,C. Baeza,Velez Sarsfield,velez-sarsfield,mediocampista,1085.1,12.06,15,0.72655,57.3,61
+28,A. Moreno,River Plate,river-plate,mediocampista,1802.7,20.03,20,0.71835,55.4,61
+29,M. Delgado,Boca Juniors,boca-juniors,mediocampista,1065.9,11.84,16,0.70674,58.6,61
+30,R. Bochi,Aldosivi,aldosivi,mediocampista,692.5,7.69,10,0.70075,47.8,61
+31,N. Barboza,Gimnasia Mendoza,gimnasia-mendoza,mediocampista,621.4,6.90,10,0.68308,47.6,61
+32,I. Perruzzi,SAN Lorenzo,san-lorenzo,mediocampista,872.4,9.69,13,0.67652,47.0,61
+33,F. Leys,Aldosivi,aldosivi,mediocampista,555.7,6.17,11,0.65552,47.4,61
+34,G. Fernández,Rosario Central,rosario-central,mediocampista,560.8,6.23,11,0.63743,48.0,61
+35,D. Miloc,Barracas Central,barracas-central,mediocampista,1042.0,11.58,15,0.63536,48.9,61
+36,S. Ascacíbar,Boca Juniors,boca-juniors,mediocampista,957.8,10.64,13,0.62022,49.8,61
+37,I. Gómez,Platense,platense,mediocampista,486.6,5.41,6,0.60049,51.1,61
+38,I. Méndez,Instituto,instituto,mediocampista,621.7,6.91,14,0.58948,42.2,61
+39,E. Piovi,Estudiantes,estudiantes,mediocampista,1273.9,14.15,15,0.57052,47.9,61
+40,T. Belmonte,Boca Juniors,boca-juniors,mediocampista,630.9,7.01,10,0.54971,43.8,61
+41,M. Amondarain,Estudiantes,estudiantes,mediocampista,1109.3,12.33,15,0.54825,47.5,61
+42,S. Sosa,Defensa y Justicia,defensa-y-justicia,mediocampista,1361.0,15.12,15,0.54626,43.3,61
+43,I. Guaraz,Barracas Central,barracas-central,mediocampista,496.0,5.51,10,0.54507,39.0,61
+44,M. García,Deportivo Riestra,deportivo-riestra,mediocampista,554.4,6.16,10,0.54331,44.5,61
+45,M. Martínez,Sarmiento,sarmiento,mediocampista,787.5,8.75,12,0.54022,43.5,61
+46,S. Sosa,Racing Club,racing-club,mediocampista,1683.4,18.70,18,0.53257,40.2,61
+47,F. Peña Biafore,Lanus,lanus,mediocampista,708.6,7.87,16,0.53125,38.7,61
+48,M. García,Sarmiento,sarmiento,mediocampista,892.0,9.91,13,0.52949,40.7,61
+49,A. Cardozo,Lanus,lanus,mediocampista,1314.1,14.60,14,0.52535,45.3,61
+50,N. Linares,Gimnasia Mendoza,gimnasia-mendoza,mediocampista,686.9,7.63,8,0.52165,38.6,61
+51,M. Pittón,Union,union,mediocampista,1653.8,18.38,18,0.50976,40.2,61
+52,J. Cardozo,Central Cordoba SDE,central-cordoba-sde,mediocampista,560.2,6.22,9,0.50523,40.9,61
+53,L. Carrera,Gimnasia Mendoza,gimnasia-mendoza,mediocampista,410.6,4.56,8,0.50322,32.7,61
+54,F. Fattori,Argentinos Juniors,argentinos-juniors,mediocampista,1735.3,19.28,19,0.49586,45.6,61
+55,Jalil Elías,Tigre,tigre,mediocampista,1272.1,14.13,14,0.48235,36.7,61
+56,F. Vera,River Plate,river-plate,mediocampista,1445.0,16.06,16,0.48114,42.7,61
+57,F. Bussio,Platense,platense,mediocampista,550.9,6.12,10,0.47408,35.1,61
+58,E. Ojeda,Huracan,huracan,mediocampista,1189.2,13.21,15,0.47406,37.6,61
+59,C. Villalba,Sarmiento,sarmiento,mediocampista,549.0,6.10,11,0.45240,34.1,61
+60,F. Gino,Aldosivi,aldosivi,mediocampista,1077.3,11.97,13,0.43690,31.0,61
+61,G. Abregú,Instituto,instituto,mediocampista,1126.0,12.51,14,0.40744,36.3,61

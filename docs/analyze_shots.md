@@ -9,6 +9,7 @@ o `lpf analyze shot-map`.
 stats = lpf.analytics.analyze_shots(
     equipo: str,
     *,
+    anio: int | None = None,
     torneo: str | None = None,
     partido: str | None = None,
     jugador: str | None = None,
@@ -21,7 +22,8 @@ stats = lpf.analytics.analyze_shots(
 | Parámetro | Requerido | Descripción |
 |-----------|-----------|-------------|
 | `equipo` | Sí | Slug del equipo (ej. `"boca-juniors"`) |
-| `torneo` | No | Slug de temporada; filtra a un torneo |
+| `anio` | Con `torneo` | Año del calendario (`2026`) |
+| `torneo` | No | Fase `apertura` o `clausura` |
 | `partido` | No | `source_match_id`; filtra a un partido |
 | `jugador` | No | Opta `player_id` o `matchName`/apellido |
 | `xg_model` | No | Pipeline de `fit_xg_model()`; si es `None`, usa la heurística de distancia y ángulo |
@@ -48,7 +50,8 @@ import lpf.analytics
 
 stats = lpf.analytics.analyze_shots(
     equipo="boca-juniors",
-    torneo="liga-profesional-argentina-2026",
+    anio=2026,
+    torneo="apertura",
 )
 print(stats["total_shots"], stats["xg_sum"])
 ```

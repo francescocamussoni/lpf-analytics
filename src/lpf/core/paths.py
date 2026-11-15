@@ -4,10 +4,12 @@ Layout
 ------
 ::
 
-    {data_root}/events/{torneo}/{team}/{rival}/{fecha}/{match_id}.events.json
-    {data_root}/raw/{torneo}/{team}/{rival}/{fecha}/{match_id}.matchevent.json
-    {data_root}/players/players_{year}.json   ← scrape squads (+ scrape birthdays dates)
-    {data_root}/crests/{team-slug}.{ext}      ← written by scrape crests
+    {data_root}/{year}/events/{torneo}/{team}/{rival}/{jornada}/{match_id}.events.json
+    {data_root}/{year}/players/players_{year}.json
+    {data_root}/{year}/crests/{team-slug}.{ext}
+    {data_root}/events/{year}/...             ← legacy read fallback
+    {data_root}/players/players_{year}.json   ← legacy read fallback
+    {data_root}/crests/{team-slug}.{ext}      ← legacy read fallback
     {data_root}/catalog.sqlite                ← private to the scraping domain
     {data_root}/logs/                         ← private to the scraping domain
     {data_root}/reports/                      ← private to the scraping domain
@@ -53,9 +55,18 @@ def _is_date_segment(segment: str) -> bool:
 # Top-level directory helpers
 # ---------------------------------------------------------------------------
 
+def _is_year_name(name: str) -> bool:
+    return len(name) == 4 and name.isdigit()
+
+
 def events_dir(data_root: Path) -> Path:
-    """Return the ``events/`` directory for *data_root*."""
+    """Return the legacy ``events/`` directory for *data_root*."""
     return data_root / "events"
+
+
+def year_events_dir(data_root: Path, year: int | str) -> Path:
+    """Return ``{data_root}/{year}/events``."""
+    return data_root / str(year) / "events"
 
 
 def raw_dir(data_root: Path) -> Path:
@@ -63,23 +74,26 @@ def raw_dir(data_root: Path) -> Path:
     return data_root / "raw"
 
 
-def players_dir(data_root: Path) -> Path:
-    """Return the ``players/`` directory for *data_root*.
+def players_dir(data_root: Path, year: int | str | None = None) -> Path:
+    """Return the players directory for *data_root*.
 
-    Written by ``lpf scrape squads`` as ``players_{year}.json``. ``lpf scrape
-    birthdays`` enriches the same files with ``dateOfBirth``. Analytics reads
-    them for name and team-id resolution and MUST NOT write them.
+    With *year*, that is ``{data_root}/{year}/players``. Without it, the
+    legacy ``{data_root}/players`` folder.
     """
-    return data_root / "players"
+    if year is None:
+        return data_root / "players"
+    return data_root / str(year) / "players"
 
 
-def crests_dir(data_root: Path) -> Path:
-    """Return the ``crests/`` directory for *data_root*.
+def crests_dir(data_root: Path, year: int | str | None = None) -> Path:
+    """Return the crests directory for *data_root*.
 
-    Written by ``lpf scrape crests`` (one image per club slug). Analytics
-    MUST NOT import scraping to resolve these paths.
+    With *year*, that is ``{data_root}/{year}/crests``. Without it, the
+    legacy ``{data_root}/crests`` folder.
     """
-    return data_root / "crests"
+    if year is None:
+        return data_root / "crests"
+    return data_root / str(year) / "crests"
 
 
 def catalog_path(data_root: Path) -> Path:
@@ -150,9 +164,84 @@ def canonical_events_path(
     match_id: str,
 ) -> Path:
     return (
+        year_events_dir(data_root, anio) / torneo / team / rival / jornada
+        / f"{match_id}.events.json"
+    )
+
+
+def legacy_events_path(
+    data_root: Path,
+    anio: str,
+    torneo: str,
+    team: str,
+    rival: str,
+    jornada: str,
+    match_id: str,
+) -> Path:
+    """Previous year layout: ``events/{año}/{torneo}/...``."""
+    return (
         events_dir(data_root) / anio / torneo / team / rival / jornada
         / f"{match_id}.events.json"
     )
+
+
+def resolve_events_path(
+    data_root: Path,
+    anio: str,
+    torneo: str,
+    team: str,
+    rival: str,
+    jornada: str,
+    match_id: str,
+) -> Path:
+    """Return the new events path when it exists, otherwise the legacy one."""
+    canonical = canonical_events_path(
+        data_root, anio, torneo, team, rival, jornada, match_id
+    )
+    if canonical.is_file():
+        return canonical
+    legacy = legacy_events_path(
+        data_root, anio, torneo, team, rival, jornada, match_id
+    )
+    if legacy.is_file():
+        return legacy
+    return canonical
+
+
+def event_phase_dirs(
+    data_root: Path, year: str | int | None = None
+) -> list[tuple[str, Path]]:
+    """Return ``(año, folder)`` whose children are torneo directories.
+
+    Year-first ``{año}/events`` comes before the legacy ``events/{año}`` tree.
+    """
+    wanted = str(year) if year is not None else None
+    found: list[tuple[str, Path]] = []
+    seen: set[Path] = set()
+
+    def add(year_name: str, folder: Path) -> None:
+        if wanted is not None and year_name != wanted:
+            return
+        if not folder.is_dir():
+            return
+        resolved = folder.resolve()
+        if resolved in seen:
+            return
+        seen.add(resolved)
+        found.append((year_name, folder))
+
+    if data_root.is_dir():
+        children = [data_root / wanted] if wanted else list(data_root.iterdir())
+        for child in children:
+            if child.is_dir() and _is_year_name(child.name):
+                add(child.name, child / "events")
+    legacy = events_dir(data_root)
+    if legacy.is_dir():
+        children = [legacy / wanted] if wanted else list(legacy.iterdir())
+        for child in children:
+            if child.is_dir() and _is_year_name(child.name):
+                add(child.name, child)
+    return found
 
 
 def raw_path(
@@ -177,38 +266,40 @@ def raw_path(
 
 
 def players_file(data_root: Path, year: int | str) -> Path:
-    """Return the players file path for the given *year*.
+    """Return ``{data_root}/{year}/players/players_{year}.json``."""
+    return players_dir(data_root, year) / f"players_{year}.json"
 
-    Produced by ``scrape squads`` and enriched in place by ``scrape birthdays``.
 
-    Returns
-    -------
-    Path
-        ``{data_root}/players/players_{year}.json``
-    """
+def legacy_players_file(data_root: Path, year: int | str) -> Path:
+    """Return the flat ``{data_root}/players/players_{year}.json`` path."""
     return players_dir(data_root) / f"players_{year}.json"
 
 
-def crest_file(data_root: Path, slug: str, ext: str = "png") -> Path:
-    """Return the crest image path for a club *slug*.
+def resolve_players_file(data_root: Path, year: int | str) -> Path:
+    """Return the year-folder plantel when it exists, otherwise the flat file."""
+    canonical = players_file(data_root, year)
+    if canonical.is_file():
+        return canonical
+    legacy = legacy_players_file(data_root, year)
+    if legacy.is_file():
+        return legacy
+    return canonical
 
-    Parameters
-    ----------
-    data_root:
-        Resolved data root.
-    slug:
-        Directory slug for the club (same convention as event folders).
-    ext:
-        File extension without a leading dot (default ``png``). A leading
-        dot is stripped if present.
 
-    Returns
-    -------
-    Path
-        ``{data_root}/crests/{slug}.{ext}``
-    """
-    suffix = ext.lstrip(".").lower() or "png"
-    return crests_dir(data_root) / f"{slug}.{suffix}"
+def _crest_suffix(ext: str) -> str:
+    return ext.lstrip(".").lower() or "png"
+
+
+def crest_file(
+    data_root: Path, slug: str, ext: str = "png", *, year: int | str
+) -> Path:
+    """Return ``{data_root}/{year}/crests/{slug}.{ext}``."""
+    return crests_dir(data_root, year) / f"{slug}.{_crest_suffix(ext)}"
+
+
+def legacy_crest_file(data_root: Path, slug: str, ext: str = "png") -> Path:
+    """Return the flat ``{data_root}/crests/{slug}.{ext}`` path."""
+    return crests_dir(data_root) / f"{slug}.{_crest_suffix(ext)}"
 
 
 # ---------------------------------------------------------------------------
@@ -219,26 +310,64 @@ def crest_file(data_root: Path, slug: str, ext: str = "png") -> Path:
 # (i.e. the data-root and "events" prefix are already stripped).
 
 def is_canonical_layout(relative_parts: tuple[str, ...]) -> bool:
-    """Return ``True`` for the year layout recognised by :func:`is_year_layout`.
-
-    Expected form: ``(año, torneo, team, rival, jornada, filename)``.
-    """
+    """Return ``True`` for the year layout recognised by :func:`is_year_layout`."""
     return is_year_layout(relative_parts)
 
 
+def _jornada_segment(jornada: str) -> bool:
+    if jornada in {"octavos", "cuartos", "semifinal", "final"}:
+        return True
+    return len(jornada) == 8 and jornada.startswith("fecha-") and jornada[6:].isdigit()
+
+
 def is_year_layout(relative_parts: tuple[str, ...]) -> bool:
-    if len(relative_parts) != 6:
-        return False
-    anio, torneo, _team, _rival, jornada, filename = relative_parts
-    if len(anio) != 4 or not anio.isdigit():
+    """Recognise a year-layout events file.
+
+    Five segments are relative to ``{año}/events`` or ``events/{año}``:
+    ``(torneo, team, rival, jornada, filename)``. Six segments are the same
+    tuple with the year still in front, relative to ``events/``.
+    """
+    if len(relative_parts) == 6:
+        anio, torneo, _team, _rival, jornada, filename = relative_parts
+        if not _is_year_name(anio):
+            return False
+    elif len(relative_parts) == 5:
+        torneo, _team, _rival, jornada, filename = relative_parts
+    else:
         return False
     if torneo not in {"apertura", "clausura"}:
         return False
     if not filename.endswith(".events.json"):
         return False
-    if jornada in {"octavos", "cuartos", "semifinal", "final"}:
-        return True
-    return len(jornada) == 8 and jornada.startswith("fecha-") and jornada[6:].isdigit()
+    return _jornada_segment(jornada)
+
+
+def split_year_event_path(
+    data_root: Path, path: Path
+) -> tuple[str, tuple[str, ...]] | None:
+    """Return ``(año, parts under that year's events dir)`` when *path* matches.
+
+    Accepts ``{año}/events/...`` and the legacy ``events/{año}/...``.
+    """
+    try:
+        parts = path.resolve().relative_to(data_root.resolve()).parts
+    except ValueError:
+        return None
+    if (
+        len(parts) >= 7
+        and _is_year_name(parts[0])
+        and parts[1] == "events"
+        and is_year_layout(parts[2:])
+    ):
+        return parts[0], parts[2:]
+    if (
+        len(parts) >= 7
+        and parts[0] == "events"
+        and _is_year_name(parts[1])
+        and is_year_layout(parts[2:])
+    ):
+        return parts[1], parts[2:]
+    return None
 
 
 def is_perspective_without_date(relative_parts: tuple[str, ...]) -> bool:

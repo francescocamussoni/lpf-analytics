@@ -84,7 +84,7 @@ def plot_from_stats(stats: PlayerRadarStatsDict) -> Figure:
     ax_crest = fig.add_axes((header_x - crest_w / 2, 0.90, crest_w, crest_h))
     ax_crest.set_axis_off()
     ax_crest.set_facecolor(PITCH_BACKGROUND)
-    draw_crest(ax_crest, slug=stats["equipo"], x=0.5, y=0.45, zoom=0.7)
+    draw_crest(ax_crest, slug=stats["equipo"], x=0.5, y=0.45, zoom=0.7, anio=stats["anio"])
     fig.text(header_x, 0.845, title, size=TITLE_SIZE , ha="center", color="white", fontweight="bold")
     fig.text(header_x, 0.815, subtitle, size=SUBTITLE_SIZE, ha="center", color=LINE_COLOR)
     notes = ["Radio min–máx. del grupo"]
@@ -150,11 +150,11 @@ def _draw_polar(ax: Any, axes_data: list[RadarAxisDict], primary: str, secondary
     ax.tick_params(colors=LINE_COLOR)
     ax.spines["polar"].set_color(LINE_COLOR)
     ax.grid(color=LINE_COLOR, alpha=0.35)
-    for angle, axis, radius in zip(theta, axes_data, player[:-1], strict=False):
+    for angle, axis in zip(theta, axes_data, strict=False):
         ha, va = _spoke_label_align(angle)
         ax.text(
             angle,
-            1.10,
+            1.28,
             _wrap_metric_label(axis["label"]),
             color=LINE_COLOR,
             ha=ha,
@@ -165,13 +165,14 @@ def _draw_polar(ax: Any, axes_data: list[RadarAxisDict], primary: str, secondary
         )
         ax.text(
             angle,
-            max(radius * 0.72, 0.12) if radius > 0.28 else radius + 0.12,
+            1.08,
             f"{axis['value']:.2f}",
             color="white",
             ha="center",
             va="center",
             fontsize=14,
             zorder=4,
+            clip_on=False,
         )
 
 

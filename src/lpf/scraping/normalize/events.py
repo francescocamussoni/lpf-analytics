@@ -233,8 +233,28 @@ def backfill_events_official_scores(
     scores_by_match_id: dict[str, tuple[int, int]],
 ) -> int:
     """Patch ``score_home`` / ``score_away`` on existing ``*.events.json`` files."""
+    from lpf.core.paths import event_phase_dirs
+
     updated = 0
-    if not events_dir.is_dir() or not scores_by_match_id:
+    if not scores_by_match_id:
+        return 0
+    roots: list[Path] = []
+    if events_dir.is_dir():
+        roots.append(events_dir)
+    for _year, base in event_phase_dirs(events_dir.parent):
+        if base not in roots and events_dir not in base.parents:
+            roots.append(base)
+    for root in roots:
+        updated += _backfill_scores_in(root, scores_by_match_id)
+    return updated
+
+
+def _backfill_scores_in(
+    events_dir: Path,
+    scores_by_match_id: dict[str, tuple[int, int]],
+) -> int:
+    updated = 0
+    if not events_dir.is_dir():
         return 0
     for path in events_dir.rglob("*.events.json"):
         pair = scores_by_match_id.get(_match_id_from_events_path(path))

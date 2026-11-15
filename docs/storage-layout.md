@@ -5,25 +5,24 @@ Raíz por defecto: `data/` en el directorio de trabajo. Se cambia con `--data-di
 
 ```text
 data/
-├── events/            # JSON normalizado (lo lee el análisis)
-├── players/           # planteles JSONP — `scrape squads`; fechas: `scrape birthdays`
-├── crests/            # escudos por slug — los escribe `lpf scrape crests`
+├── {año}/events/      # JSON normalizado (lo lee el análisis)
+├── {año}/players/     # planteles JSONP — `scrape squads`; fechas: `scrape birthdays`
+├── {año}/crests/      # escudos por slug — los escribe `lpf scrape crests`
 ├── catalog.sqlite     # catálogo incremental de partidos (privado de la ingesta)
 ├── logs/              # JSONL por corrida
 └── reports/           # Markdown de resumen por corrida
 ```
 
-El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador). No abre
-`catalog.sqlite` ni `crests/` en esta versión. Analítica no lee el árbol
-`liga-profesional-argentina-{año}`.
+El análisis lee `{año}/events/`, `{año}/players/` (nombres) y `{año}/crests/{slug}.png` (mapas). Si el archivo anual no está, también lee el árbol anterior `events/{año}/`, `players/players_{año}.json` y `crests/{slug}.png`. No abre
+`catalog.sqlite`. Analítica no lee el árbol `liga-profesional-argentina-{año}`.
 
 ## Lo que escribe la ingesta
 
 | Ruta | Contenido | Productor |
 |------|-----------|-----------|
-| `events/` | Entrega `{match_id}.events.json` | `lpf scrape events` |
-| `players/` | JSONP `players_{año}.json` para `PlayerRegistry` (`dateOfBirth` lo añade `birthdays`) | `lpf scrape squads` + `lpf scrape birthdays` |
-| `crests/` | `{slug}.{ext}` (marca del club, con transparencia si la fuente la trae) | `lpf scrape crests` |
+| `{año}/events/` | Entrega `{match_id}.events.json` | `lpf scrape events` |
+| `{año}/players/` | JSONP `players_{año}.json` para `PlayerRegistry` (`dateOfBirth` lo añade `birthdays`) | `lpf scrape squads` + `lpf scrape birthdays` |
+| `{año}/crests/` | `{slug}.{ext}` (marca del club, con transparencia si la fuente la trae) | `lpf scrape crests` |
 | `catalog.sqlite` | Partidos, perspectivas y corridas de **eventos** | `lpf scrape events` / `discover` |
 | `logs/` | Trazas estructuradas `{run_id}.jsonl` | scrape |
 | `reports/` | Resumen Markdown `{run_id}.md` | scrape (incl. squads/crests/birthdays) |
@@ -31,7 +30,7 @@ El análisis **solo** lee `events/` (y `players/` cuando hay nombres de jugador)
 ### Patrón canónico
 
 ```text
-events/{año}/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json
+{año}/events/{torneo}/{equipo}/{rival}/{jornada}/{match_id}.events.json
 ```
 
 | Segmento | Significado |
@@ -57,8 +56,8 @@ Ejemplo: `Rosario Central` → `rosario-central`.
 Partido Rosario Central vs Banfield, sin filtro `--equipo`:
 
 ```text
-events/2025/apertura/rosario-central/banfield/fecha-05/{id}.events.json
-events/2025/apertura/banfield/rosario-central/fecha-05/{id}.events.json
+2025/events/apertura/rosario-central/banfield/fecha-05/{id}.events.json
+2025/events/apertura/banfield/rosario-central/fecha-05/{id}.events.json
 ```
 
 Hay dos copias por partido, una por club. El contenido de eventos es el mismo. Cambia
@@ -83,7 +82,7 @@ serie de eventos del partido. El análisis solo **lee** estos archivos (nombres 
 escribe.
 
 ```text
-players/players_{año}.json
+{año}/players/players_{año}.json
 ```
 
 El año es el del desplegable Season en Player Stats (cuatro dígitos), no el slug completo del
@@ -100,8 +99,8 @@ Un FAIL de captura **no pisa** un `players_{año}.json` que ya estaba bien. Un �
 | Red de pases | Los nodos caen al `player_id` y se registra un aviso |
 
 ```text
-data/players/players_2025.json
-data/players/players_2026.json
+data/2025/players/players_2025.json
+data/2026/players/players_2026.json
 ```
 
 ## `crests/` — escudos (apoyo)
@@ -111,10 +110,10 @@ Los escribe **`lpf scrape crests`**. El `{slug}` es el **mismo** que las carpeta
 `CA …`). Colisión → `-{id}` de fuente. Extensión según `Content-Type` (`.png` preferido).
 Sin `--refresh`, si el archivo canónico existe se omite la descarga (`SKIP`). Un archivo
 legado `ca-rosario-central.png` se **renombra** a `rosario-central.png` cuando falta el
-canónico. Analytics lee `crests/{slug}.png` para los mapas.
+canónico. Analytics lee `{año}/crests/{slug}.png` para los mapas y, si no está, `crests/{slug}.png`.
 
 ```text
-crests/{slug}.png   # ej. rosario-central.png  (igual que events/{año}/{torneo}/rosario-central/)
+{año}/crests/{slug}.png   # ej. 2026/crests/rosario-central.png
 ```
 
 `scrape events` no escribe `players/` ni `crests/` ni fechas de club. No versionar el corpus: `data/` está en

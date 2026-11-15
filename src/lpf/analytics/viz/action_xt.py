@@ -25,16 +25,17 @@ from lpf.analytics.types import (
     ActionXTChainPlotsResultDict,
 )
 from lpf.analytics.viz.crests import draw_crest
+from lpf.analytics.viz.hbar import BarHeader, club_bar_color, draw_ranked_bars
 from lpf.analytics.viz.shot_map import _league_line
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
-    FOOTER_SIZE,
     LEGEND_SIZE,
     PITCH_BACKGROUND,
     SUBTITLE_SIZE,
     TITLE_SIZE,
-    XT_RATING_BAR,
     XT_ZERO,
+    format_fixture_line,
+    jornada_label,
 )
 
 _KIND_ES = {
@@ -587,7 +588,7 @@ def plot_action_xt_chain(
         fontfamily=FONT_FAMILY,
     )
     if club_slug:
-        draw_crest(ax_head, slug=club_slug, x=0.05, y=0.45, zoom=0.4)
+        draw_crest(ax_head, slug=club_slug, x=0.05, y=0.45, zoom=0.4, anio=chain.anio)
 
     return {
         "figure": fig,
@@ -670,6 +671,60 @@ def plot_action_xt_chain_ranks(
     return {"n_returned": len(plots), "plots": plots}
 
 
+def _bars_fixture_line(
+    *,
+    anio: int,
+    torneo: str,
+    equipo: str,
+    rival: str,
+    fecha: str | None,
+) -> str:
+    """``Club – Rival  fecha N`` for the match header."""
+    from lpf.analytics.data.loader import DataLoader
+
+    meta = DataLoader.get_instance().resolve_fixture(
+        anio=str(anio),
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+    )
+    return format_fixture_line(
+        _club_display(equipo, year=anio),
+        _club_display(rival, year=anio),
+        jornada_label(meta.jornada),
+    )
+
+
+def _bars_header(
+    *,
+    anio: int | None,
+    torneo: str,
+    equipo: str | None,
+    rival: str | None,
+    fecha: str | None,
+    match: bool,
+) -> BarHeader:
+    from lpf.analytics.viz.hbar import season_header
+
+    if match:
+        assert equipo is not None and rival is not None and anio is not None
+        return BarHeader(
+            title=_club_display(equipo, year=anio),
+            subtitle=_league_line(anio),
+            detail=_bars_fixture_line(
+                anio=anio,
+                torneo=torneo,
+                equipo=equipo,
+                rival=rival,
+                fecha=fecha,
+            ),
+            crest_slug=equipo,
+            crest_year=anio,
+        )
+    return season_header(anio=anio, torneo=torneo)
+
+
 def plot_action_xt_bars(
     model: ActionThreatModel,
     *,
@@ -681,8 +736,6 @@ def plot_action_xt_bars(
     jugador: str | None = None,
 ) -> ActionXTBarsResultDict:
     """Draw action-threat player bars. Does not refit or write a PNG."""
-    from matplotlib import pyplot as plt
-
     from lpf.analytics.analysis.action_xt_rating import analyze_action_xt_rating
 
     table = analyze_action_xt_rating(
@@ -695,55 +748,36 @@ def plot_action_xt_bars(
         jugador=jugador,
     )
     rows = table["rows"]
-    fig, ax = plt.subplots(figsize=(10, max(3.5, 0.45 * max(len(rows), 1))))
-    fig.set_facecolor(PITCH_BACKGROUND)
-    ax.set_facecolor(PITCH_BACKGROUND)
-    positions = list(range(len(rows)))
-    ax.barh(positions, [row["rating"] for row in rows], color=XT_RATING_BAR)
-    ax.set_yticks(positions, [row["jugador_name"] for row in rows])
+    assert torneo is not None
+    match = table["scope"] == "match"
     xlabel = (
         "Amenaza por 90, ajustada por posesión"
         if table["scope"] == "tournament"
         else "Amenaza sumada en el partido"
     )
-    ax.set_xlabel(xlabel, color=XT_ZERO, fontfamily=FONT_FAMILY)
-    ax.tick_params(colors=XT_ZERO)
-    for spine in ax.spines.values():
-        spine.set_color(XT_ZERO)
-    labels: list[str] = []
-    for index, row in enumerate(rows):
-        label = ax.text(
-            row["rating"],
-            index,
-            row["rating_published"],
-            va="center",
-            ha="left",
-            color=XT_ZERO,
-            fontsize=9,
-            fontfamily=FONT_FAMILY,
-        )
-        label.set_gid("action-xt-bar")
-        labels.append(row["rating_published"])
-    assert torneo is not None
-    scope = f"{torneo}  ·  {equipo}" if equipo else torneo
-    footer = (
-        f"{scope}  ·  amenaza por acción"
-        f"  ·  {table['n_players']} jugadores"
+    footer = f"{table['n_players']} jugadores"
+    figure = draw_ranked_bars(
+        rows,
+        values=[row["rating"] for row in rows],
+        names=[row["jugador_name"] for row in rows],
+        published=[row["rating_published"] for row in rows],
+        xlabel=xlabel,
+        footer=footer,
+        header=_bars_header(
+            anio=anio,
+            torneo=torneo,
+            equipo=equipo,
+            rival=rival,
+            fecha=fecha,
+            match=match,
+        ),
+        bar_color=club_bar_color(equipo if match else None),
+        label_gid="action-xt-bar",
     )
-    fig.text(
-        0.5,
-        0.01,
-        footer,
-        ha="center",
-        color=XT_ZERO,
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
     return {
-        "figure": fig,
+        "figure": figure,
         "torneo": torneo,
         "n_players": table["n_players"],
         "footer": footer,
-        "labels": labels,
+        "labels": [row["rating_published"] for row in rows],
     }

@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from lpf.core.paths import players_file
+from lpf.core.paths import players_file, resolve_players_file
 from lpf.scraping.discover.browser import parse_jsonp
 
 PersistStatus = Literal["written", "failed"]
@@ -243,7 +243,7 @@ def coverage_counts(payload: dict[str, Any]) -> CoverageCounts:
 
 def load_players_year(data_root: Path, year: int) -> dict[str, Any] | None:
     """Read ``players_{year}.json`` if present and parseable."""
-    path = players_file(data_root, year)
+    path = resolve_players_file(data_root, year)
     if not path.is_file():
         return None
     try:
@@ -265,9 +265,10 @@ def persist_birthdays_year(
     """
     if not dates:
         return "failed"
-    delivery = players_file(data_root, year)
-    if not delivery.is_file():
+    source = resolve_players_file(data_root, year)
+    if not source.is_file():
         return "failed"
+    delivery = players_file(data_root, year)
     enriched = apply_birthdays(payload, dates)
     counts = coverage_counts(enriched)
     if counts.with_dob < 1:

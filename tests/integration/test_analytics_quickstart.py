@@ -12,7 +12,8 @@ import lpf.analytics
 from lpf.analytics.data.loader import DataLoader
 from lpf.analytics.data.opta.translator import OptaTranslator
 
-TORNEO_2026 = "liga-profesional-argentina-2026"
+ANIO = 2026
+TORNEO_2026 = "clausura"
 MATCH_ID = "1cozui22l093mgdx7d0il5bf8"
 
 pytestmark = pytest.mark.requires_real_data
@@ -22,10 +23,11 @@ def _events_file(root: Path) -> Path:
     return (
         root
         / "events"
+        / str(ANIO)
         / TORNEO_2026
         / "boca-juniors"
         / "gimnasia-mendoza"
-        / "2026-09-05"
+        / "fecha-08"
         / f"{MATCH_ID}.events.json"
     )
 
@@ -62,6 +64,7 @@ def test_scenario_1_shots_team_scope():
 def test_scenario_2_shots_tournament_scope():
     stats = lpf.analytics.analyze_shots(
         equipo="boca-juniors",
+        anio=ANIO,
         torneo=TORNEO_2026,
     )
     assert stats["scope"] == "tournament"
@@ -74,6 +77,7 @@ def test_scenario_3_shots_match_with_xg_model():
 
     stats = lpf.analytics.analyze_shots(
         equipo="boca-juniors",
+        anio=ANIO,
         torneo=TORNEO_2026,
         partido=MATCH_ID,
         xg_model=model,
@@ -86,6 +90,7 @@ def test_scenario_4_pass_map_single_match():
     stats = lpf.analytics.analyze_passes(
         equipo="boca-juniors",
         partido=MATCH_ID,
+        anio=ANIO,
         torneo=TORNEO_2026,
     )
     assert stats["total_passes"] > 0
@@ -96,6 +101,7 @@ def test_scenario_5_pass_network_single_match():
     stats = lpf.analytics.analyze_pass_network(
         equipo="boca-juniors",
         partidos=[MATCH_ID],
+        anio=ANIO,
         torneo=TORNEO_2026,
     )
     assert len(stats["nodes"]) > 0
@@ -106,6 +112,7 @@ def test_scenario_5_pass_network_single_match():
 def test_scenario_6_pass_heatmap_tournament():
     stats = lpf.analytics.analyze_pass_heatmap(
         equipo="belgrano",
+        anio=ANIO,
         torneo=TORNEO_2026,
     )
     assert stats["total_passes"] > 0
@@ -125,6 +132,7 @@ def test_scenario_7_scope_violations():
 def test_scenario_8_radar_metrics():
     stats = lpf.analytics.analyze_radar(
         torneo=TORNEO_2026,
+        anio=ANIO,
         equipo="river-plate",
     )
     assert "river-plate" in stats["metrics"]

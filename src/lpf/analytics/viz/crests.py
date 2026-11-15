@@ -13,17 +13,7 @@ from lpf.core.paths import crests_dir
 _CREST_EXTS = frozenset({"png", "jpg", "jpeg", "webp", "gif", "svg"})
 
 
-def crest_path_for_slug(slug: str, data_root: Path | None = None) -> Path | None:
-    """Return ``crests/{slug}.{ext}`` when a real crest exists.
-
-    Event folders use short slugs (``rosario-central``); scraped files may
-    include a name prefix (``ca-rosario-central.png``). Placeholder Opta
-    badges are treated as missing.
-    """
-    if not slug:
-        return None
-    root = data_root if data_root is not None else get_data_root_path()
-    folder = crests_dir(root)
+def _crest_in_folder(folder: Path, slug: str) -> Path | None:
     if not folder.is_dir():
         return None
 
@@ -49,6 +39,31 @@ def crest_path_for_slug(slug: str, data_root: Path | None = None) -> Path | None
     return chosen
 
 
+def crest_path_for_slug(
+    slug: str,
+    data_root: Path | None = None,
+    anio: int | str | None = None,
+) -> Path | None:
+    """Return the club crest for *anio*, falling back to flat ``crests/``.
+
+    Event folders use short slugs (``rosario-central``); scraped files may
+    include a name prefix (``ca-rosario-central.png``). Placeholder Opta
+    badges are treated as missing.
+    """
+    if not slug:
+        return None
+    root = data_root if data_root is not None else get_data_root_path()
+    folders: list[Path] = []
+    if anio is not None:
+        folders.append(crests_dir(root, anio))
+    folders.append(crests_dir(root))
+    for folder in folders:
+        chosen = _crest_in_folder(folder, slug)
+        if chosen is not None:
+            return chosen
+    return None
+
+
 def draw_crest_hole(ax: Any, x: float, y: float) -> None:
     """Empty crest slot: a visible hole, not another club's badge."""
     import matplotlib.pyplot as plt
@@ -67,12 +82,21 @@ def draw_crest_hole(ax: Any, x: float, y: float) -> None:
     )
 
 
-def draw_crest(ax: Any, slug: str, x: float, y: float, zoom: float, *, data_root: Path | None = None) -> None:
+def draw_crest(
+    ax: Any,
+    slug: str,
+    x: float,
+    y: float,
+    zoom: float,
+    *,
+    anio: int | str | None = None,
+    data_root: Path | None = None,
+) -> None:
     """Draw the club crest at axes ``x``, or a hole when the file is missing."""
     import matplotlib.pyplot as plt
     from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 
-    path = crest_path_for_slug(slug, data_root)
+    path = crest_path_for_slug(slug, data_root, anio)
     if path is None:
         draw_crest_hole(ax, x, y)
         return

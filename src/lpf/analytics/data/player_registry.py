@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from lpf.analytics.config import get_data_root_path
-from lpf.core.paths import players_file
+from lpf.core.paths import resolve_players_file
 
 _JSONP_PATTERN = re.compile(r"^W[0-9a-f]+\((.+)\)$", re.DOTALL)
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ def parse_date_of_birth(raw: object) -> date | None:
 
 def squad_path(year: int) -> Path:
     """Return the expected path of the squad file for a season year."""
-    return players_file(get_data_root_path(), year)
+    return resolve_players_file(get_data_root_path(), year)
 
 
 @dataclass(frozen=True)

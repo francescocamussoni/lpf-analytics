@@ -7,6 +7,7 @@ from pathlib import Path
 
 import lpf.analytics
 from lpf.analytics.data.player_registry import PlayerRegistry
+from lpf.core.paths import players_file
 from lpf.scraping.store.players_layout import (
     parse_squads_payload,
     persist_birthdays_year,
@@ -28,7 +29,7 @@ def test_enriched_jsonp_loads_match_name(tmp_path: Path) -> None:
         {"player-loan": "2001-04-12", "player-only-alpha": "1998-11-03"},
     )
     assert status == "written"
-    text = (tmp_path / "players" / "players_2025.json").read_text(encoding="utf-8")
+    text = players_file(tmp_path, 2025).read_text(encoding="utf-8")
     assert "dateOfBirth" in text
     assert '"age"' not in text
 

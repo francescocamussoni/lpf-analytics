@@ -42,15 +42,17 @@ def test_bars_match_the_rating_table(xt_root: Path, monkeypatch: pytest.MonkeyPa
     try:
         assert calls["n"] == 0
         labels = [
-            text.get_text()
-            for text in result["figure"].axes[0].texts
+            text.get_text().strip()
+            for ax in result["figure"].axes
+            for text in ax.texts
             if text.get_gid() == "xt-bar"
         ]
         assert labels == [row["rating_published"] for row in table["rows"]]
         assert result["labels"] == labels
         assert result["n_players"] == table["n_players"]
         footer = result["footer"]
-        assert "apertura" in footer
+        drawn = " ".join(text.get_text() for ax in result["figure"].axes for text in ax.texts)
+        assert "Apertura" in drawn
         assert "400" in footer
         assert str(table["n_players"]) in footer
         assert not list(tmp_path.glob("*.png"))

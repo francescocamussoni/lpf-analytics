@@ -47,10 +47,14 @@ from lpf.analytics.viz.style import (
 from lpf.core.coverage import CoverageSummary, aggregate_coverage
 
 HeatmapKind = Literal["passes", "danger_passes"]
+HeatmapPoint = Literal["salida", "recepcion"]
 
 _KIND_PASSES: HeatmapKind = "passes"
 _KIND_DANGER: HeatmapKind = "danger_passes"
+_POINT_SALIDA: HeatmapPoint = "salida"
+_POINT_RECEPCION: HeatmapPoint = "recepcion"
 _DANGER_HEADING = "Pases de peligro"
+_POINT_LABEL = {_POINT_SALIDA: "Salida", _POINT_RECEPCION: "Recepción"}
 
 
 def _require_bins(bins_x: object, bins_y: object) -> tuple[int, int]:
@@ -135,12 +139,42 @@ def _rank_player_passes(
     return ranked[:limit]
 
 
+def _require_punto(punto: object) -> HeatmapPoint:
+    if punto not in {_POINT_SALIDA, _POINT_RECEPCION}:
+        raise ValueError(f"punto must be 'salida' or 'recepcion', got {punto!r}")
+    return punto  # type: ignore[return-value]
+
+
+def _has_reception(event: CanonicalEvent) -> bool:
+    return event.end_x is not None and event.end_y is not None
+
+
+def _placed_events(
+    events: list[CanonicalEvent], *, punto: HeatmapPoint
+) -> list[CanonicalEvent]:
+    if punto == _POINT_SALIDA:
+        return events
+    return [event for event in events if _has_reception(event)]
+
+
+def _sin_destino(
+    events: list[CanonicalEvent], club_id: str, *, kind: HeatmapKind
+) -> int:
+    selected = _select_origins(events, club_id, kind=kind)
+    return sum(1 for event in selected if not _has_reception(event))
+
+
 def _oriented_xy(
-    event: CanonicalEvent, *, venue: str | None
+    event: CanonicalEvent, *, venue: str | None, punto: HeatmapPoint
 ) -> tuple[float, float]:
+    if punto == _POINT_RECEPCION:
+        x = float(event.end_x)  # type: ignore[arg-type]
+        y = float(event.end_y)  # type: ignore[arg-type]
+    else:
+        x, y = event.x, event.y
     if venue is None:
-        return event.x, event.y
-    return plot_x(event.x, venue=venue), plot_y(event.y, venue=venue)
+        return x, y
+    return plot_x(x, venue=venue), plot_y(y, venue=venue)
 
 
 class PassHeatmap:
@@ -158,8 +192,9 @@ class PassHeatmap:
         bins_y: int = HEATMAP_BINS_Y,
         kind: HeatmapKind = _KIND_PASSES,
         jugadores: bool = False,
+        punto: HeatmapPoint = _POINT_SALIDA,
     ) -> PassHeatmapResultDict:
-        """Draw one club's origins in one fixture. Does not write files."""
+        """Draw one club's passes in one fixture. Does not write files."""
         return self.club(
             anio=anio,
             torneo=torneo,
@@ -170,6 +205,7 @@ class PassHeatmap:
             bins_y=bins_y,
             kind=kind,
             jugadores=jugadores,
+            punto=punto,
         )
 
     def tournament(
@@ -182,8 +218,9 @@ class PassHeatmap:
         bins_y: int = HEATMAP_BINS_Y,
         kind: HeatmapKind = _KIND_PASSES,
         jugadores: bool = False,
+        punto: HeatmapPoint = _POINT_SALIDA,
     ) -> PassHeatmapResultDict:
-        """Draw one club's origins across a tournament. Does not write files."""
+        """Draw one club's passes across a tournament. Does not write files."""
         return self.club(
             anio=anio,
             torneo=torneo,
@@ -192,6 +229,7 @@ class PassHeatmap:
             bins_y=bins_y,
             kind=kind,
             jugadores=jugadores,
+            punto=punto,
         )
 
     def club(
@@ -206,9 +244,11 @@ class PassHeatmap:
         bins_y: int = HEATMAP_BINS_Y,
         kind: HeatmapKind = _KIND_PASSES,
         jugadores: bool = False,
+        punto: HeatmapPoint = _POINT_SALIDA,
     ) -> PassHeatmapResultDict:
         """Cruce when ``rival`` is set; team scope when it is omitted."""
         bins_x, bins_y = _require_bins(bins_x, bins_y)
+        punto = _require_punto(punto)
         if not isinstance(jugadores, bool):
             raise ValueError(f"jugadores must be True or False, got {jugadores!r}")
         if kind not in {_KIND_PASSES, _KIND_DANGER}:
@@ -228,6 +268,7 @@ class PassHeatmap:
                 bins_y=bins_y,
                 kind=kind,
                 jugadores=jugadores,
+                punto=punto,
             )
         return self._club_tournament(
             loader,
@@ -238,6 +279,7 @@ class PassHeatmap:
             bins_y=bins_y,
             kind=kind,
             jugadores=jugadores,
+            punto=punto,
         )
 
     def _club_match(
@@ -253,6 +295,7 @@ class PassHeatmap:
         bins_y: int,
         kind: HeatmapKind,
         jugadores: bool,
+        punto: HeatmapPoint,
     ) -> PassHeatmapResultDict:
         meta = loader.resolve_fixture(
             anio=str(anio),
@@ -275,12 +318,24 @@ class PassHeatmap:
             )
         club_slug = home_slug if club_venue == "home" else away_slug
         club_id = loader.team_id_for_match(meta, club_slug)
-        origins = _select_origins(events, club_id, kind=kind)
-        xs = [xy[0] for xy in (_oriented_xy(event, venue=club_venue) for event in origins)]
-        ys = [xy[1] for xy in (_oriented_xy(event, venue=club_venue) for event in origins)]
+        origins = _placed_events(
+            _select_origins(events, club_id, kind=kind), punto=punto
+        )
+        xs = [
+            xy[0]
+            for xy in (_oriented_xy(event, venue=club_venue, punto=punto) for event in origins)
+        ]
+        ys = [
+            xy[1]
+            for xy in (_oriented_xy(event, venue=club_venue, punto=punto) for event in origins)
+        ]
         coverage = _summary_from_meta(meta.coverage)
         incomplete = _cobertura_incompleta(coverage)
-        sin_ubicacion = _sin_ubicacion(events, club_id)
+        sin_ubicacion = (
+            _sin_destino(events, club_id, kind=kind)
+            if punto == _POINT_RECEPCION
+            else _sin_ubicacion(events, club_id)
+        )
         figure = _draw_heatmap(
             xs=xs,
             ys=ys,
@@ -307,6 +362,7 @@ class PassHeatmap:
                 else []
             ),
             jugadores=jugadores,
+            punto=punto,
         )
         return PassHeatmapResultDict(
             figure=figure,
@@ -332,6 +388,7 @@ class PassHeatmap:
         bins_y: int,
         kind: HeatmapKind,
         jugadores: bool,
+        punto: HeatmapPoint,
     ) -> PassHeatmapResultDict:
         matches = loader.find_matches(anio=str(anio), torneo=torneo, team=equipo)
         if not matches:
@@ -356,13 +413,18 @@ class PassHeatmap:
                 club_id = loader.team_id_for_match(meta, club_slug)
             except ValueError:
                 continue
-            origins = _select_origins(events, club_id, kind=kind)
+            origins = _placed_events(
+                _select_origins(events, club_id, kind=kind), punto=punto
+            )
             all_origins.extend(origins)
             for event in origins:
-                x_plot, y_plot = _oriented_xy(event, venue=None)
+                x_plot, y_plot = _oriented_xy(event, venue=None, punto=punto)
                 xs.append(x_plot)
                 ys.append(y_plot)
-            sin_ubicacion += _sin_ubicacion(events, club_id)
+            if punto == _POINT_RECEPCION:
+                sin_ubicacion += _sin_destino(events, club_id, kind=kind)
+            else:
+                sin_ubicacion += _sin_ubicacion(events, club_id)
         coverage = aggregate_coverage([meta.coverage for meta in matches])
         incomplete = _cobertura_incompleta(coverage)
         figure = _draw_heatmap(
@@ -387,6 +449,7 @@ class PassHeatmap:
                 else []
             ),
             jugadores=jugadores,
+            punto=punto,
         )
         return PassHeatmapResultDict(
             figure=figure,
@@ -421,6 +484,7 @@ def _draw_heatmap(
     fixture_line: str | None,
     player_counts: list[tuple[str, int]],
     jugadores: bool,
+    punto: HeatmapPoint,
 ) -> Figure:
     import numpy as np
 
@@ -461,8 +525,8 @@ def _draw_heatmap(
 
     if scope == "club-match":
         ax_pitch.text(
-            -11.0,
-            40,
+            -7.5,
+            34,
             away_name,
             rotation=90,
             ha="center",
@@ -474,8 +538,8 @@ def _draw_heatmap(
             clip_on=True,
         )
         ax_pitch.text(
-            129.5,
-            40,
+            112.5,
+            34,
             home_name,
             rotation=270,
             ha="center",
@@ -499,17 +563,21 @@ def _draw_heatmap(
         fontfamily=FONT_FAMILY,
         fontweight="bold",
     )
-    if kind == _KIND_DANGER:
-        ax_head.text(
-            0.5,
-            0.48,
-            _DANGER_HEADING,
-            ha="center",
-            va="center",
-            color="#c7d5cc",
-            fontsize=SUBTITLE_SIZE,
-            fontfamily=FONT_FAMILY,
-        )
+    subtitle = (
+        f"{_DANGER_HEADING} · {_POINT_LABEL[punto]}"
+        if kind == _KIND_DANGER
+        else _POINT_LABEL[punto]
+    )
+    ax_head.text(
+        0.5,
+        0.48 if kind == _KIND_DANGER else 0.46,
+        subtitle,
+        ha="center",
+        va="center",
+        color="#c7d5cc",
+        fontsize=SUBTITLE_SIZE,
+        fontfamily=FONT_FAMILY,
+    )
     ax_head.text(
         0.5,
         0.33 if kind == _KIND_PASSES else 0.28,
@@ -571,7 +639,7 @@ def _draw_heatmap(
         _draw_player_bars(ax_bars, player_counts, equipo=equipo)
     _draw_count_colorbar(ax_foot, mesh)
     _stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4)
+    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
     return fig
 
 

@@ -17,11 +17,13 @@ from lpf.core.config import DataRootOrigin, get_data_root
 from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage, read_coverage
 from lpf.core.paths import (
     canonical_events_path,
+    event_phase_dirs,
     events_dir,
-    is_canonical_layout,
     is_legacy_date_layout,
     is_perspective_without_date,
     is_year_layout,
+    resolve_events_path,
+    split_year_event_path,
 )
 
 _slugify_name = slugify_team_name
@@ -202,11 +204,13 @@ class DataLoader:
         """
         if torneo is not None and anio is None:
             raise ValueError("torneo requiere anio")
-        events_root = self._events_root()
-        scan_root = events_root / anio if anio else events_root
-        if anio and not scan_root.is_dir():
-            return []
-        index = self._get_index(scan_root)
+        if anio:
+            scan_roots = self._year_dirs(anio)
+            if not scan_roots:
+                return []
+        else:
+            scan_roots = self._all_event_roots()
+        index = self._index_for_roots(scan_roots)
         if (
             anio is None
             and torneo is None
@@ -314,27 +318,31 @@ class DataLoader:
         return True
 
     def list_torneos(self) -> list[str]:
-        """Return all season slugs found under ``events/``."""
-        events_root = self._require_populated_events_root()
-        return sorted(
-            p.name for p in events_root.iterdir() if p.is_dir()
-        )
+        """Return season and year directory names under the data root."""
+        root = self._data_root()
+        names: set[str] = set()
+        events_root = events_dir(root)
+        if events_root.is_dir():
+            names.update(path.name for path in events_root.iterdir() if path.is_dir())
+        names.update(year for year, _base in event_phase_dirs(root))
+        if not names and not events_root.is_dir() and not event_phase_dirs(root):
+            raise data_root_error(f"No events directory at {events_root}")
+        return sorted(names)
 
     def require_torneo(self, torneo: str, *, anio: str | None = None) -> list[str]:
         """Return known season slugs, raising if *torneo* is not among them."""
-        events_root = self._events_root()
+        data_root = self._data_root()
         if anio is not None:
-            phase = events_root / anio / torneo
-            if not phase.is_dir():
-                raise data_root_error(
-                    f"Unknown torneo '{torneo}' for anio '{anio}'."
-                )
-            return [torneo]
+            if any((base / torneo).is_dir() for _year, base in event_phase_dirs(data_root, anio)):
+                return [torneo]
+            raise data_root_error(
+                f"Unknown torneo '{torneo}' for anio '{anio}'."
+            )
         if torneo in {"apertura", "clausura"}:
             years = sorted(
-                year.name
-                for year in events_root.iterdir()
-                if year.is_dir() and (year / torneo).is_dir()
+                year
+                for year, base in event_phase_dirs(data_root)
+                if (base / torneo).is_dir()
             )
             if years:
                 return years
@@ -355,7 +363,7 @@ class DataLoader:
         every ``*.events.json``. Year layout is
         ``events/{anio}/{torneo}/{equipo}/{rival}``.
         """
-        events_root = self._events_root()
+        events_root = events_dir(self._data_root())
         teams: set[str] = set()
 
         def add_club_dir(phase: Path) -> None:
@@ -370,14 +378,7 @@ class DataLoader:
                         teams.add(rival_dir.name)
 
         def year_dirs() -> list[Path]:
-            if anio is not None:
-                year = events_root / anio
-                return [year] if year.is_dir() else []
-            return sorted(
-                path
-                for path in events_root.iterdir()
-                if path.is_dir() and len(path.name) == 4 and path.name.isdigit()
-            )
+            return self._year_dirs(anio)
 
         if anio or (torneo in {"apertura", "clausura"}):
             for year in year_dirs():
@@ -390,13 +391,13 @@ class DataLoader:
             if teams or anio:
                 return sorted(teams)
 
-        if torneo:
-            add_club_dir(events_root / torneo)
-            return sorted(teams)
-
-        for season in events_root.iterdir():
-            if season.is_dir():
-                add_club_dir(season)
+        if events_root.is_dir():
+            if torneo:
+                add_club_dir(events_root / torneo)
+                return sorted(teams)
+            for season in events_root.iterdir():
+                if season.is_dir():
+                    add_club_dir(season)
         return sorted(teams)
 
     def load_events_for_equipo(
@@ -736,24 +737,24 @@ class DataLoader:
     ) -> list[MatchMeta]:
         """Resolve a match id via the year layout without indexing all files.
 
-        Layout: ``events/{anio}/{torneo}/{equipo}/{rival}/{jornada}/{partido}.events.json``.
+        Layout: ``{anio}/events/{torneo}/{equipo}/{rival}/{jornada}/{partido}.events.json``.
         """
-        events_root = self._events_root()
         filename = f"{partido}.events.json"
         paths: list[Path] = []
-        if anio and torneo and equipo:
-            team_dir = events_root / anio / torneo / equipo
-            if team_dir.is_dir():
-                paths = sorted(team_dir.glob(f"*/*/{filename}"))
-        elif anio and torneo:
-            season_dir = events_root / anio / torneo
-            if season_dir.is_dir():
-                paths = sorted(season_dir.glob(f"*/*/*/{filename}"))
-        elif equipo:
-            paths = sorted(events_root.glob(f"*/*/{equipo}/*/*/{filename}"))
-            paths.extend(sorted(events_root.glob(f"*/*/*/{equipo}/*/{filename}")))
-        else:
-            paths = sorted(events_root.glob(f"*/*/*/*/*/{filename}"))
+        for base in self._year_dirs(anio):
+            if anio and torneo and equipo:
+                team_dir = base / torneo / equipo
+                if team_dir.is_dir():
+                    paths.extend(sorted(team_dir.glob(f"*/*/{filename}")))
+            elif anio and torneo:
+                season_dir = base / torneo
+                if season_dir.is_dir():
+                    paths.extend(sorted(season_dir.glob(f"*/*/*/{filename}")))
+            elif equipo:
+                paths.extend(sorted(base.glob(f"*/{equipo}/*/*/{filename}")))
+                paths.extend(sorted(base.glob(f"*/*/{equipo}/*/{filename}")))
+            else:
+                paths.extend(sorted(base.glob(f"*/*/*/*/{filename}")))
         if not paths:
             return []
 
@@ -893,22 +894,48 @@ class DataLoader:
             matches.append(meta)
         return matches
 
+    def _data_root(self) -> Path:
+        resolution = get_data_root()
+        root = resolution.path
+        if not root.exists():
+            raise data_root_error("Data root does not exist")
+        return root
+
     def _year_dirs(self, anio: str | None) -> list[Path]:
-        events_root = self._events_root()
-        if anio is not None:
-            year = events_root / anio
-            return [year] if year.is_dir() else []
-        return sorted(
-            path
-            for path in events_root.iterdir()
-            if path.is_dir() and len(path.name) == 4 and path.name.isdigit()
-        )
+        return [base for _year, base in event_phase_dirs(self._data_root(), anio)]
+
+    def _all_event_roots(self) -> list[Path]:
+        """Legacy ``events/`` plus year-first ``{año}/events`` folders."""
+        root = self._data_root()
+        events_root = events_dir(root)
+        roots: list[Path] = []
+        if events_root.is_dir():
+            roots.append(events_root)
+        for _year, base in event_phase_dirs(root):
+            if events_root not in base.parents and base not in roots:
+                roots.append(base)
+        if not roots:
+            raise data_root_error(f"No events directory at {events_root}")
+        return roots
+
+    def _index_for_roots(self, roots: list[Path]) -> _EventsIndex:
+        if not roots:
+            return _EventsIndex(root=events_dir(self._data_root()), canonical=[], others=[])
+        if len(roots) == 1:
+            return self._get_index(roots[0])
+        canonical: list[MatchMeta] = []
+        others: list[_OtherEventFile] = []
+        for root in roots:
+            index = self._get_index(root)
+            canonical.extend(index.canonical)
+            others.extend(index.others)
+        return _EventsIndex(root=roots[0], canonical=canonical, others=others)
 
     def _scan_roots(
         self, anio: str | None, torneo: str | None, team: str | None
     ) -> list[Path]:
-        """Roots for coverage. Canonical files live under ``events/{anio}/``."""
-        events_root = self._events_root()
+        """Roots for coverage. Canonical files live under a year's events dir."""
+        events_root = events_dir(self._data_root())
         years = self._year_dirs(anio)
         roots: list[Path] = []
         if torneo and team:
@@ -928,25 +955,26 @@ class DataLoader:
         elif anio:
             roots = list(years)
         else:
-            return [events_root]
+            return self._all_event_roots()
 
         if roots:
             return roots
-        if torneo and team:
-            legacy = events_root / torneo / team
-            return [legacy] if legacy.is_dir() else []
-        if torneo:
-            legacy = events_root / torneo
-            return [legacy] if legacy.is_dir() else []
-        if team:
-            return sorted(
-                season / team
-                for season in events_root.iterdir()
-                if season.is_dir()
-                and not (len(season.name) == 4 and season.name.isdigit())
-                and (season / team).is_dir()
-            )
-        return [events_root]
+        if events_root.is_dir():
+            if torneo and team:
+                legacy = events_root / torneo / team
+                return [legacy] if legacy.is_dir() else []
+            if torneo:
+                legacy = events_root / torneo
+                return [legacy] if legacy.is_dir() else []
+            if team:
+                return sorted(
+                    season / team
+                    for season in events_root.iterdir()
+                    if season.is_dir()
+                    and not (len(season.name) == 4 and season.name.isdigit())
+                    and (season / team).is_dir()
+                )
+        return [events_root] if events_root.is_dir() else []
 
     def _index_for_selectors(
         self, anio: str | None, torneo: str | None, team: str | None
@@ -975,11 +1003,15 @@ class DataLoader:
         kickoff_date: str,
     ) -> list[MatchMeta]:
         """Resolve a fixture folder without walking the rest of ``events/``."""
-        events_root = self._events_root()
+        events_root = events_dir(self._data_root())
         if season_slug:
             season_dirs = [events_root / season_slug]
         else:
-            season_dirs = [path for path in events_root.iterdir() if path.is_dir()]
+            season_dirs = (
+                [path for path in events_root.iterdir() if path.is_dir()]
+                if events_root.is_dir()
+                else []
+            )
 
         paths: list[Path] = []
         for season_dir in season_dirs:
@@ -1006,8 +1038,7 @@ class DataLoader:
         return matches
 
     def _get_index(self, scan_root: Path | None = None) -> _EventsIndex:
-        events_root = self._events_root()
-        root = events_root if scan_root is None else scan_root
+        root = events_dir(self._data_root()) if scan_root is None else scan_root
         cached = self._indexes.get(root)
         if cached is not None:
             return cached
@@ -1016,23 +1047,30 @@ class DataLoader:
         return index
 
     def _build_index(self, scan_root: Path) -> _EventsIndex:
-        events_root = self._events_root()
+        data_root = self._data_root()
+        events_root = events_dir(data_root)
         if not scan_root.is_dir():
             return _EventsIndex(root=scan_root, canonical=[], others=[])
         paths = sorted(scan_root.rglob("*.events.json"))
         canonical: list[MatchMeta] = []
         others: list[_OtherEventFile] = []
         for path in paths:
+            split = split_year_event_path(data_root, path)
+            if split is not None:
+                anio, tail = split
+                meta = self._meta_from_parts(path, anio, tail)
+                if meta is not None:
+                    canonical.append(meta)
+                continue
+            if not events_root.is_dir():
+                continue
             try:
                 parts = path.relative_to(events_root).parts
             except ValueError:
                 continue
             if is_year_layout(parts):
-                meta = self._meta_from_path(path)
-                if meta is not None:
-                    canonical.append(meta)
                 continue
-            self._meta_from_path(path)
+            self._warn_non_canonical(path, parts)
             if not parts:
                 continue
             season = parts[0]
@@ -1052,25 +1090,23 @@ class DataLoader:
         return _EventsIndex(root=scan_root, canonical=canonical, others=others)
 
     def _events_root(self) -> Path:
-        """Return ``events/`` under the resolved data root.
-
-        The root and ``events/`` directory must exist (research.md R6).
-        Whether the tree contains event files is checked by discovery
-        (:meth:`find_matches`, :meth:`list_torneos`).
-        """
-        resolution = get_data_root()
-        root = resolution.path
+        """Return the legacy ``events/`` directory, requiring some events tree."""
+        root = self._data_root()
         events = events_dir(root)
-        if not root.exists():
-            raise data_root_error("Data root does not exist")
-        if not events.is_dir():
-            raise data_root_error(f"No events directory at {events}")
-        return events
+        if events.is_dir() or event_phase_dirs(root):
+            return events
+        raise data_root_error(f"No events directory at {events}")
 
     def _require_populated_events_root(self) -> Path:
+        root = self._data_root()
         events = self._events_root()
-        if next(events.rglob("*.events.json"), None) is None:
-            raise data_root_error(f"No event data under {events}")
+        has_legacy = events.is_dir() and next(events.rglob("*.events.json"), None) is not None
+        has_year = any(
+            next(base.rglob("*.events.json"), None) is not None
+            for _year, base in event_phase_dirs(root)
+        )
+        if not has_legacy and not has_year:
+            raise data_root_error(f"No event data under {events if events.is_dir() else root}")
         return events
 
     def _no_data_for_equipo(
@@ -1103,49 +1139,42 @@ class DataLoader:
         match_id: str,
     ) -> Path:
         data_root = get_data_root().path
-        path = canonical_events_path(
+        path = resolve_events_path(
             data_root, anio, torneo, team, rival, jornada, match_id
         )
         if path.is_file():
             return path
 
-        # The mirrored per-team-perspective copy holds the same events.
-        alt_path = canonical_events_path(
+        alt_path = resolve_events_path(
             data_root, anio, torneo, rival, team, jornada, match_id
         )
         if alt_path.is_file():
             return alt_path
 
-        raise FileNotFoundError(f"Match file not found for match_id={match_id}: {path}")
+        missing = canonical_events_path(
+            data_root, anio, torneo, team, rival, jornada, match_id
+        )
+        raise FileNotFoundError(f"Match file not found for match_id={match_id}: {missing}")
 
-    def _meta_from_path(self, path: Path) -> MatchMeta | None:
-        """Return match metadata for a canonical events path, or skip others.
+    def _warn_non_canonical(self, path: Path, parts: tuple[str, ...]) -> None:
+        if is_perspective_without_date(parts):
+            reason = "perspective layout without date (4 segments)"
+        elif is_legacy_date_layout(parts):
+            reason = "legacy date layout (3 segments)"
+        else:
+            reason = f"unrecognised layout ({len(parts)} segments)"
+        logger.warning(
+            "Skipping non-canonical event file (%s): %s",
+            reason,
+            path,
+        )
 
-        Non-canonical layouts (research.md R4) are ignored with a warning
-        instead of failing when unpacking relative parts.
-        """
-        try:
-            rel = path.relative_to(self._events_root())
-        except ValueError:
-            logger.warning("Skipping event file outside events root: %s", path)
+    def _meta_from_parts(
+        self, path: Path, anio: str, parts: tuple[str, ...]
+    ) -> MatchMeta | None:
+        if len(parts) != 5 or not is_year_layout(parts):
             return None
-
-        parts = rel.parts
-        if not is_canonical_layout(parts):
-            if is_perspective_without_date(parts):
-                reason = "perspective layout without date (4 segments)"
-            elif is_legacy_date_layout(parts):
-                reason = "legacy date layout (3 segments)"
-            else:
-                reason = f"unrecognised layout ({len(parts)} segments)"
-            logger.warning(
-                "Skipping non-canonical event file (%s): %s",
-                reason,
-                path,
-            )
-            return None
-
-        anio, torneo, team, rival, jornada, filename = parts
+        torneo, team, rival, jornada, filename = parts
         match_id = filename.replace(".events.json", "")
         coverage, coverage_reason = self._read_delivery_coverage(path)
         return MatchMeta(
@@ -1160,6 +1189,15 @@ class DataLoader:
             coverage=coverage,
             coverage_reason=coverage_reason,
         )
+
+    def _meta_from_path(self, path: Path) -> MatchMeta | None:
+        """Return match metadata for a canonical events path, or skip others."""
+        split = split_year_event_path(self._data_root(), path)
+        if split is None:
+            logger.warning("Skipping event file outside year layout: %s", path)
+            return None
+        anio, parts = split
+        return self._meta_from_parts(path, anio, parts)
 
     @staticmethod
     def _kickoff_date(path: Path) -> str:

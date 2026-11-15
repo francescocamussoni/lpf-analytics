@@ -47,14 +47,16 @@ import lpf.analytics
 
 stats = lpf.analytics.analyze_shots(
     equipo="river-plate",
-    torneo="liga-profesional-argentina-2026",
+    anio=2026,
+    torneo="clausura",
 )
 
 MATCH = "1cozui22l093mgdx7d0il5bf8"
 pass_stats = lpf.analytics.analyze_passes(
     equipo="boca-juniors",
     partido=MATCH,
-    torneo="liga-profesional-argentina-2026",
+    anio=2026,
+    torneo="clausura",
 )
 
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)

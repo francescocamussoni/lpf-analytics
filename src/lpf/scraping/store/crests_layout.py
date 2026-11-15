@@ -46,9 +46,9 @@ def extension_from_content_type(
     return "png"
 
 
-def existing_crest_path(data_root: Path, slug: str) -> Path | None:
-    """Return an on-disk crest for *slug* regardless of extension, if any."""
-    folder = crests_dir(data_root)
+def existing_crest_path(data_root: Path, slug: str, *, year: int | str) -> Path | None:
+    """Return an on-disk crest for *slug* in ``{year}/crests``, if any."""
+    folder = crests_dir(data_root, year)
     if not folder.is_dir():
         return None
     matches = [path for path in folder.iterdir() if path.is_file() and path.stem == slug]
@@ -57,18 +57,14 @@ def existing_crest_path(data_root: Path, slug: str) -> Path | None:
     return sorted(matches)[0]
 
 
-def promote_prefixed_crest(data_root: Path, slug: str) -> Path | None:
-    """Rename ``crests/*-{slug}.ext`` to ``crests/{slug}.ext`` when canonical is missing.
-
-    Aligns files written from official names (``ca-rosario-central.png``) with
-    event-folder slugs (``rosario-central``).
-    """
+def promote_prefixed_crest(data_root: Path, slug: str, *, year: int | str) -> Path | None:
+    """Rename ``{year}/crests/*-{slug}.ext`` to ``{year}/crests/{slug}.ext``."""
     if not slug:
         return None
-    existing = existing_crest_path(data_root, slug)
+    existing = existing_crest_path(data_root, slug, year=year)
     if existing is not None:
         return existing
-    folder = crests_dir(data_root)
+    folder = crests_dir(data_root, year)
     if not folder.is_dir():
         return None
     suffix = f"-{slug}"
@@ -81,7 +77,7 @@ def promote_prefixed_crest(data_root: Path, slug: str) -> Path | None:
         return None
     source = matches[0]
     ext = source.suffix.lstrip(".") or "png"
-    target = crest_file(data_root, slug, ext=ext)
+    target = crest_file(data_root, slug, ext=ext, year=year)
     source.replace(target)
     return target
 
@@ -96,6 +92,7 @@ def _atomic_write_bytes(path: Path, payload: bytes) -> None:
 def persist_crest(
     data_root: Path,
     *,
+    year: int | str,
     display_name: str,
     image_bytes: bytes,
     content_type: str | None = None,
@@ -104,14 +101,16 @@ def persist_crest(
     registry: TeamSlugRegistry | None = None,
     image_url: str | None = None,
 ) -> PersistStatus:
-    """Write ``crests/{slug}.{ext}`` or skip / fail without clobbering.
+    """Write ``{year}/crests/{slug}.{ext}`` or skip / fail without clobbering.
 
     *registry* must be shared across a run so slug collisions disambiguate.
+    A crest already stored in the flat ``crests/`` folder does not count as
+    present: each year gets its own file.
     """
     slug_registry = registry or TeamSlugRegistry()
     slug = slug_registry.slug_for(display_name, contestant_id)
-    promote_prefixed_crest(data_root, slug)
-    existing = existing_crest_path(data_root, slug)
+    promote_prefixed_crest(data_root, slug, year=year)
+    existing = existing_crest_path(data_root, slug, year=year)
     if (
         existing is not None
         and not refresh
@@ -131,7 +130,7 @@ def persist_crest(
         return "failed"
 
     ext = extension_from_content_type(content_type, image_url)
-    target = crest_file(data_root, slug, ext=ext)
+    target = crest_file(data_root, slug, ext=ext, year=year)
     if existing is not None and existing != target:
         existing.unlink()
     _atomic_write_bytes(target, image_bytes)

@@ -13,6 +13,7 @@ Los fallidos no entran.
 result = lpf.analytics.plot_danger_pass_heatmap(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str | None = None,
     fecha: str | None = None,

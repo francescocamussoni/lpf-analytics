@@ -24,8 +24,8 @@ def test_build_settings_creates_missing_data_root(tmp_path: Path) -> None:
 
     assert settings.data_dir == root.resolve()
     assert root.is_dir()
-    assert settings.events_dir.is_dir()
-    assert settings.raw_dir.is_dir()
+    assert not settings.events_dir.exists()
+    assert not settings.raw_dir.exists()
     assert settings.logs_dir.is_dir()
     assert settings.reports_dir.is_dir()
 

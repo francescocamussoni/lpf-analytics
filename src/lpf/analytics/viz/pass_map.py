@@ -168,7 +168,7 @@ def _draw_player_passes(
 
     ax_pitch.text(
         -7.5,
-        40,
+        34,
         away_name,
         rotation=90,
         ha="center",
@@ -178,8 +178,8 @@ def _draw_player_passes(
         fontfamily=FONT_FAMILY,
     )
     ax_pitch.text(
-        127.5,
-        40,
+        112.5,
+        34,
         home_name,
         rotation=270,
         ha="center",
@@ -235,7 +235,7 @@ def _draw_player_passes(
     )
     _draw_pass_outcome_legend(ax_foot, legend, colors=colors)
     _stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4)
+    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
     return fig
 
 

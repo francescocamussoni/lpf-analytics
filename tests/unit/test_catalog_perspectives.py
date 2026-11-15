@@ -84,8 +84,9 @@ def _seed_match(catalog, *, home_slug: str = TEAM, away_slug: str = RIVAL) -> No
 
 def _events_file(settings, team_slug: str, rival_slug: str) -> Path:
     return (
-        settings.events_dir
+        settings.data_dir
         / _PLACEMENT.anio
+        / "events"
         / _PLACEMENT.torneo
         / team_slug
         / rival_slug

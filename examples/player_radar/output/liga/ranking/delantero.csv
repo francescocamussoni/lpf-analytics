@@ -1,0 +1,64 @@
+rank,jugador,equipo,equipo_slug,position_group,minutes,nineties,appearances,area,mean_percentile,cohort_size
+1,D. Romero,Tigre,tigre,delantero,825.5,9.17,12,1.36401,74.0,63
+2,A. Módica,Gimnasia Mendoza,gimnasia-mendoza,delantero,893.4,9.93,13,1.16780,73.5,63
+3,V. Dávila,Talleres de Cordoba,talleres-de-cordoba,delantero,620.9,6.90,16,1.01374,61.4,63
+4,R. Auzmendi,SAN Lorenzo,san-lorenzo,delantero,513.5,5.71,8,1.00530,58.8,63
+5,G. Ávalos,Independiente,independiente,delantero,1575.7,17.51,17,0.94734,62.2,63
+6,A. Bareiro,Boca Juniors,boca-juniors,delantero,728.2,8.09,10,0.93023,61.3,63
+7,M. Méndez,Banfield,banfield,delantero,1422.3,15.80,16,0.88043,67.8,63
+8,I. Ramírez,Newell S OLD Boys,newell-s-old-boys,delantero,499.8,5.55,10,0.85397,60.3,63
+9,F. Monzón,Velez Sarsfield,velez-sarsfield,delantero,1165.3,12.95,15,0.85337,63.5,63
+10,E. Copetti,Rosario Central,rosario-central,delantero,958.8,10.65,17,0.81631,55.6,63
+11,J. Caicedo,Huracan,huracan,delantero,1545.6,17.17,17,0.81138,60.3,63
+12,A. Véliz,Rosario Central,rosario-central,delantero,1163.7,12.93,17,0.79542,60.3,63
+13,T. Nasif,Platense,platense,delantero,564.4,6.27,12,0.79162,61.2,63
+14,M. Salas,River Plate,river-plate,delantero,477.4,5.30,14,0.78167,61.3,63
+15,T. Molina,Argentinos Juniors,argentinos-juniors,delantero,1158.8,12.88,14,0.76884,62.3,63
+16,C. Tarragona,Union,union,delantero,1629.2,18.10,18,0.76520,54.2,63
+17,S. Driussi,River Plate,river-plate,delantero,1042.2,11.58,15,0.76014,55.5,63
+18,N. Guerra,Instituto,instituto,delantero,507.0,5.63,13,0.75242,62.0,63
+19,J. Herrera,Deportivo Riestra,deportivo-riestra,delantero,1022.6,11.36,16,0.73680,57.4,63
+20,A. Auzmendi,Gimnasia la Plata,gimnasia-la-plata,delantero,838.1,9.31,18,0.71582,57.1,63
+21,M. Santos,Central Cordoba SDE,central-cordoba-sde,delantero,1133.1,12.59,14,0.70833,56.0,63
+22,W. Mazzantti,Newell S OLD Boys,newell-s-old-boys,delantero,634.9,7.05,8,0.69979,53.5,63
+23,M. Merentiel,Boca Juniors,boca-juniors,delantero,993.7,11.04,14,0.68234,56.6,63
+24,M. Torres,Gimnasia la Plata,gimnasia-la-plata,delantero,1422.7,15.81,18,0.68052,51.3,63
+25,J. Marabel,Sarmiento,sarmiento,delantero,1207.5,13.42,16,0.67881,52.7,63
+26,L. Passerini,Belgrano,belgrano,delantero,762.0,8.47,14,0.67560,52.6,63
+27,J. Ferreira,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,delantero,483.4,5.37,13,0.66145,54.5,63
+28,J. Freitas,River Plate,river-plate,delantero,701.8,7.80,13,0.66021,52.7,63
+29,R. Atencio,Independiente Rivadavia,independiente-rivadavia,delantero,742.9,8.25,16,0.64167,39.3,63
+30,I. Morales,Argentinos Juniors,argentinos-juniors,delantero,942.6,10.47,14,0.63195,53.0,63
+31,M. Estigarribia,Union,union,delantero,1365.8,15.18,17,0.61988,49.0,63
+32,N. Fernández,Belgrano,belgrano,delantero,985.1,10.95,19,0.61400,46.1,63
+33,W. Bou,Lanus,lanus,delantero,604.6,6.72,11,0.61063,35.8,63
+34,D. Zalazar,Banfield,banfield,delantero,761.9,8.47,12,0.60527,44.8,63
+35,L. Díaz,Atletico Tucuman,atletico-tucuman,delantero,1136.4,12.63,14,0.60195,49.9,63
+36,J. Arias,Aldosivi,aldosivi,delantero,747.5,8.31,11,0.58208,53.2,63
+37,M. Pellegrini,Velez Sarsfield,velez-sarsfield,delantero,780.3,8.67,12,0.58015,51.2,63
+38,G. Carrillo,Estudiantes,estudiantes,delantero,1008.0,11.20,12,0.57611,51.7,63
+39,A. Martínez,Racing Club,racing-club,delantero,1421.9,15.80,16,0.57574,45.8,63
+40,R. Martínez,Talleres de Cordoba,talleres-de-cordoba,delantero,1336.9,14.85,17,0.56065,47.4,63
+41,N. Cordero,Aldosivi,aldosivi,delantero,866.9,9.63,12,0.54985,42.8,63
+42,E. Naya,Central Cordoba SDE,central-cordoba-sde,delantero,745.6,8.29,12,0.53010,40.7,63
+43,M. Cóccaro,Newell S OLD Boys,newell-s-old-boys,delantero,610.1,6.78,10,0.51512,49.4,63
+44,F. Jara,Instituto,instituto,delantero,756.1,8.40,11,0.51136,46.4,63
+45,G. Lencina,Platense,platense,delantero,467.1,5.19,8,0.50826,47.6,63
+46,A. Alonso,Deportivo Riestra,deportivo-riestra,delantero,1268.5,14.09,16,0.50335,50.9,63
+47,N. Retamar,Platense,platense,delantero,581.0,6.46,12,0.49753,47.9,63
+48,L. Gutierrez,Belgrano,belgrano,delantero,495.9,5.51,14,0.48412,43.4,63
+49,Á. Arce,Independiente Rivadavia,independiente-rivadavia,delantero,518.6,5.76,10,0.48030,40.9,63
+50,F. Bruera,Barracas Central,barracas-central,delantero,1010.1,11.22,15,0.47469,39.0,63
+51,Y. Valois,Lanus,lanus,delantero,425.9,4.73,9,0.45809,45.2,63
+52,M. Fonseca,Instituto,instituto,delantero,591.8,6.58,13,0.45251,39.0,63
+53,C. Abeldaño,Atletico Tucuman,atletico-tucuman,delantero,606.2,6.74,9,0.45210,42.1,63
+54,N. Benegas,Deportivo Riestra,deportivo-riestra,delantero,503.8,5.60,11,0.43521,48.2,63
+55,M. Bajamich,Estudiantes RIO Cuarto,estudiantes-rio-cuarto,delantero,855.8,9.51,15,0.42224,35.2,63
+56,S. Solari,Racing Club,racing-club,delantero,1200.2,13.34,17,0.42058,38.6,63
+57,S. Rodríguez,Gimnasia Mendoza,gimnasia-mendoza,delantero,616.1,6.85,11,0.41924,37.1,63
+58,S. Montiel,Independiente,independiente,delantero,721.8,8.02,12,0.34297,46.7,63
+59,G. Morales,Barracas Central,barracas-central,delantero,597.5,6.64,11,0.33830,28.6,63
+60,J. Candia,Barracas Central,barracas-central,delantero,785.7,8.73,14,0.33373,32.3,63
+61,V. Simoni,Gimnasia Mendoza,gimnasia-mendoza,delantero,627.7,6.97,14,0.30487,32.6,63
+62,A. Díaz,Deportivo Riestra,deportivo-riestra,delantero,635.5,7.06,10,0.27805,36.8,63
+63,T. Andrada,Velez Sarsfield,velez-sarsfield,delantero,1525.1,16.95,16,0.21204,23.5,63

@@ -32,42 +32,46 @@ def test_extension_from_content_type_prefers_png() -> None:
 def test_persist_writes_png_named_with_slugify_team(tmp_path: Path) -> None:
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="CA Gimnasia y Esgrima de Mendoza",
         image_bytes=_PNG,
         content_type="image/png",
     )
     assert status == "written"
     slug = slugify_team("CA Gimnasia y Esgrima de Mendoza")
-    path = crest_file(tmp_path, slug, ext="png")
+    path = crest_file(tmp_path, slug, ext="png", year=2026)
     assert path.is_file()
     assert path.read_bytes() == _PNG
-    assert path.parent == crests_dir(tmp_path)
+    assert path.parent == crests_dir(tmp_path, 2026)
 
 
 def test_persist_uses_jpeg_extension(tmp_path: Path) -> None:
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_JPEG,
         content_type="image/jpeg",
     )
     assert status == "written"
-    path = crest_file(tmp_path, "banfield", ext="jpg")
+    path = crest_file(tmp_path, "banfield", ext="jpg", year=2026)
     assert path.is_file()
-    assert not crest_file(tmp_path, "banfield", ext="png").exists()
+    assert not crest_file(tmp_path, "banfield", ext="png", year=2026).exists()
 
 
 def test_persist_skips_when_file_exists_without_refresh(tmp_path: Path) -> None:
     persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_PNG,
         content_type="image/png",
     )
-    path = crest_file(tmp_path, "banfield", ext="png")
+    path = crest_file(tmp_path, "banfield", ext="png", year=2026)
     before = path.read_bytes()
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_PNG + b"CHANGED",
         content_type="image/png",
@@ -80,6 +84,7 @@ def test_persist_skips_when_file_exists_without_refresh(tmp_path: Path) -> None:
 def test_persist_overwrites_on_refresh(tmp_path: Path) -> None:
     persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_PNG,
         content_type="image/png",
@@ -87,21 +92,23 @@ def test_persist_overwrites_on_refresh(tmp_path: Path) -> None:
     updated = _PNG + b"NEW"
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=updated,
         content_type="image/png",
         refresh=True,
     )
     assert status == "written"
-    assert crest_file(tmp_path, "banfield", ext="png").read_bytes() == updated
+    assert crest_file(tmp_path, "banfield", ext="png", year=2026).read_bytes() == updated
 
 
 def test_persist_skips_when_other_extension_already_written(tmp_path: Path) -> None:
-    existing = crest_file(tmp_path, "banfield", ext="webp")
+    existing = crest_file(tmp_path, "banfield", ext="webp", year=2026)
     existing.parent.mkdir(parents=True, exist_ok=True)
     existing.write_bytes(_WEBP)
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_PNG,
         content_type="image/png",
@@ -109,13 +116,14 @@ def test_persist_skips_when_other_extension_already_written(tmp_path: Path) -> N
     )
     assert status == "skipped"
     assert existing.read_bytes() == _WEBP
-    assert not crest_file(tmp_path, "banfield", ext="png").exists()
+    assert not crest_file(tmp_path, "banfield", ext="png", year=2026).exists()
 
 
 def test_persist_disambiguates_slug_collision(tmp_path: Path) -> None:
     registry = TeamSlugRegistry()
     first = persist_crest(
         tmp_path,
+        year=2026,
         display_name="San Martín",
         image_bytes=_PNG,
         content_type="image/png",
@@ -124,6 +132,7 @@ def test_persist_disambiguates_slug_collision(tmp_path: Path) -> None:
     )
     second = persist_crest(
         tmp_path,
+        year=2026,
         display_name="San Martin",
         image_bytes=_JPEG,
         content_type="image/jpeg",
@@ -132,27 +141,28 @@ def test_persist_disambiguates_slug_collision(tmp_path: Path) -> None:
     )
     assert first == "written"
     assert second == "written"
-    assert crest_file(tmp_path, "san-martin", ext="png").is_file()
-    assert crest_file(tmp_path, "san-martin-id-b", ext="jpg").is_file()
+    assert crest_file(tmp_path, "san-martin", ext="png", year=2026).is_file()
+    assert crest_file(tmp_path, "san-martin-id-b", ext="jpg", year=2026).is_file()
 
 
 def test_persist_failed_empty_bytes_creates_nothing(tmp_path: Path) -> None:
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=b"",
         content_type="image/png",
     )
     assert status == "failed"
-    assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+    assert not crests_dir(tmp_path, 2026).exists() or not any(crests_dir(tmp_path, 2026).iterdir())
 
 
 def test_promote_prefixed_crest_renames_official_name_file(tmp_path: Path) -> None:
-    legacy = crest_file(tmp_path, "ca-rosario-central", ext="png")
+    legacy = crest_file(tmp_path, "ca-rosario-central", ext="png", year=2026)
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_PNG)
-    promoted = promote_prefixed_crest(tmp_path, "rosario-central")
-    canonical = crest_file(tmp_path, "rosario-central", ext="png")
+    promoted = promote_prefixed_crest(tmp_path, "rosario-central", year=2026)
+    canonical = crest_file(tmp_path, "rosario-central", ext="png", year=2026)
     assert promoted == canonical
     assert canonical.is_file()
     assert canonical.read_bytes() == _PNG
@@ -160,18 +170,19 @@ def test_promote_prefixed_crest_renames_official_name_file(tmp_path: Path) -> No
 
 
 def test_persist_promotes_prefixed_then_skips_without_refresh(tmp_path: Path) -> None:
-    legacy = crest_file(tmp_path, "ca-aldosivi", ext="png")
+    legacy = crest_file(tmp_path, "ca-aldosivi", ext="png", year=2026)
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_PNG)
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Aldosivi",
         image_bytes=_PNG + b"NEW",
         content_type="image/png",
         refresh=False,
     )
     assert status == "skipped"
-    assert crest_file(tmp_path, "aldosivi", ext="png").read_bytes() == _PNG
+    assert crest_file(tmp_path, "aldosivi", ext="png", year=2026).read_bytes() == _PNG
     assert not legacy.exists()
 
 
@@ -182,16 +193,17 @@ def test_persist_rejects_placeholder_bytes(tmp_path: Path, monkeypatch) -> None:
     )
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=_PNG,
         content_type="image/png",
     )
     assert status == "failed"
-    assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+    assert not crests_dir(tmp_path, 2026).exists() or not any(crests_dir(tmp_path, 2026).iterdir())
 
 
 def test_persist_overwrites_existing_placeholder(tmp_path: Path, monkeypatch) -> None:
-    path = crest_file(tmp_path, "banfield", ext="png")
+    path = crest_file(tmp_path, "banfield", ext="png", year=2026)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"PLACEHOLDER")
     monkeypatch.setattr(
@@ -205,6 +217,7 @@ def test_persist_overwrites_existing_placeholder(tmp_path: Path, monkeypatch) ->
     updated = _PNG + b"REAL"
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=updated,
         content_type="image/png",
@@ -234,10 +247,11 @@ def test_persist_rejects_low_res_png(tmp_path: Path) -> None:
 
     status = persist_crest(
         tmp_path,
+        year=2026,
         display_name="Banfield",
         image_bytes=png(20, 20),
         content_type="image/png",
     )
     assert status == "failed"
-    assert not crests_dir(tmp_path).exists() or not any(crests_dir(tmp_path).iterdir())
+    assert not crests_dir(tmp_path, 2026).exists() or not any(crests_dir(tmp_path, 2026).iterdir())
 

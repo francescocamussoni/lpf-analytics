@@ -106,9 +106,10 @@ def _page() -> FakePage:
 def test_capture_two_seasons_club_only_in_2025(tmp_path: Path) -> None:
     result = capture_crests_from_page(_page(), tmp_path)
     assert result.years_visited == [2026, 2025]
-    assert result.written == 2
-    assert crest_file(tmp_path, "alpha-fc", ext="png").is_file()
-    assert crest_file(tmp_path, "beta-fc", ext="png").is_file()
+    assert result.written == 3
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2026).is_file()
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2025).is_file()
+    assert crest_file(tmp_path, "beta-fc", ext="png", year=2025).is_file()
     assert not players_file(tmp_path, 2026).exists()
     assert not players_file(tmp_path, 2025).exists()
     events = tmp_path / "events"
@@ -119,22 +120,23 @@ def test_capture_two_seasons_club_only_in_2025(tmp_path: Path) -> None:
 def test_second_run_skips_existing_crest(tmp_path: Path) -> None:
     persist_crest(
         tmp_path,
+        year=2026,
         display_name="Alpha FC",
         image_bytes=_PNG,
         content_type="image/png",
     )
-    before = crest_file(tmp_path, "alpha-fc", ext="png").read_bytes()
+    before = crest_file(tmp_path, "alpha-fc", ext="png", year=2026).read_bytes()
     result = capture_crests_from_page(_page(), tmp_path)
     assert result.skipped >= 1
-    assert crest_file(tmp_path, "alpha-fc", ext="png").read_bytes() == before
-    assert crest_file(tmp_path, "beta-fc", ext="png").is_file()
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2026).read_bytes() == before
+    assert crest_file(tmp_path, "beta-fc", ext="png", year=2025).is_file()
 
 
 def test_year_filter_does_not_see_2025_only_club(tmp_path: Path) -> None:
     result = capture_crests_from_page(_page(), tmp_path, year_filter=2026)
     assert result.years_visited == [2026]
-    assert crest_file(tmp_path, "alpha-fc", ext="png").is_file()
-    assert not crest_file(tmp_path, "beta-fc", ext="png").exists()
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2026).is_file()
+    assert not crest_file(tmp_path, "beta-fc", ext="png", year=2026).exists()
 
 
 def test_local_squads_roster_covers_clubs_missing_from_html(tmp_path: Path) -> None:
@@ -160,8 +162,8 @@ def test_local_squads_roster_covers_clubs_missing_from_html(tmp_path: Path) -> N
     )
     result = capture_crests_from_page(_page(), tmp_path, year_filter=2026)
     assert result.written == 2
-    assert crest_file(tmp_path, "alpha-fc", ext="png").is_file()
-    assert crest_file(tmp_path, "gamma-fc", ext="png").is_file()
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2026).is_file()
+    assert crest_file(tmp_path, "gamma-fc", ext="png", year=2026).is_file()
 
 
 def test_squads_fetch_uses_html_widget_url(tmp_path: Path) -> None:
@@ -193,17 +195,18 @@ def test_squads_fetch_uses_html_widget_url(tmp_path: Path) -> None:
     )
     result = capture_crests_from_page(page, tmp_path, year_filter=2026)
     assert result.written == 1
-    assert crest_file(tmp_path, "alpha-fc", ext="png").read_bytes() == _PNG
+    assert crest_file(tmp_path, "alpha-fc", ext="png", year=2026).read_bytes() == _PNG
 
 
 def test_existing_placeholder_is_refetched(tmp_path: Path, monkeypatch) -> None:
     persist_crest(
         tmp_path,
+        year=2026,
         display_name="Alpha FC",
         image_bytes=_PNG,
         content_type="image/png",
     )
-    path = crest_file(tmp_path, "alpha-fc", ext="png")
+    path = crest_file(tmp_path, "alpha-fc", ext="png", year=2026)
 
     def _is_placeholder(existing: Path) -> bool:
         return existing == path

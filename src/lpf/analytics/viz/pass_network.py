@@ -357,7 +357,7 @@ def _draw_network(built: _BuiltNetwork) -> Figure:
     _compose_sidelines(ax_pitch, built)
     _compose_header(ax_head, built)
     _compose_footer(ax_foot, built, drawn_edges)
-    draw_crest(ax_head, slug=built.equipo, x=0.05, y=0.45, zoom=0.4)
+    draw_crest(ax_head, slug=built.equipo, x=0.05, y=0.45, zoom=0.4, anio=built.anio)
     return fig
 
 
@@ -406,7 +406,7 @@ def _compose_sidelines(ax_pitch: Any, built: _BuiltNetwork) -> None:
     away_name = display_name_from_slug(built.away_slug)
     ax_pitch.text(
         -7.5,
-        40,
+        34,
         away_name,
         rotation=90,
         ha="center",
@@ -416,8 +416,8 @@ def _compose_sidelines(ax_pitch: Any, built: _BuiltNetwork) -> None:
         fontfamily=FONT_FAMILY,
     )
     ax_pitch.text(
-        127.5,
-        40,
+        112.5,
+        34,
         home_name,
         rotation=270,
         ha="center",
@@ -508,14 +508,15 @@ def _draw_network_nodes(
 
 
 def _label_network_nodes(ax: Any, nodes: list[PassNode], venue: str) -> None:
+    GAP = 3.2
     for node in nodes:
         if venue == "away":
-            x_plot = node.x_plot + 7.2
+            x_plot = node.x_plot + GAP
         else:
-            x_plot = node.x_plot - 7.2
+            x_plot = node.x_plot - GAP
         ax.text(
             x_plot,
-            node.y_plot + 7.2,
+            node.y_plot + GAP,
             node.name,
             ha="center",
             va="bottom",

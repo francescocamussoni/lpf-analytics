@@ -12,7 +12,7 @@ Analyzers and the viz stack are imported inside each function so that
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from lpf.analytics.config import configure
 from lpf.analytics.models.plus_minus import PlusMinusModel
@@ -90,9 +90,11 @@ def analyze_shots(
     ----------
     equipo : str
         Team slug (e.g. ``"boca-juniors"``).
+    anio : int | None, optional
+        Calendar year. Required when ``torneo`` is set.
     torneo : str | None, optional
-        Season slug. If ``None`` and ``partido`` is also ``None``, aggregates all
-        tournaments.
+        ``apertura`` or ``clausura``. If ``None`` and ``partido`` is also ``None``,
+        aggregates every phase.
     partido : str | None, optional
         Match ID (``source_match_id``). Scopes analysis to a single match.
     jugador : str | None, optional
@@ -171,8 +173,10 @@ def analyze_passes(
         Team slug (e.g. ``"boca-juniors"``).
     partido : str | None
         Match ID (``source_match_id``). Required — pass stats are single-match only.
+    anio : int | None, optional
+        Calendar year. Required when ``torneo`` is set.
     torneo : str | None, optional
-        Season slug for match disambiguation.
+        ``apertura`` or ``clausura``, for match disambiguation.
     jugador : str | None, optional
         Opta ``player_id`` or ``matchName`` / apellido. Filters to that player's
         passes in the selected match.
@@ -245,8 +249,10 @@ def analyze_pass_network(
         Team slug (e.g. ``"boca-juniors"``).
     partidos : list[str]
         One or more match IDs (``source_match_id`` values).
+    anio : int | None, optional
+        Calendar year. Required when ``torneo`` is set.
     torneo : str | None, optional
-        Season slug for match resolution and disambiguation.
+        ``apertura`` or ``clausura``, for match resolution.
 
     Returns
     -------
@@ -317,8 +323,10 @@ def analyze_pass_heatmap(
     ----------
     equipo : str
         Team slug (e.g. ``"boca-juniors"``).
+    anio : int | None, optional
+        Calendar year. Required when ``torneo`` is set.
     torneo : str | None, optional
-        Season slug. Aggregates all matches in the tournament.
+        ``apertura`` or ``clausura``. Aggregates that phase.
     partido : str | None, optional
         Match ID (``source_match_id``). Scopes the heat map to a single match.
 
@@ -428,7 +436,8 @@ def fit_plus_minus(
     Parameters
     ----------
     torneo : str or None, optional
-        Season slug. ``None`` uses every complete match in the data root.
+        Does not select a year or a phase. ``None``, ``apertura`` and ``clausura``
+        all fit every complete match in the data root.
     random_state : int, optional
         Accepted for a stable signature. It does not change ``lambda``.
         Default ``42``.
@@ -515,7 +524,9 @@ def analyze_radar(
     Parameters
     ----------
     torneo : str
-        Season slug (e.g. ``"liga-profesional-argentina-2026"``).
+        ``apertura`` or ``clausura``.
+    anio : int
+        Calendar year of that phase.
     equipo : str | None, optional
         Unused for stats. Accepted so CLI selectors stay aligned; metrics
         include every team in the tournament.
@@ -567,7 +578,9 @@ def analyze_radar_player(
     equipo : str
         Club slug. Minutes and actions are restricted to this club.
     torneo : str
-        Season slug.
+        ``apertura`` or ``clausura``.
+    anio : int
+        Calendar year of that phase.
     jugador : str
         Opta ``player_id`` or ``matchName`` / apellido.
     xg_model : BaseEstimator | None, optional
@@ -704,11 +717,13 @@ def plot_pass_heatmap(
     bins_x: int = 6,
     bins_y: int = 5,
     jugadores: bool = False,
+    punto: Literal["salida", "recepcion"] = "salida",
 ) -> PassHeatmapResultDict:
-    """Draw a club's open-play pass-origin heatmap (fixture or tournament).
+    """Draw a club's open-play pass heatmap (fixture or tournament).
 
-    Cruce when ``rival`` is set; the club's matches in the tournament when it
-    is omitted. ``fecha`` only narrows the cruce. ``jugadores`` adds a side
+    ``punto`` is ``salida`` (origin) or ``recepcion`` (destination). Cruce
+    when ``rival`` is set; the club's matches in the tournament when it is
+    omitted. ``fecha`` only narrows the cruce. ``jugadores`` adds a side
     barplot of the top passers. There is no ``partido`` or ``jugador``
     argument. Does not write files.
     """
@@ -724,6 +739,7 @@ def plot_pass_heatmap(
         bins_y=bins_y,
         kind="passes",
         jugadores=jugadores,
+        punto=punto,
     )
 
 
@@ -737,11 +753,12 @@ def plot_danger_pass_heatmap(
     bins_x: int = 6,
     bins_y: int = 5,
     jugadores: bool = False,
+    punto: Literal["salida", "recepcion"] = "salida",
 ) -> PassHeatmapResultDict:
-    """Draw a club's danger-pass origin heatmap (fixture or tournament).
+    """Draw a club's danger-pass heatmap (fixture or tournament).
 
-    Same selectors as ``plot_pass_heatmap``. ``jugadores`` adds a side barplot.
-    Does not write files.
+    Same selectors as ``plot_pass_heatmap``, including ``punto``.
+    ``jugadores`` adds a side barplot. Does not write files.
     """
     from lpf.analytics.viz.pass_heatmap import PassHeatmap
 
@@ -755,6 +772,7 @@ def plot_danger_pass_heatmap(
         bins_y=bins_y,
         kind="danger_passes",
         jugadores=jugadores,
+        punto=punto,
     )
 
 

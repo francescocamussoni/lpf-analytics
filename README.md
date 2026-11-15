@@ -40,8 +40,8 @@ La raíz de datos se resuelve en este orden: `--data-dir` (o `lpf.configure`) �
 # Opcional: fijar la raíz para ambos dominios
 $env:LPF_DATA_ROOT = ".\data"
 
-# Recolectar perspectivas de un club
-lpf scrape events --torneo liga-profesional-argentina-2026 --equipo rosario-central --workers 1
+# Recolectar perspectivas de un club en una fase
+lpf scrape events --anio 2026 --torneo apertura --equipo rosario-central --workers 1
 
 # Opcional: planteles, fechas de nacimiento y escudos (o `lpf scrape full`)
 lpf scrape squads --torneo 2026
@@ -49,7 +49,7 @@ lpf scrape birthdays --torneo 2026 --workers 4
 lpf scrape crests
 
 # Analizar lo recién escrito, sin volver a indicar la ruta
-lpf --json analyze shots --equipo rosario-central --torneo liga-profesional-argentina-2026
+lpf --json analyze shots --equipo rosario-central --anio 2026 --torneo apertura
 ```
 
 Equivalente por API (el análisis no escribe archivos):
@@ -59,12 +59,13 @@ import lpf.analytics
 
 stats = lpf.analytics.analyze_shots(
     equipo="rosario-central",
-    torneo="liga-profesional-argentina-2026",
+    anio=2026,
+    torneo="apertura",
 )
 print(stats["total_shots"], stats["xg_sum"])
 ```
 
-La ingesta de partidos escribe `events/` y `raw/` (`lpf scrape events`). Los planteles
+La ingesta de partidos escribe `events/{año}/{torneo}/…` (`lpf scrape events`). Los planteles
 (`players/`), las fechas de nacimiento en ese JSON (`scrape birthdays`) y los escudos
 (`crests/`) salen de acciones de **apoyo**, no del event-by-event. Un `scrape squads`
 posterior puede pisar las fechas. El análisis lee `players/` para nombres. Ver [docs/storage-layout.md](docs/storage-layout.md).

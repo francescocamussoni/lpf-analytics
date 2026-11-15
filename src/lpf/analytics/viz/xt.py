@@ -26,7 +26,6 @@ from lpf.analytics.viz.style import (
     PITCH_BACKGROUND,
     XT_BINS_X,
     XT_BINS_Y,
-    XT_RATING_BAR,
     XT_SURFACE_GREEN,
     XT_ZERO,
     format_heatmap_grid,
@@ -140,6 +139,10 @@ def plot_xt_surface(
     }
 
 
+def _credit_label(credit: str) -> str:
+    return "xT neto" if credit == "net" else "xT sumado"
+
+
 def plot_xt_bars(
     surface: ThreatSurface,
     *,
@@ -153,9 +156,8 @@ def plot_xt_bars(
     fecha: str | None = None,
 ) -> XTBarsResultDict:
     """Draw one bar per rating row. Does not refit and does not write a PNG."""
-    from matplotlib import pyplot as plt
-
     from lpf.analytics.analysis.xt_rating import analyze_xt_rating
+    from lpf.analytics.viz.hbar import club_bar_color, draw_ranked_bars, season_header
 
     table = analyze_xt_rating(
         surface,
@@ -169,53 +171,27 @@ def plot_xt_bars(
         fecha=fecha,
     )
     rows = table["rows"]
-    fig, ax = plt.subplots(figsize=(10, max(3.5, 0.45 * max(len(rows), 1))))
-    fig.set_facecolor(PITCH_BACKGROUND)
-    ax.set_facecolor(PITCH_BACKGROUND)
-    positions = list(range(len(rows)))
-    ax.barh(
-        positions,
-        [row["rating"] for row in rows],
-        color=XT_RATING_BAR,
+    footer = f"más de 400 minutos  ·  {table['n_players']} jugadores"
+    figure = draw_ranked_bars(
+        rows,
+        values=[row["rating"] for row in rows],
+        names=[row["jugador_name"] for row in rows],
+        published=[row["rating_published"] for row in rows],
+        xlabel="Amenaza por 90, ajustada por posesión",
+        footer=footer,
+        header=season_header(
+            anio=anio,
+            torneo=torneo,
+            equipo=equipo,
+            detail=_credit_label(credit),
+        ),
+        bar_color=club_bar_color(equipo),
+        label_gid="xt-bar",
     )
-    ax.set_yticks(positions, [row["jugador_name"] for row in rows])
-    ax.set_xlabel("Amenaza por 90, ajustada por posesión", color=XT_ZERO, fontfamily=FONT_FAMILY)
-    ax.tick_params(colors=XT_ZERO)
-    for spine in ax.spines.values():
-        spine.set_color(XT_ZERO)
-    labels: list[str] = []
-    for index, row in enumerate(rows):
-        label = ax.text(
-            row["rating"],
-            index,
-            row["rating_published"],
-            va="center",
-            ha="left",
-            color=XT_ZERO,
-            fontsize=9,
-            fontfamily=FONT_FAMILY,
-        )
-        label.set_gid("xt-bar")
-        labels.append(row["rating_published"])
-    scope = f"{torneo}  ·  {equipo}" if equipo else torneo
-    footer = (
-        f"{scope}  ·  amenaza ajustada por posesión por 90"
-        f"  ·  más de 400 minutos  ·  {table['n_players']} jugadores"
-    )
-    fig.text(
-        0.5,
-        0.01,
-        footer,
-        ha="center",
-        color=XT_ZERO,
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
     return {
-        "figure": fig,
+        "figure": figure,
         "torneo": torneo,
         "n_players": table["n_players"],
         "footer": footer,
-        "labels": labels,
+        "labels": [row["rating_published"] for row in rows],
     }

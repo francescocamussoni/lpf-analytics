@@ -17,7 +17,8 @@ import pytest
 from lpf.cli.app import main
 
 _ENV_VAR = "LPF_DATA_ROOT"
-_REAL_TORNEO = "liga-profesional-argentina-2026"
+_REAL_ANIO = "2026"
+_REAL_TORNEO = "apertura"
 
 
 def _seed(root: Path, fixture_data_root: Path) -> Path:
@@ -166,7 +167,7 @@ def test_scenario_4_shots_on_real_corpus_without_moving_files(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    rosario = real_data_root / "events" / _REAL_TORNEO / "rosario-central"
+    rosario = real_data_root / "events" / _REAL_ANIO / _REAL_TORNEO / "rosario-central"
     if not rosario.is_dir():
         pytest.skip("rosario-central not in configured data root")
     monkeypatch.setenv(_ENV_VAR, str(real_data_root))
@@ -179,6 +180,8 @@ def test_scenario_4_shots_on_real_corpus_without_moving_files(
             "shots",
             "--equipo",
             "rosario-central",
+            "--anio",
+            _REAL_ANIO,
             "--torneo",
             _REAL_TORNEO,
         ],

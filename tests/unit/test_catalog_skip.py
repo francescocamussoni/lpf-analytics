@@ -133,8 +133,9 @@ def test_not_skippable_when_perspective_row_missing_files(catalog, settings) -> 
     _seed_complete_perspective(catalog, settings, payload)
 
     events_path = (
-        settings.events_dir
+        settings.data_dir
         / "2025"
+        / "events"
         / "apertura"
         / TEAM
         / RIVAL

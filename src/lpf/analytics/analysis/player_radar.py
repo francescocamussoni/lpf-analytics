@@ -269,6 +269,7 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
         )
         cuts = self._annotate_locations(lines)
         return self._stats_for_target(
+            anio=anio,
             equipo=equipo,
             torneo=torneo,
             jugador_id=jugador_id,
@@ -330,6 +331,7 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
             try:
                 rows.append(
                     self._stats_for_target(
+                        anio=anio,
                         equipo=slug,
                         torneo=torneo,
                         jugador_id=jugador_id,
@@ -381,6 +383,7 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
     def _stats_for_target(
         self,
         *,
+        anio: int,
         equipo: str,
         torneo: str,
         jugador_id: str,
@@ -429,6 +432,7 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
         cohort_size = len(eligible)
         return PlayerRadarStatsDict(
             scope="player-tournament",
+            anio=anio,
             torneo=torneo,
             equipo=equipo,
             jugador_id=jugador_id,

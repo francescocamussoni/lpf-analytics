@@ -11,6 +11,7 @@ siendo **solo estadísticas** (total + pico KDE) por torneo y/o id de partido,
 result = lpf.analytics.plot_pass_heatmap(
     equipo: str,
     *,
+    anio: int,
     torneo: str,
     rival: str | None = None,
     fecha: str | None = None,
@@ -25,8 +26,8 @@ No hay `--partido` ni `--jugador`.
 
 ## Alcance
 
-- **Cruce**: `torneo` + `equipo` + `rival` + `fecha` (`YYYY-MM-DD`) → un partido.
-- **Torneo**: solo `torneo` + `equipo`.
+- **Cruce**: `anio` + `torneo` (`apertura` o `clausura`) + `equipo` + `rival`. `fecha` es la jornada (`fecha-12`, `octavos`, …) y hace falta si hay más de una jornada regular.
+- **Fase**: `anio` + `torneo` + `equipo`, sin rival.
 - Uno de `rival`/`fecha` sin el otro → `ValueError`.
 
 `scope`: `"club-match"` o `"club-tournament"`. `kind`: `"passes"`.

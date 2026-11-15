@@ -65,7 +65,7 @@ lpf scrape events [--anio AÑO] [--torneo apertura|clausura] [--equipo SLUG] [--
 
 | Opción | Default | Descripción |
 |--------|---------|-------------|
-| `--workers` | `2` | Capturas en paralelo (1–18) |
+| `--workers` | `2` | Capturas en paralelo (1–12) |
 | `--delay` | `2.0` | Segundos mínimos entre aperturas de ficha |
 | `--match-url` | — | Un solo partido por URL de ficha pública |
 
@@ -94,7 +94,7 @@ lpf scrape status [--torneo SLUG] [--equipo SLUG]
 
 Ingesta de **apoyo** (no event-by-event): abre Player Stats de Liga Profesional, recorre el
 desplegable Season y captura el feed `soccerdata/squads`. Escribe
-`players/players_{año}.json` (JSONP que ya consume el análisis). No escribe `crests/` ni
+`{año}/players/players_{año}.json` (JSONP que ya consume el análisis). No escribe `crests/` ni
 `events/`.
 
 ```powershell
@@ -114,8 +114,8 @@ Progreso stderr: `FETCH` / `OK` / `FAIL squads {año}`.
 ### `crests`
 
 Ingesta de **apoyo**: mismas Season, imágenes de club tamaño medio (no fotos de jugador, no
-screenshot de página). Escribe `crests/{slug}.{ext}` con el **mismo slug** que
-`events/{año}/{torneo}/{slug}/` (`contestantClubName`, no `CA …`). No escribe `players/` ni `events/`.
+screenshot de página). Escribe `{año}/crests/{slug}.{ext}` con el **mismo slug** que
+`{año}/events/{torneo}/{slug}/` (`contestantClubName`, no `CA …`). No escribe `players/` ni `events/`.
 
 ```powershell
 lpf scrape crests [--torneo SLUG_O_AÑO] [--delay SEG] [--refresh]
@@ -133,7 +133,7 @@ Progreso stderr: `FETCH` / `SKIP` / `OK` / `FAIL crest {slug}`.
 
 Ingesta de **apoyo** (tercer paso; no event-by-event): abre la pestaña Teams de cada Season,
 recorre las fichas de club e intercepta el feed `soccerdata/squads` **de club** (el que trae
-`dateOfBirth`). Enriquece in-place `players/players_{año}.json` que ya escribió `scrape squads`.
+`dateOfBirth`). Enriquece in-place `{año}/players/players_{año}.json` que ya escribió `scrape squads`.
 No crea planteles nuevos, no escribe `age`, no inventa fechas, no toca `events/`.
 
 El flujo operativo es **tres pasos**: `scrape events` (eventos) → `scrape squads` (plantel) →
@@ -149,7 +149,7 @@ lpf scrape birthdays [--torneo SLUG_O_AÑO] [--equipo SLUG] [--workers N] [--del
 |--------|---------|-------------|
 | `--torneo` | todas las Season del desplegable | Igual que `squads` |
 | `--equipo` | todos los clubes del listado Teams | Slug de carpeta de eventos; repetible |
-| `--workers` | `2` (tope efectivo 4) | Paralelismo de fichas de club |
+| `--workers` | `2` (tope efectivo 12) | Paralelismo de fichas de club |
 | `--delay` | `2.0` | Pausa mínima entre arranques de ficha; también entre temporadas |
 
 `--torneo` sin un año de cuatro dígitos sale **2**. Sin `players_{año}.json` esa edición FALLA
@@ -168,7 +168,7 @@ lpf scrape full [--anio AÑO] [--torneo apertura|clausura] [--equipo SLUG] [--wo
 ```
 
 `--equipo` solo aplica a `events` y `birthdays`. `squads` y `crests` siguen siendo de toda la
-liga. `--workers` aplica a partidos y a fichas de club (tope efectivo 4 en birthdays).
+liga. `--workers` aplica a partidos y a fichas de club (tope efectivo 12 en ambos).
 `--refresh` solo a crests. No hay `--match-url`.
 
 Con `--json`: un envelope `command: "scrape full"`, `result.stopped_at` (paso que cortó, o
@@ -186,8 +186,8 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 | `shot-map` | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `--anio`, `--torneo` y `--equipo`. XOR: `--rival` (`--fecha` si el cruce de fase regular no es único), o `--jugador`. `--output` opcional (PNG) |
 | `pass-map` | `plot_pass_map_player` | `--anio --torneo --equipo --rival --jugador` obligatorios. `--fecha` si hay más de una jornada regular. Sin `--partido`. `--output` opcional (PNG) |
 | `pass-network` | `plot_pass_network` | `--anio --torneo --equipo --rival` obligatorios. `--fecha` si hay más de una jornada regular. `--umbral` opcional (default 1; no es selector de partido). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
-| `pass-heatmap` | `plot_pass_heatmap` | `--anio --torneo --equipo` obligatorios. `--rival` (y `--fecha` si el cruce regular no es único) o ninguno (torneo). `--bins-x` / `--bins-y` opcionales (default 6 y 5). `--jugadores` opcional (barplot). Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
-| `danger-pass-heatmap` | `plot_danger_pass_heatmap` | Mismos flags que `pass-heatmap` |
+| `pass-heatmap` | `plot_pass_heatmap` | `--anio --torneo --equipo` obligatorios. `--rival` (y `--fecha` si el cruce regular no es único) o ninguno (torneo). `--bins-x` / `--bins-y` opcionales (default 6 y 5). `--jugadores` opcional (barplot). `--punto` `salida` (default) o `recepcion`. Sin `--partido` ni `--jugador`. `--output` opcional (PNG) |
+| `danger-pass-heatmap` | `plot_danger_pass_heatmap` | Mismos flags que `pass-heatmap`, incluido `--punto` |
 | `passes` | `analyze_passes` | `--equipo` y `--partido` obligatorios; `--anio` / `--torneo` / `--jugador` opcionales |
 | `network` | `analyze_pass_network` | Stats únicamente (no dibuja). `--equipo` y `--partido` (repetible); `--anio` / `--torneo` opcionales |
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--anio` / `--torneo` y/o `--partido` |

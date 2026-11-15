@@ -81,5 +81,6 @@ def test_persist_squads_does_not_write_raw(tmp_path: Path):
     payload = {"squad": [{"contestantId": "abc", "person": [{"id": "1", "type": "player"}]}]}
     status = persist_squads_year(tmp_path, 2025, payload)
     assert status == "written"
-    assert (tmp_path / "players" / "players_2025.json").is_file()
+    assert players_file(tmp_path, 2025).is_file()
+    assert not (tmp_path / "players" / "players_2025.json").exists()
     assert not (tmp_path / "raw").exists()

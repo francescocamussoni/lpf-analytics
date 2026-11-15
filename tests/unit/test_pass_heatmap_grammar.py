@@ -129,6 +129,39 @@ def test_heatmap_player_bars_use_drawn_origins() -> None:
         _close(danger)
 
 
+def test_recepcion_drops_pass_without_destination() -> None:
+    salida = lpf.analytics.plot_pass_heatmap(
+        "home-fc",
+        anio=2026,
+        torneo="apertura",
+        rival="away-fc",
+        punto="salida",
+    )
+    recepcion = lpf.analytics.plot_pass_heatmap(
+        "home-fc",
+        anio=2026,
+        torneo="apertura",
+        rival="away-fc",
+        punto="recepcion",
+    )
+    try:
+        assert salida["total_passes"] == recepcion["total_passes"] + 1
+        assert recepcion["sin_ubicacion"] >= 1
+        assert "Salida" in _figure_text(salida["figure"])
+        assert "Recepción" in _figure_text(recepcion["figure"])
+        with pytest.raises(ValueError, match="punto"):
+            lpf.analytics.plot_pass_heatmap(
+                "home-fc",
+                anio=2026,
+                torneo="apertura",
+                rival="away-fc",
+                punto="medio",  # type: ignore[arg-type]
+            )
+    finally:
+        _close(salida)
+        _close(recepcion)
+
+
 def test_heatmap_cells_not_home_away_fill() -> None:
     result = lpf.analytics.plot_pass_heatmap(
         "home-fc",

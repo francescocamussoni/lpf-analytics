@@ -101,23 +101,23 @@ class TestCanonicalPathConstruction:
 
     def test_players_file_int_year(self, tmp_path: Path) -> None:
         p = players_file(tmp_path, 2026)
-        assert p == tmp_path / "players" / "players_2026.json"
+        assert p == tmp_path / "2026" / "players" / "players_2026.json"
 
     def test_players_file_str_year(self, tmp_path: Path) -> None:
         p = players_file(tmp_path, "2026")
-        assert p == tmp_path / "players" / "players_2026.json"
+        assert p == tmp_path / "2026" / "players" / "players_2026.json"
 
     def test_crest_file_default_png(self, tmp_path: Path) -> None:
-        p = crest_file(tmp_path, "rosario-central")
-        assert p == tmp_path / "crests" / "rosario-central.png"
+        p = crest_file(tmp_path, "rosario-central", year=2026)
+        assert p == tmp_path / "2026" / "crests" / "rosario-central.png"
 
     def test_crest_file_custom_ext(self, tmp_path: Path) -> None:
-        p = crest_file(tmp_path, "boca-juniors", ext="webp")
-        assert p == tmp_path / "crests" / "boca-juniors.webp"
+        p = crest_file(tmp_path, "boca-juniors", ext="webp", year=2026)
+        assert p == tmp_path / "2026" / "crests" / "boca-juniors.webp"
 
     def test_crest_file_strips_leading_dot(self, tmp_path: Path) -> None:
-        p = crest_file(tmp_path, "banfield", ext=".PNG")
-        assert p == tmp_path / "crests" / "banfield.png"
+        p = crest_file(tmp_path, "banfield", ext=".PNG", year=2026)
+        assert p == tmp_path / "2026" / "crests" / "banfield.png"
 
     def test_different_data_roots_produce_different_paths(self) -> None:
         p1 = events_path(Path("/data1"), _TORNEO, _TEAM, _RIVAL, _FECHA, _MATCH_ID)

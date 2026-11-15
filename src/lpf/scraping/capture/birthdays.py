@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
-from lpf.core.paths import players_file
+from lpf.core.paths import players_file, resolve_players_file
 from lpf.scraping.capture.player_stats import (
     BirthdaysCaptureError,
     SeasonOption,
@@ -84,8 +84,8 @@ class BirthdaysRunResult:
 
 
 def effective_workers(workers: int) -> int:
-    """Clamp requested workers to the match-ingest cap (research R7)."""
-    return max(1, min(4, int(workers)))
+    """Clamp requested workers to the shared scrape cap (1–12)."""
+    return max(1, min(12, int(workers)))
 
 
 def club_refs_from_hrefs(hrefs: list[str]) -> list[ClubRef]:
@@ -283,7 +283,7 @@ def process_birthdays_year(
     """Merge club dates into an existing plantel file for one year."""
     emit = progress or (lambda _msg: None)
     year = option.year
-    if not players_file(data_root, year).is_file():
+    if not resolve_players_file(data_root, year).is_file():
         emit(f"FAIL birthdays {year}: no plantel")
         return BirthdaysYearResult(year=year, status="failed", error="no plantel")
     plantel = load_players_year(data_root, year)
@@ -364,7 +364,7 @@ def capture_birthdays_from_page(
         emit(f"FETCH birthdays {option.year}")
         if abort is not None and abort.is_set():
             break
-        if not players_file(data_root, option.year).is_file():
+        if not resolve_players_file(data_root, option.year).is_file():
             emit(f"FAIL birthdays {option.year}: no plantel")
             year_result = BirthdaysYearResult(
                 year=option.year, status="failed", error="no plantel"

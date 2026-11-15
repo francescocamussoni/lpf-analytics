@@ -43,7 +43,7 @@ def _settings(
     state = _state(ctx)
     return build_settings(
         data_dir=state.get("data_dir"),
-        workers=max(1, min(18, workers)),
+        workers=max(1, min(12, workers)),
         delay=delay,
         verbosity=int(state.get("verbose") or 0),
         quiet=bool(state.get("quiet")),
