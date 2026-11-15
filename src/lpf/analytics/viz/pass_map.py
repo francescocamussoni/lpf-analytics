@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from lpf.analytics.analysis.passes import PassAnalyzer
@@ -17,14 +18,15 @@ from lpf.analytics.viz.chrome import (
     stamp_unlocated,
     summary_from_meta,
 )
+from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pitch import plot_x, plot_y
-from lpf.analytics.viz.shot_map import _new_shot_map_axes
+from lpf.analytics.viz.pitch_card import PitchCard, Sideline, ZoneTarget
+from lpf.analytics.viz.pitch_layout import StandardPitchLayout
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     FOOTER_SIZE,
     LEGEND_SIZE,
     PASS_LEGEND_CATEGORIES,
-    SIDELINE_SIZE,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_fixture_line,
@@ -32,7 +34,6 @@ from lpf.analytics.viz.style import (
     format_passes_total,
     jornada_label,
 )
-from lpf.analytics.viz.crests import draw_crest
 
 
 class PassMap:
@@ -107,7 +108,9 @@ class PassMap:
 
         coverage = summary_from_meta(meta.coverage)
         incomplete = cobertura_incompleta(coverage)
-        figure = _draw_player_passes(
+        home_name = display_name_from_slug(home_slug)
+        away_name = display_name_from_slug(away_slug)
+        data = _PassMapDraw(
             drawn=drawn,
             legend=legend,
             total_passes=sum(legend.values()),
@@ -117,13 +120,22 @@ class PassMap:
             anio=meta.anio,
             equipo=equipo,
             club_venue=venue,
-            home_name=display_name_from_slug(home_slug),
-            away_name=display_name_from_slug(away_slug),
+            home_name=home_name,
+            away_name=away_name,
             fixture_line=format_fixture_line(
                 display_name_from_slug(equipo),
                 display_name_from_slug(rival),
                 jornada_label(meta.jornada),
             ),
+        )
+        figure = (
+            PitchCard(StandardPitchLayout())
+            .side_left(Sideline(away_name))
+            .side_right(Sideline(home_name))
+            .title(PassMapTitle(data))
+            .content(PassMapArrows(data))
+            .foot(PassMapFoot(data))
+            .figure()
         )
         return PassMapResultDict(
             figure=figure,
@@ -146,96 +158,102 @@ def _club_pass_colors(equipo: str) -> dict[str, str]:
     }
 
 
-def _draw_player_passes(
-    *,
-    drawn: list[tuple[float, float, float, float, bool]],
-    legend: dict[str, int],
-    total_passes: int,
-    sin_ubicacion: int,
-    cobertura_incompleta: bool,
-    jugador_name: str,
-    anio: str,
-    equipo: str,
-    club_venue: str,
-    home_name: str,
-    away_name: str,
-    fixture_line: str,
-) -> Any:
-    colors = _club_pass_colors(equipo)
-    fig, ax_head, ax_pitch, ax_foot, pitch = _new_shot_map_axes()
-    _draw_pass_arrows(pitch, ax_pitch, drawn, colors=colors)
+@dataclass(frozen=True)
+class _PassMapDraw:
+    drawn: list[tuple[float, float, float, float, bool]]
+    legend: dict[str, int]
+    total_passes: int
+    sin_ubicacion: int
+    cobertura_incompleta: bool
+    jugador_name: str
+    anio: str
+    equipo: str
+    club_venue: str
+    home_name: str
+    away_name: str
+    fixture_line: str
 
-    ax_pitch.text(
-        -7.5,
-        34,
-        away_name,
-        rotation=90,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_pitch.text(
-        112.5,
-        34,
-        home_name,
-        rotation=270,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_head.text(
-        0.5,
-        0.62,
-        jugador_name,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
-    )
-    ax_head.text(
-        0.5,
-        0.33,
-        league_line(anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_head.text(
-        0.5,
-        0.11,
-        fixture_line,
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if cobertura_incompleta:
-        stamp_incomplete_coverage(ax_head)
 
-    attack_direction(ax_foot, attacks_left=club_venue == "home")
-    ax_foot.text(
-        0.5,
-        0.67,
-        format_passes_total(total_passes),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    _draw_pass_outcome_legend(ax_foot, legend, colors=colors)
-    stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
-    return fig
+class PassMapTitle:
+    def __init__(self, data: _PassMapDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        ax.text(
+            0.5,
+            0.62,
+            data.jugador_name,
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=TITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight="bold",
+        )
+        ax.text(
+            0.5,
+            0.33,
+            league_line(data.anio),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        ax.text(
+            0.5,
+            0.11,
+            data.fixture_line,
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        if data.cobertura_incompleta:
+            stamp_incomplete_coverage(ax)
+        draw_crest(ax, slug=data.equipo, x=0.05, y=0.45, zoom=0.4, anio=data.anio)
+
+
+class PassMapArrows:
+    def __init__(self, data: _PassMapDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        _draw_pass_arrows(
+            target.pitch,
+            target.ax,
+            self.data.drawn,
+            colors=_club_pass_colors(self.data.equipo),
+        )
+
+
+class PassMapFoot:
+    def __init__(self, data: _PassMapDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        attack_direction(ax, attacks_left=data.club_venue == "home")
+        ax.text(
+            0.5,
+            0.67,
+            format_passes_total(data.total_passes),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=FOOTER_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        _draw_pass_outcome_legend(
+            ax,
+            data.legend,
+            colors=_club_pass_colors(data.equipo),
+        )
+        stamp_unlocated(ax, data.sin_ubicacion)
 
 
 def _draw_pass_outcome_legend(

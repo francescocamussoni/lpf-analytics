@@ -122,3 +122,18 @@ def test_shot_map_draws_through_sideline() -> None:
         if isinstance(node, ast.Constant) and node.value in {-7.5, 112.5}
     ]
     assert numbers == []
+
+
+def test_pass_map_does_not_import_shot_map_or_hardcode_the_gutter() -> None:
+    import ast
+    from pathlib import Path
+
+    source = Path("src/lpf/analytics/viz/pass_map.py").read_text(encoding="utf-8")
+    assert "lpf.analytics.viz.shot_map" not in source
+    tree = ast.parse(source)
+    numbers = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and node.value in {-7.5, 112.5}
+    ]
+    assert numbers == []
