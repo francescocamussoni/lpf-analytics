@@ -26,7 +26,8 @@ from lpf.analytics.viz.chrome import (
 )
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pitch import plot_x, plot_y
-from lpf.analytics.viz.shot_map import _new_shot_map_axes
+from lpf.analytics.viz.pitch_card import PitchCard, Sideline, ZoneTarget
+from lpf.analytics.viz.pitch_layout import StandardPitchLayout
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     FOOTER_SIZE,
@@ -35,7 +36,6 @@ from lpf.analytics.viz.style import (
     NETWORK_EDGE_LW_MIN,
     NETWORK_NODE_SIZE_MAX,
     NETWORK_NODE_SIZE_MIN,
-    SIDELINE_SIZE,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_fixture_line,
@@ -172,7 +172,17 @@ class PassNetwork:
         )
 
     def _render(self, built: _BuiltNetwork) -> Figure:
-        return _draw_network(built)
+        home_name = display_name_from_slug(built.home_slug)
+        away_name = display_name_from_slug(built.away_slug)
+        return (
+            PitchCard(StandardPitchLayout())
+            .side_left(Sideline(away_name))
+            .side_right(Sideline(home_name))
+            .title(PassNetworkTitle(built))
+            .content(PassNetworkMarks(built))
+            .foot(PassNetworkFoot(built))
+            .figure()
+        )
 
 
 def _require_umbral(umbral: object) -> int:
@@ -344,118 +354,101 @@ def _scale(
     return minimum + t * (maximum - minimum)
 
 
-def _draw_network(built: _BuiltNetwork) -> Figure:
-    color_primary = team_color(built.equipo, "primary")
-    color_secondary = team_color(built.equipo, "secondary")
-    fig, ax_head, ax_pitch, ax_foot, pitch = _new_shot_map_axes()
-    drawn_edges = [edge for edge in built.edges if edge.drawn]
-    nodes_by_id = {node.player_id: node for node in built.nodes}
-    _draw_network_nodes(pitch, ax_pitch, built.nodes, color=color_primary)
-    _draw_network_edges(pitch, ax_pitch, drawn_edges, nodes_by_id, color=color_primary)
-    _label_network_nodes(ax_pitch, built.nodes, built.venue)
-    _compose_sidelines(ax_pitch, built)
-    _compose_header(ax_head, built)
-    _compose_footer(ax_foot, built, drawn_edges)
-    draw_crest(ax_head, slug=built.equipo, x=0.05, y=0.45, zoom=0.4, anio=built.anio)
-    return fig
+class PassNetworkTitle:
+    def __init__(self, built: _BuiltNetwork) -> None:
+        self.built = built
 
-
-def _compose_header(ax_head: Any, built: _BuiltNetwork) -> None:
-    ax_head.text(
-        0.5,
-        0.62,
-        display_name_from_slug(built.equipo),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
-    )
-    ax_head.text(
-        0.5,
-        0.33,
-        league_line(built.anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_head.text(
-        0.5,
-        0.11,
-        format_fixture_line(
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        built = self.built
+        ax.text(
+            0.5,
+            0.62,
             display_name_from_slug(built.equipo),
-            display_name_from_slug(built.rival),
-            built.fecha,
-        ),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if built.cobertura_incompleta:
-        stamp_incomplete_coverage(ax_head)
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=TITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight="bold",
+        )
+        ax.text(
+            0.5,
+            0.33,
+            league_line(built.anio),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        ax.text(
+            0.5,
+            0.11,
+            format_fixture_line(
+                display_name_from_slug(built.equipo),
+                display_name_from_slug(built.rival),
+                built.fecha,
+            ),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        if built.cobertura_incompleta:
+            stamp_incomplete_coverage(ax)
+        draw_crest(ax, slug=built.equipo, x=0.05, y=0.45, zoom=0.4, anio=built.anio)
 
 
-def _compose_sidelines(ax_pitch: Any, built: _BuiltNetwork) -> None:
-    home_name = display_name_from_slug(built.home_slug)
-    away_name = display_name_from_slug(built.away_slug)
-    ax_pitch.text(
-        -7.5,
-        34,
-        away_name,
-        rotation=90,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_pitch.text(
-        112.5,
-        34,
-        home_name,
-        rotation=270,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
+class PassNetworkMarks:
+    def __init__(self, built: _BuiltNetwork) -> None:
+        self.built = built
+
+    def render(self, target: ZoneTarget) -> None:
+        built = self.built
+        color_primary = team_color(built.equipo, "primary")
+        drawn_edges = [edge for edge in built.edges if edge.drawn]
+        nodes_by_id = {node.player_id: node for node in built.nodes}
+        _draw_network_nodes(target.pitch, target.ax, built.nodes, color=color_primary)
+        _draw_network_edges(
+            target.pitch, target.ax, drawn_edges, nodes_by_id, color=color_primary
+        )
+        _label_network_nodes(target.ax, built.nodes, built.venue)
 
 
-def _compose_footer(
-    ax_foot: Any,
-    built: _BuiltNetwork,
-    drawn_edges: list[PassEdge],
-) -> None:
-    total_passes = sum(edge.weight for edge in drawn_edges)
-    index = centralisation_index([node.given for node in built.nodes])
-    attack_direction(ax_foot, attacks_left=built.venue == "home")
-    ax_foot.text(
-        0.5,
-        0.67,
-        format_network_passes_line(total_passes, index),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_foot.text(
-        0.5,
-        0.48,
-        f"{len(drawn_edges)} conexiones · {len(built.nodes)} jugadores",
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    stamp_unlocated(ax_foot, built.sin_ubicacion)
+class PassNetworkFoot:
+    def __init__(self, built: _BuiltNetwork) -> None:
+        self.built = built
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        built = self.built
+        drawn_edges = [edge for edge in built.edges if edge.drawn]
+        total_passes = sum(edge.weight for edge in drawn_edges)
+        index = centralisation_index([node.given for node in built.nodes])
+        attack_direction(ax, attacks_left=built.venue == "home")
+        ax.text(
+            0.5,
+            0.67,
+            format_network_passes_line(total_passes, index),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=FOOTER_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        ax.text(
+            0.5,
+            0.48,
+            f"{len(drawn_edges)} conexiones · {len(built.nodes)} jugadores",
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        stamp_unlocated(ax, built.sin_ubicacion)
 
 
 def _draw_network_edges(
