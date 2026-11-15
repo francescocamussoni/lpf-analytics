@@ -284,11 +284,11 @@ def test_analyze_radar_without_torneo_exits_nonzero() -> None:
     assert excinfo.value.code not in (0, 4)
 
 
-def test_analyze_xg_fit_persists_model_in_cli(
+def test_analyze_xg_fit_writes_canonical_model(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _write_year_xg_fixture(tmp_path)
-    model_path = tmp_path / "models" / "xg_model.joblib"
+    model_path = tmp_path / "models" / "xg.joblib"
     with pytest.raises(SystemExit) as excinfo:
         main(
             [
@@ -299,8 +299,6 @@ def test_analyze_xg_fit_persists_model_in_cli(
                 "xg-fit",
                 "--random-state",
                 "42",
-                "--output",
-                str(model_path),
             ]
         )
     assert excinfo.value.code == 0
@@ -314,16 +312,18 @@ def test_analyze_xg_fit_persists_model_in_cli(
     assert payload["coverage"]["complete"] == 5
     assert payload["coverage"]["total"] == 5
     assert model_path.is_file()
+    assert list(tmp_path.rglob("*.tmp")) == []
 
     import joblib
     from sklearn.pipeline import Pipeline
 
     loaded = joblib.load(model_path)
-    assert isinstance(loaded, Pipeline)
+    assert loaded["version"] == 1
+    assert isinstance(loaded["model"], Pipeline)
 
 
-def test_analyze_xg_fit_without_output_does_not_write(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_analyze_xg_fit_rejects_output(
+    tmp_path: Path,
 ) -> None:
     _write_year_xg_fixture(tmp_path)
     with pytest.raises(SystemExit) as excinfo:
@@ -334,14 +334,36 @@ def test_analyze_xg_fit_without_output_does_not_write(
                 str(tmp_path),
                 "analyze",
                 "xg-fit",
+                "--output",
+                "otro.joblib",
             ]
         )
-    assert excinfo.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["command"] == "analyze xg-fit"
-    assert "output_path" not in payload
-    assert "auc_roc" in payload["result"]
-    assert list(tmp_path.rglob("*.joblib")) == []
+    assert excinfo.value.code not in (0, None)
+
+
+def test_analyze_shots_without_xg_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_year_xg_fixture(tmp_path)
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            [
+                "--json",
+                "--data-dir",
+                str(tmp_path),
+                "analyze",
+                "shots",
+                "--equipo",
+                "home-team",
+                "--anio",
+                "2026",
+                "--torneo",
+                "apertura",
+            ]
+        )
+    assert excinfo.value.code == 1
+    captured = capsys.readouterr()
+    assert "lpf analyze xg-fit" in captured.err + captured.out
 
 
 def test_analyze_shots_json_mixed_coverage_on_fixtures(
@@ -380,7 +402,8 @@ def test_xt_surface_anio_is_not_rejected(
 ) -> None:
     from smoke.test_plot_xt_surface import _surface
 
-    model_path = tmp_path / "surface.json"
+    model_path = tmp_path / "models" / "xt.json"
+    model_path.parent.mkdir()
     model_path.write_text(json.dumps(_surface().to_dict()), encoding="utf-8")
     with pytest.raises(SystemExit) as excinfo:
         main(
@@ -390,8 +413,6 @@ def test_xt_surface_anio_is_not_rejected(
                 str(tmp_path),
                 "analyze",
                 "xt-surface",
-                "--model",
-                str(model_path),
                 "--anio",
                 "2026",
             ]
@@ -415,6 +436,10 @@ def test_plus_minus_fit_does_not_record_unused_anio(
         return object(), {"segments": 0}
 
     monkeypatch.setattr("lpf.analytics.fit_plus_minus", _fit)
+    monkeypatch.setattr(
+        "lpf.analytics.models.store.save_plus_minus",
+        lambda _model: tmp_path / "models" / "plus_minus.json",
+    )
     with pytest.raises(SystemExit) as excinfo:
         main(
             [

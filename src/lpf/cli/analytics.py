@@ -14,9 +14,9 @@ requires ``--rival`` and optional ``--fecha`` / ``--umbral`` (no ``--partido``
 optional bins (no ``--partido`` / ``--jugador``). ``--fecha`` is passed
 through; fixture resolution normalizes a bare matchday number.
 
-``xg-fit --output`` persists the trained pipeline; ``plus-minus-fit --output``
-writes JSON coefficients; ``plus-minus-ranking --output`` writes a CSV of
-publicable players. ``shot-map`` / ``pass-map`` / ``pass-network`` /
+``xg-fit``, ``xt-fit``, ``action-xt-fit`` and ``plus-minus-fit`` write the
+canonical file under ``{data_root}/models``. ``plus-minus-ranking --output``
+writes a CSV of publicable players. ``shot-map`` / ``pass-map`` / ``pass-network`` /
 ``pass-heatmap`` / ``danger-pass-heatmap --output`` write a PNG.
 """
 
@@ -47,22 +47,15 @@ def _result(stats: Any) -> dict[str, Any]:
     return dict(stats)
 
 
-def _persist_xg_model(model: Any, path: Path) -> Path:
-    """Write the fitted estimator to *path* (CLI-only; API never touches disk)."""
-    import joblib
+def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    """Run *fn* and turn a missing canonical model into exit code 1."""
+    from lpf.analytics.models.store import ModelMissing
 
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, destination)
-    return destination
-
-
-def _persist_plus_minus_model(model: Any, path: Path) -> Path:
-    """Write plus-minus coefficients as JSON (CLI-only; never pickle sklearn)."""
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(model.to_dict(), indent=2), encoding="utf-8")
-    return destination
+    try:
+        return fn(*args, **kwargs)
+    except ModelMissing as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def _persist_plus_minus_ranking_csv(table: Mapping[str, Any], path: Path) -> Path:
@@ -144,7 +137,8 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         _require_data_root()
         from lpf.analytics import analyze_shots as shots_stats
 
-        stats = shots_stats(
+        stats = _call(
+            shots_stats,
             equipo,
             anio=anio,
             torneo=torneo,
@@ -278,7 +272,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         from lpf.analytics import analyze_radar as radar_stats
 
         assert anio is not None
-        stats = radar_stats(torneo, anio=anio, equipo=equipo)
+        stats = _call(radar_stats, torneo, anio=anio, equipo=equipo)
         _emit(
             ctx,
             build_envelope(
@@ -642,14 +636,14 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_xg_fit(
         ctx: typer.Context,
         random_state: Annotated[int, typer.Option("--random-state")] = 42,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
     ) -> None:
-        """Fit the expected-goals model on the full event dataset."""
+        """Fit the expected-goals model and write ``models/xg.joblib``."""
         _require_data_root()
         from lpf.analytics import fit_xg_model
+        from lpf.analytics.models.store import save_xg
 
         model, metrics = fit_xg_model(random_state=random_state)
-        output_path = _persist_xg_model(model, output) if output is not None else None
+        output_path = save_xg(model)
         _emit(
             ctx,
             build_envelope(
@@ -667,7 +661,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
         random_state: Annotated[int, typer.Option("--random-state")] = 42,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
         rival: Annotated[str | None, typer.Option("--rival")] = None,
@@ -688,11 +681,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             )
         _require_data_root()
         from lpf.analytics import fit_plus_minus
+        from lpf.analytics.models.store import save_plus_minus
 
         model, metrics = fit_plus_minus(torneo=torneo, random_state=random_state)
-        output_path = (
-            _persist_plus_minus_model(model, output) if output is not None else None
-        )
+        output_path = save_plus_minus(model)
         _emit(
             ctx,
             build_envelope(
@@ -708,7 +700,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_plus_minus_player_cmd(
         ctx: typer.Context,
         jugador: Annotated[str, typer.Option("--jugador")],
-        model: Annotated[Path, typer.Option("--model")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         torneo: Annotated[str | None, typer.Option("--torneo")] = None,
@@ -728,16 +719,16 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 "plus-minus-player does not recut by --torneo (alcance); "
                 "the fitted model already has a scope"
             )
-        from lpf.analytics import PlusMinusModel, analyze_plus_minus_player
+        from lpf.analytics import analyze_plus_minus_player, fit_plus_minus
+        from lpf.analytics.models.store import ensure_plus_minus
 
-        payload = json.loads(Path(model).read_text(encoding="utf-8"))
-        fitted = PlusMinusModel.from_dict(payload)
+        fitted = _call(ensure_plus_minus, lambda: fit_plus_minus()[0])
         row = analyze_plus_minus_player(jugador, model=fitted)
         _emit(
             ctx,
             build_envelope(
                 command="analyze plus-minus-player",
-                selectors={"jugador": jugador, "model": str(model)},
+                selectors={"jugador": jugador},
                 result=_result(row),
             ),
         )
@@ -746,7 +737,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("plus-minus-ranking")
     def analyze_plus_minus_ranking_cmd(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         output: Annotated[Path | None, typer.Option("--output")] = None,
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -767,10 +757,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 "plus-minus-ranking does not recut by --torneo (alcance); "
                 "the fitted model already has a scope"
             )
-        from lpf.analytics import PlusMinusModel, analyze_plus_minus_ranking
+        from lpf.analytics import analyze_plus_minus_ranking, fit_plus_minus
+        from lpf.analytics.models.store import ensure_plus_minus
 
-        payload = json.loads(Path(model).read_text(encoding="utf-8"))
-        fitted = PlusMinusModel.from_dict(payload)
+        fitted = _call(ensure_plus_minus, lambda: fit_plus_minus()[0])
         table = analyze_plus_minus_ranking(model=fitted)
         output_path = (
             _persist_plus_minus_ranking_csv(table, output) if output is not None else None
@@ -779,24 +769,12 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             ctx,
             build_envelope(
                 command="analyze plus-minus-ranking",
-                selectors={"model": str(model)},
+                selectors={},
                 result=_result(table),
                 output_path=output_path,
             ),
         )
         raise typer.Exit(code=0)
-
-    def _load_xt_surface(path: Path) -> Any:
-        from lpf.analytics import ThreatSurface
-
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        return ThreatSurface.from_dict(payload)
-
-    def _persist_xt_surface(surface: Any, path: Path) -> Path:
-        destination = Path(path)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(surface.to_dict()), encoding="utf-8")
-        return destination
 
     def _save_xt_figure(figure: Any, path: Path | None) -> Path | None:
         if path is None:
@@ -838,8 +816,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("xt-fit")
     def analyze_xt_fit(
         ctx: typer.Context,
-        xg_model: Annotated[Path | None, typer.Option("--xg-model")] = None,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
@@ -848,12 +824,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
-        """Fit the position surface. JSON only when --output is set."""
+        """Fit the position surface and write ``models/xt.json``."""
         _guard_analyze_selectors(
             anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
         )
-        if xg_model is not None:
-            raise ValueError("xt-fit does not accept --xg-model (scope / alcance)")
         if any((equipo, partido, torneo, rival, fecha, jugador)):
             raise ValueError(
                 "xt-fit does not accept equipo, partido, torneo, rival, fecha "
@@ -861,9 +835,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             )
         _require_data_root()
         from lpf.analytics import fit_xt_surface
+        from lpf.analytics.models.store import save_xt
 
-        surface, metrics = fit_xt_surface()
-        output_path = _persist_xt_surface(surface, output) if output is not None else None
+        surface, metrics = _call(fit_xt_surface)
+        output_path = save_xt(surface)
         _emit(
             ctx,
             build_envelope(
@@ -878,7 +853,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("xt-rating")
     def analyze_xt_rating_cmd(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
@@ -899,11 +873,13 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 "xt-rating does not accept partido, rival or fecha (scope / alcance)"
             )
         _require_data_root()
-        from lpf.analytics import analyze_xt_rating
+        from lpf.analytics import analyze_xt_rating, fit_xt_surface
+        from lpf.analytics.models.store import ensure_xt
 
         assert anio is not None
+        surface = _call(ensure_xt, lambda: fit_xt_surface()[0])
         table = analyze_xt_rating(
-            _load_xt_surface(model),
+            surface,
             anio=anio,
             torneo=torneo,
             jugador=jugador,
@@ -916,7 +892,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze xt-rating",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "jugador": jugador,
                     "credit": credit,
@@ -930,7 +905,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("xt-surface")
     def analyze_xt_surface(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         output: Annotated[Path | None, typer.Option("--output")] = None,
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -950,10 +924,12 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             )
         import matplotlib.pyplot as plt
 
-        from lpf.analytics import plot_xt_surface
+        from lpf.analytics import fit_xt_surface, plot_xt_surface
+        from lpf.analytics.models.store import ensure_xt
 
+        surface = _call(ensure_xt, lambda: fit_xt_surface()[0])
         result = plot_xt_surface(
-            _load_xt_surface(model),
+            surface,
             anio=anio,
             equipo=equipo,
             partido=partido,
@@ -968,7 +944,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             ctx,
             build_envelope(
                 command="analyze xt-surface",
-                selectors={"model": str(model)},
+                selectors={"anio": anio},
                 result={"n_labels": result["n_labels"], "n_matches": result["n_matches"]},
                 output_path=output_path,
             ),
@@ -978,7 +954,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("xt-bars")
     def analyze_xt_bars(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
@@ -1002,11 +977,13 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         _require_data_root()
         import matplotlib.pyplot as plt
 
-        from lpf.analytics import plot_xt_bars
+        from lpf.analytics import fit_xt_surface, plot_xt_bars
+        from lpf.analytics.models.store import ensure_xt
 
         assert anio is not None
+        surface = _call(ensure_xt, lambda: fit_xt_surface()[0])
         result = plot_xt_bars(
-            _load_xt_surface(model),
+            surface,
             anio=anio,
             torneo=torneo,
             jugador=jugador,
@@ -1021,7 +998,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze xt-bars",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "jugador": jugador,
                     "credit": credit,
@@ -1033,15 +1009,15 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         )
         raise typer.Exit(code=0)
 
-    def _load_action_xt_model(path: Path):
-        from lpf.analytics.models.action_xt import ActionThreatModel
+    def _action_model() -> Any:
+        from lpf.analytics import fit_action_xt
+        from lpf.analytics.models.store import ensure_action_xt
 
-        return ActionThreatModel.from_bundle(path)
+        return _call(ensure_action_xt, lambda: fit_action_xt()[0])
 
     @analyze_app.command("action-xt-fit")
     def analyze_action_xt_fit(
         ctx: typer.Context,
-        output: Annotated[Path | None, typer.Option("--output")] = None,
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
         partido: Annotated[str | None, typer.Option("--partido")] = None,
@@ -1050,7 +1026,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         fecha: Annotated[str | None, typer.Option("--fecha")] = None,
         jugador: Annotated[str | None, typer.Option("--jugador")] = None,
     ) -> None:
-        """Fit action-based expected threat. Persist only with --output."""
+        """Fit action-based expected threat and write ``models/action_xt.json``."""
         _guard_analyze_selectors(
             anio=anio, torneo=torneo, partido=partido, rival=rival, fecha=fecha
         )
@@ -1061,11 +1037,10 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             )
         _require_data_root()
         from lpf.analytics import fit_action_xt
+        from lpf.analytics.models.store import save_action_xt
 
-        model, metrics = fit_action_xt()
-        output_path = None
-        if output is not None:
-            output_path = model.to_bundle(output)
+        model, metrics = _call(fit_action_xt)
+        output_path = save_action_xt(model)
         _emit(
             ctx,
             build_envelope(
@@ -1080,7 +1055,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("action-xt-chains")
     def analyze_action_xt_chains_cmd(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -1095,7 +1069,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         from lpf.analytics import analyze_action_xt_chains
 
         table = analyze_action_xt_chains(
-            _load_action_xt_model(model),
+            _action_model(),
             anio=anio,
             torneo=torneo,
             equipo=equipo,
@@ -1110,7 +1084,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze action-xt-chains",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -1126,7 +1099,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("action-xt-chain-plot")
     def analyze_action_xt_chain_plot(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         rank: Annotated[int | None, typer.Option("--rank")] = None,
@@ -1150,7 +1122,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
             plot_rank = 1
 
         bundle = plot_action_xt_chain_ranks(
-            _load_action_xt_model(model),
+            _action_model(),
             anio=anio,
             torneo=torneo,
             equipo=equipo,
@@ -1178,7 +1150,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze action-xt-chain-plot",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "rank": plot_rank,
                     "equipo": equipo,
@@ -1206,7 +1177,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("action-xt-rating")
     def analyze_action_xt_rating_cmd(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -1220,7 +1190,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         from lpf.analytics import analyze_action_xt_rating
 
         table = analyze_action_xt_rating(
-            _load_action_xt_model(model),
+            _action_model(),
             anio=anio,
             torneo=torneo,
             equipo=equipo,
@@ -1234,7 +1204,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze action-xt-rating",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,
@@ -1249,7 +1218,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     @analyze_app.command("action-xt-bars")
     def analyze_action_xt_bars(
         ctx: typer.Context,
-        model: Annotated[Path, typer.Option("--model")],
         torneo: Annotated[str, typer.Option("--torneo")],
         anio: Annotated[int | None, typer.Option("--anio")] = None,
         equipo: Annotated[str | None, typer.Option("--equipo")] = None,
@@ -1266,7 +1234,7 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
         from lpf.analytics import plot_action_xt_bars
 
         result = plot_action_xt_bars(
-            _load_action_xt_model(model),
+            _action_model(),
             anio=anio,
             torneo=torneo,
             equipo=equipo,
@@ -1282,7 +1250,6 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
                 command="analyze action-xt-bars",
                 selectors={
                     "anio": anio,
-                    "model": str(model),
                     "torneo": torneo,
                     "equipo": equipo,
                     "rival": rival,

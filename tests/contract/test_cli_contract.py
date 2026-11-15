@@ -232,17 +232,17 @@ class TestExpectedThreatSelectors:
         assert "xg-model" in (result.stdout + result.stderr).lower()
 
     def test_xt_surface_rejects_partido(self) -> None:
-        result = _run("analyze", "xt-surface", "--model", "surface.json", "--partido", "1")
+        result = _run("analyze", "xt-surface", "--partido", "1")
         assert result.returncode != 0
         assert "scope" in (result.stdout + result.stderr).lower()
 
     def test_xt_rating_requires_torneo(self) -> None:
-        result = _run("analyze", "xt-rating", "--model", "surface.json")
+        result = _run("analyze", "xt-rating")
         assert result.returncode != 0
         assert "torneo" in (result.stdout + result.stderr).lower()
 
     def test_xt_bars_requires_torneo(self) -> None:
-        result = _run("analyze", "xt-bars", "--model", "surface.json")
+        result = _run("analyze", "xt-bars")
         assert result.returncode != 0
         assert "torneo" in (result.stdout + result.stderr).lower()
 
