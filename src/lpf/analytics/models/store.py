@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Callable
@@ -14,6 +15,9 @@ from lpf.core.config import get_data_root
 _YES = frozenset({"s", "si", "sí"})
 _NO = frozenset({"n", "no", ""})
 XG_VERSION = 1
+XT_VERSION = 3
+PLUS_MINUS_VERSION = 1
+ACTION_XT_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -128,4 +132,118 @@ def ensure_xg(fit: Callable[[], Any]) -> Any:
             raise exc
         model = fit()
         save_xg(model)
+        return model
+
+
+def _write_json(destination: Path, payload: dict[str, Any]) -> Path:
+    text = json.dumps(payload, indent=2)
+
+    def dump(temporary: Path) -> None:
+        temporary.write_text(text, encoding="utf-8")
+
+    return _commit(destination, dump)
+
+
+def _read_json(key: str, expected_version: int) -> dict[str, Any]:
+    path = model_path(key)
+    if not path.is_file():
+        raise missing(key)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ModelUnreadable(path) from exc
+    if not isinstance(payload, dict) or "version" not in payload:
+        raise missing(key)
+    if int(payload["version"]) != expected_version:
+        raise missing(key)
+    return payload
+
+
+def save_xt(surface: Any) -> Path:
+    return _write_json(model_path("xt"), surface.to_dict())
+
+
+def load_xt() -> Any:
+    from lpf.analytics.models.xt import ThreatSurface
+
+    path = model_path("xt")
+    payload = _read_json("xt", XT_VERSION)
+    try:
+        return ThreatSurface.from_dict(payload)
+    except Exception as exc:
+        raise ModelUnreadable(path) from exc
+
+
+def ensure_xt(fit: Callable[[], Any]) -> Any:
+    try:
+        return load_xt()
+    except ModelMissing as exc:
+        if not confirm("xt"):
+            raise exc
+        model = fit()
+        save_xt(model)
+        return model
+
+
+def save_plus_minus(model: Any) -> Path:
+    return _write_json(model_path("plus_minus"), model.to_dict())
+
+
+def load_plus_minus() -> Any:
+    from lpf.analytics.models.plus_minus import PlusMinusModel
+
+    path = model_path("plus_minus")
+    payload = _read_json("plus_minus", PLUS_MINUS_VERSION)
+    try:
+        return PlusMinusModel.from_dict(payload)
+    except Exception as exc:
+        raise ModelUnreadable(path) from exc
+
+
+def ensure_plus_minus(fit: Callable[[], Any]) -> Any:
+    try:
+        return load_plus_minus()
+    except ModelMissing as exc:
+        if not confirm("plus_minus"):
+            raise exc
+        model = fit()
+        save_plus_minus(model)
+        return model
+
+
+def save_action_xt(model: Any) -> Path:
+    import joblib
+
+    meta_path = model_path("action_xt")
+    est_path = meta_path.with_name("action_xt.joblib")
+    meta, estimators = model.bundle_parts(est_path.name)
+
+    def dump_estimators(temporary: Path) -> None:
+        joblib.dump(estimators, temporary)
+
+    _commit(est_path, dump_estimators)
+    return _write_json(meta_path, meta)
+
+
+def load_action_xt() -> Any:
+    from lpf.analytics.models.action_xt import ActionThreatModel
+
+    path = model_path("action_xt")
+    payload = _read_json("action_xt", ACTION_XT_VERSION)
+    try:
+        return ActionThreatModel.from_bundle(path)
+    except ModelMissing:
+        raise
+    except Exception as exc:
+        raise ModelUnreadable(path if path.is_file() else path.with_name(str(payload.get("estimators", path.name)))) from exc
+
+
+def ensure_action_xt(fit: Callable[[], Any]) -> Any:
+    try:
+        return load_action_xt()
+    except ModelMissing as exc:
+        if not confirm("action_xt"):
+            raise exc
+        model = fit()
+        save_action_xt(model)
         return model

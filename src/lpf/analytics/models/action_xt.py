@@ -54,13 +54,8 @@ class ActionThreatModel:
         if self.shot_classifier is None or self.xg_regressor is None:
             raise ValueError("action-threat model requires fitted estimators")
 
-    def to_bundle(self, path: Path | str) -> Path:
-        """Write JSON sidecar + joblib estimators next to ``path`` stem."""
-        destination = Path(path)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        stem = destination.with_suffix("")
-        meta_path = Path(str(stem) + ".action_xt.json")
-        est_path = Path(str(stem) + ".action_xt.joblib")
+    def bundle_parts(self, estimators_name: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        """JSON payload and the two estimators. Does not touch disk."""
         meta = {
             "version": self.version,
             "winner": self.winner,
@@ -81,17 +76,29 @@ class ActionThreatModel:
             },
             "random_state": self.random_state,
             "pass_type_priority": list(self.pass_type_priority),
-            "estimators": est_path.name,
+            "estimators": estimators_name,
         }
+        estimators = {
+            "shot_classifier": self.shot_classifier,
+            "xg_regressor": self.xg_regressor,
+        }
+        return meta, estimators
+
+    def to_bundle(self, path: Path | str) -> Path:
+        """Write JSON sidecar + joblib estimators next to ``path`` stem."""
+        destination = Path(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.name == "action_xt.json":
+            meta_path = destination
+            est_path = destination.with_name("action_xt.joblib")
+        else:
+            stem = destination.with_suffix("")
+            meta_path = Path(str(stem) + ".action_xt.json")
+            est_path = Path(str(stem) + ".action_xt.joblib")
+        meta, estimators = self.bundle_parts(est_path.name)
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        joblib.dump(
-            {
-                "shot_classifier": self.shot_classifier,
-                "xg_regressor": self.xg_regressor,
-            },
-            est_path,
-        )
-        if destination.suffix:
+        joblib.dump(estimators, est_path)
+        if destination.suffix and destination != meta_path:
             destination.write_text(json.dumps({"meta": meta_path.name}), encoding="utf-8")
         return meta_path
 

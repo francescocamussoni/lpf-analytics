@@ -90,6 +90,7 @@ class PlusMinusModel:
     def to_dict(self) -> dict[str, Any]:
         """JSON-friendly payload (ids and floats, never a pickled estimator)."""
         return {
+            "version": 1,
             "scope": self.scope,
             "lambda_": self.lambda_,
             "lambda_search": self.lambda_search,
@@ -118,6 +119,11 @@ class PlusMinusModel:
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> PlusMinusModel:
+        version = int(payload.get("version", -1))
+        if version != 1:
+            raise ValueError(
+                f"unsupported plus-minus model version {version}; expected 1"
+            )
         domain = payload["lambda_domain"]
         return cls(
             scope=str(payload["scope"]),

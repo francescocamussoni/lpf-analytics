@@ -186,6 +186,119 @@ def test_ensure_xg_yes_writes_and_no_leaves_nothing(
     assert loaded.predict([[0]])[0] == 0
 
 
+def test_xt_roundtrip_and_bad_version(tmp_path: Path) -> None:
+    configure(data_root=tmp_path)
+    import json
+
+    from lpf.analytics.models.store import ModelMissing, ModelUnreadable, load_xt, save_xt
+    from lpf.analytics.models.xt import ThreatSurface
+    from lpf.core.coverage import CoverageSummary
+
+    zeros = tuple(0.0 for _ in range(192))
+    counts = tuple(0 for _ in range(192))
+    row = tuple(0.0 for _ in range(192))
+    surface = ThreatSurface(
+        xt=zeros,
+        move_probability=zeros,
+        shot_probability=zeros,
+        goal_probability=zeros,
+        transition=tuple(row for _ in range(192)),
+        move_count=counts,
+        shot_count=counts,
+        goal_count=counts,
+        n_matches=1,
+        match_ids=("m1",),
+        n_excluded=0,
+        coverage=CoverageSummary(complete=1, partial=0, missing=0, unknown=0, total=1),
+    )
+    path = save_xt(surface)
+    assert path == tmp_path / "models" / "xt.json"
+    assert load_xt().xt == surface.xt
+    payload = surface.to_dict()
+    payload["version"] = 2
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ModelMissing):
+        load_xt()
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(ModelUnreadable):
+        load_xt()
+    assert path.read_text(encoding="utf-8") == "{"
+
+
+def test_plus_minus_requires_version(tmp_path: Path) -> None:
+    configure(data_root=tmp_path)
+    import json
+
+    from lpf.analytics.models.plus_minus import PlusMinusModel
+    from lpf.analytics.models.store import ModelMissing, load_plus_minus, save_plus_minus
+    from lpf.core.coverage import CoverageSummary
+
+    model = PlusMinusModel(
+        scope="plus-minus-torneo",
+        lambda_=1.0,
+        lambda_search="paper_default",
+        lambda_domain=(1e-4, 100.0),
+        home_advantage=0.1,
+        ratings={"p1": 0.2},
+        minutes={"p1": 600.0},
+        random_state=42,
+        coverage=CoverageSummary(complete=1, partial=0, missing=0, unknown=0, total=1),
+        n_matches=1,
+        n_segments=1,
+        n_players=1,
+    )
+    path = save_plus_minus(model)
+    assert model.to_dict()["version"] == 1
+    assert load_plus_minus().ratings["p1"] == pytest.approx(0.2)
+    payload = model.to_dict()
+    del payload["version"]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ModelMissing):
+        load_plus_minus()
+
+
+def test_action_xt_canonical_names(tmp_path: Path) -> None:
+    configure(data_root=tmp_path)
+    import json
+
+    from sklearn.dummy import DummyClassifier, DummyRegressor
+
+    from lpf.analytics.models.action_xt import ActionThreatModel
+    from lpf.analytics.models.store import ModelMissing, load_action_xt, save_action_xt
+    from lpf.core.coverage import CoverageSummary
+
+    classifier = DummyClassifier(strategy="constant", constant=0)
+    classifier.fit([[0], [1]], [0, 1])
+    regressor = DummyRegressor(strategy="constant", constant=0.1)
+    regressor.fit([[0], [1]], [0.1, 0.1])
+    model = ActionThreatModel(
+        version=1,
+        winner="xgboost",
+        feature_names=("distance",),
+        shot_classifier=classifier,
+        xg_regressor=regressor,
+        importance=(),
+        metrics={},
+        n_matches=1,
+        n_excluded=0,
+        n_chains=1,
+        n_actions=1,
+        xg_source="xg.joblib",
+        coverage=CoverageSummary(complete=1, partial=0, missing=0, unknown=0, total=1),
+    )
+    meta = save_action_xt(model)
+    assert meta == tmp_path / "models" / "action_xt.json"
+    assert (tmp_path / "models" / "action_xt.joblib").is_file()
+    body = json.loads(meta.read_text(encoding="utf-8"))
+    assert body["estimators"] == "action_xt.joblib"
+    assert load_action_xt().version == 1
+    body["version"] = 9
+    meta.write_text(json.dumps(body), encoding="utf-8")
+    with pytest.raises(ModelMissing):
+        load_action_xt()
+    assert (tmp_path / "models" / "action_xt.joblib").is_file()
+
+
 def test_model_missing_names_the_command() -> None:
     from lpf.analytics.models.store import ModelMissing, missing
 
