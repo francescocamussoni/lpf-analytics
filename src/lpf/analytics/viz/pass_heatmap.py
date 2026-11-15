@@ -15,18 +15,17 @@ from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import PassHeatmapResultDict
-from lpf.analytics.viz.crests import draw_crest
-from lpf.analytics.viz.pass_map import _draw_attack_direction
-from lpf.analytics.viz.shot_map import (
-    _club_venue,
-    _cobertura_incompleta,
-    _league_line,
-    _stamp_incomplete_coverage,
-    _stamp_unlocated,
-    _summary_from_meta,
-    plot_x,
-    plot_y,
+from lpf.analytics.viz.chrome import (
+    attack_direction,
+    club_venue,
+    cobertura_incompleta,
+    league_line,
+    stamp_incomplete_coverage,
+    stamp_unlocated,
+    summary_from_meta,
 )
+from lpf.analytics.viz.crests import draw_crest
+from lpf.analytics.viz.pitch import plot_x, plot_y
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     FOOTER_SIZE,
@@ -311,26 +310,26 @@ class PassHeatmap:
                 f"Match '{meta.match_id}' is missing home_team/away_team names"
             )
         home_slug, away_slug = venues
-        club_venue = _club_venue(equipo, home_slug, away_slug)
-        if club_venue is None:
+        venue = club_venue(equipo, home_slug, away_slug)
+        if venue is None:
             raise ValueError(
                 f"equipo '{equipo}' does not participate in this fixture"
             )
-        club_slug = home_slug if club_venue == "home" else away_slug
+        club_slug = home_slug if venue == "home" else away_slug
         club_id = loader.team_id_for_match(meta, club_slug)
         origins = _placed_events(
             _select_origins(events, club_id, kind=kind), punto=punto
         )
         xs = [
             xy[0]
-            for xy in (_oriented_xy(event, venue=club_venue, punto=punto) for event in origins)
+            for xy in (_oriented_xy(event, venue=venue, punto=punto) for event in origins)
         ]
         ys = [
             xy[1]
-            for xy in (_oriented_xy(event, venue=club_venue, punto=punto) for event in origins)
+            for xy in (_oriented_xy(event, venue=venue, punto=punto) for event in origins)
         ]
-        coverage = _summary_from_meta(meta.coverage)
-        incomplete = _cobertura_incompleta(coverage)
+        coverage = summary_from_meta(meta.coverage)
+        incomplete = cobertura_incompleta(coverage)
         sin_ubicacion = (
             _sin_destino(events, club_id, kind=kind)
             if punto == _POINT_RECEPCION
@@ -348,7 +347,7 @@ class PassHeatmap:
             matches_aggregated=1,
             sin_ubicacion=sin_ubicacion,
             cobertura_incompleta=incomplete,
-            club_venue=club_venue,
+            club_venue=venue,
             home_name=display_name_from_slug(home_slug),
             away_name=display_name_from_slug(away_slug),
             fixture_line=format_fixture_line(
@@ -405,10 +404,10 @@ class PassHeatmap:
             if venues is None:
                 continue
             home_slug, away_slug = venues
-            club_venue = _club_venue(equipo, home_slug, away_slug)
-            if club_venue is None:
+            venue = club_venue(equipo, home_slug, away_slug)
+            if venue is None:
                 continue
-            club_slug = home_slug if club_venue == "home" else away_slug
+            club_slug = home_slug if venue == "home" else away_slug
             try:
                 club_id = loader.team_id_for_match(meta, club_slug)
             except ValueError:
@@ -426,7 +425,7 @@ class PassHeatmap:
             else:
                 sin_ubicacion += _sin_ubicacion(events, club_id)
         coverage = aggregate_coverage([meta.coverage for meta in matches])
-        incomplete = _cobertura_incompleta(coverage)
+        incomplete = cobertura_incompleta(coverage)
         figure = _draw_heatmap(
             xs=xs,
             ys=ys,
@@ -581,7 +580,7 @@ def _draw_heatmap(
     ax_head.text(
         0.5,
         0.33 if kind == _KIND_PASSES else 0.28,
-        _league_line(anio),
+        league_line(anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -600,10 +599,10 @@ def _draw_heatmap(
             fontfamily=FONT_FAMILY,
         )
     if cobertura_incompleta:
-        _stamp_incomplete_coverage(ax_head)
+        stamp_incomplete_coverage(ax_head)
 
     attacks_left = club_venue == "home"
-    _draw_attack_direction(ax_foot, attacks_left=attacks_left)
+    attack_direction(ax_foot, attacks_left=attacks_left)
     ax_foot.text(
         0.5,
         0.67,
@@ -638,7 +637,7 @@ def _draw_heatmap(
     if jugadores and ax_bars is not None:
         _draw_player_bars(ax_bars, player_counts, equipo=equipo)
     _draw_count_colorbar(ax_foot, mesh)
-    _stamp_unlocated(ax_foot, sin_ubicacion)
+    stamp_unlocated(ax_foot, sin_ubicacion)
     draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
     return fig
 

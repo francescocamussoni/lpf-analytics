@@ -8,19 +8,18 @@ from lpf.analytics.analysis.passes import PassAnalyzer
 from lpf.analytics.data.loader import DataLoader, MatchMeta
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.types import PassMapResultDict
-from lpf.analytics.viz.shot_map import (
-    _cobertura_incompleta,
-    _club_venue,
-    _league_line,
-    _new_shot_map_axes,
-    _stamp_incomplete_coverage,
-    _stamp_unlocated,
-    _summary_from_meta,
-    plot_x,
-    plot_y,
+from lpf.analytics.viz.chrome import (
+    attack_direction,
+    club_venue,
+    cobertura_incompleta,
+    league_line,
+    stamp_incomplete_coverage,
+    stamp_unlocated,
+    summary_from_meta,
 )
+from lpf.analytics.viz.pitch import plot_x, plot_y
+from lpf.analytics.viz.shot_map import _new_shot_map_axes
 from lpf.analytics.viz.style import (
-    ATTACK_LABEL,
     FONT_FAMILY,
     FOOTER_SIZE,
     LEGEND_SIZE,
@@ -59,12 +58,12 @@ class PassMap:
                 f"Match '{meta.match_id}' is missing home_team/away_team names"
             )
         home_slug, away_slug = venues
-        club_venue = _club_venue(equipo, home_slug, away_slug)
-        if club_venue is None:
+        venue = club_venue(equipo, home_slug, away_slug)
+        if venue is None:
             raise ValueError(
                 f"equipo '{equipo}' does not participate in this fixture"
             )
-        club_slug = home_slug if club_venue == "home" else away_slug
+        club_slug = home_slug if venue == "home" else away_slug
         club_id = loader.team_id_for_match(meta, club_slug)
 
         years: set[int] | None = None
@@ -98,16 +97,16 @@ class PassMap:
             legend[category] += 1
             drawn.append(
                 (
-                    plot_x(event.x, venue=club_venue),
-                    plot_y(event.y, venue=club_venue),
-                    plot_x(event.end_x, venue=club_venue),
-                    plot_y(event.end_y, venue=club_venue),
+                    plot_x(event.x, venue=venue),
+                    plot_y(event.y, venue=venue),
+                    plot_x(event.end_x, venue=venue),
+                    plot_y(event.end_y, venue=venue),
                     completed,
                 )
             )
 
-        coverage = _summary_from_meta(meta.coverage)
-        incomplete = _cobertura_incompleta(coverage)
+        coverage = summary_from_meta(meta.coverage)
+        incomplete = cobertura_incompleta(coverage)
         figure = _draw_player_passes(
             drawn=drawn,
             legend=legend,
@@ -117,7 +116,7 @@ class PassMap:
             jugador_name=jugador_name,
             anio=meta.anio,
             equipo=equipo,
-            club_venue=club_venue,
+            club_venue=venue,
             home_name=display_name_from_slug(home_slug),
             away_name=display_name_from_slug(away_slug),
             fixture_line=format_fixture_line(
@@ -202,7 +201,7 @@ def _draw_player_passes(
     ax_head.text(
         0.5,
         0.33,
-        _league_line(anio),
+        league_line(anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -220,9 +219,9 @@ def _draw_player_passes(
         fontfamily=FONT_FAMILY,
     )
     if cobertura_incompleta:
-        _stamp_incomplete_coverage(ax_head)
+        stamp_incomplete_coverage(ax_head)
 
-    _draw_attack_direction(ax_foot, attacks_left=club_venue == "home")
+    attack_direction(ax_foot, attacks_left=club_venue == "home")
     ax_foot.text(
         0.5,
         0.67,
@@ -234,39 +233,9 @@ def _draw_player_passes(
         fontfamily=FONT_FAMILY,
     )
     _draw_pass_outcome_legend(ax_foot, legend, colors=colors)
-    _stamp_unlocated(ax_foot, sin_ubicacion)
+    stamp_unlocated(ax_foot, sin_ubicacion)
     draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
     return fig
-
-
-def _draw_attack_direction(ax: Any, *, attacks_left: bool) -> None:
-    """Arrow under the pitch: home attacks left, away attacks right."""
-    y = 0.96
-    start, end = (0.62, 0.38) if attacks_left else (0.38, 0.62)
-    ax.annotate(
-        "",
-        xy=(end, y),
-        xytext=(start, y),
-        xycoords="axes fraction",
-        textcoords="axes fraction",
-        arrowprops={
-            "arrowstyle": "-|>",
-            "color": "#c7d5cc",
-            "lw": 1.6,
-            "mutation_scale": 14,
-        },
-        annotation_clip=False,
-    )
-    ax.text(
-        0.5,
-        0.86,
-        ATTACK_LABEL,
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
 
 
 def _draw_pass_outcome_legend(

@@ -37,7 +37,7 @@ def season_header(
 ) -> BarHeader:
     """League title, or the club name and crest when the bars are one club's."""
     from lpf.analytics.naming import display_name_from_slug
-    from lpf.analytics.viz.shot_map import _league_line
+    from lpf.analytics.viz.chrome import league_line
 
     phase = display_name_from_slug(torneo)
     line = f"{phase}  ·  {detail}" if detail else phase
@@ -46,12 +46,12 @@ def season_header(
 
         return BarHeader(
             title=TeamRegistry.get_instance().display_name_for_slug(equipo, anio),
-            subtitle=_league_line(anio),
+            subtitle=league_line(anio),
             detail=line,
             crest_slug=equipo,
             crest_year=anio,
         )
-    return BarHeader(title=_league_line(anio), subtitle=line)
+    return BarHeader(title=league_line(anio), subtitle=line)
 
 
 def draw_ranked_bars(

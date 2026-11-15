@@ -15,19 +15,18 @@ from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import PassNetworkResultDict
-from lpf.analytics.viz.crests import draw_crest
-from lpf.analytics.viz.pass_map import _draw_attack_direction
-from lpf.analytics.viz.shot_map import (
-    _club_venue,
-    _cobertura_incompleta,
-    _league_line,
-    _new_shot_map_axes,
-    _stamp_incomplete_coverage,
-    _stamp_unlocated,
-    _summary_from_meta,
-    plot_x,
-    plot_y,
+from lpf.analytics.viz.chrome import (
+    attack_direction,
+    club_venue,
+    cobertura_incompleta,
+    league_line,
+    stamp_incomplete_coverage,
+    stamp_unlocated,
+    summary_from_meta,
 )
+from lpf.analytics.viz.crests import draw_crest
+from lpf.analytics.viz.pitch import plot_x, plot_y
+from lpf.analytics.viz.shot_map import _new_shot_map_axes
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     FOOTER_SIZE,
@@ -137,20 +136,20 @@ class PassNetwork:
                 f"Match '{meta.match_id}' is missing home_team/away_team names"
             )
         home_slug, away_slug = venues
-        club_venue = _club_venue(equipo, home_slug, away_slug)
-        if club_venue is None:
+        venue = club_venue(equipo, home_slug, away_slug)
+        if venue is None:
             raise ValueError(
                 f"equipo '{equipo}' does not participate in this fixture"
             )
-        club_slug = home_slug if club_venue == "home" else away_slug
+        club_slug = home_slug if venue == "home" else away_slug
         club_id = loader.team_id_for_match(meta, club_slug)
         xi = _starting_xi(events, club_id, equipo)
-        coverage = _summary_from_meta(meta.coverage)
+        coverage = summary_from_meta(meta.coverage)
         edges, sin_ubicacion = _aggregate_edges(
             events,
             club_id=club_id,
             xi=xi,
-            venue=club_venue,
+            venue=venue,
             umbral=threshold,
         )
         nodes = _aggregate_nodes(edges, meta.anio)
@@ -159,7 +158,7 @@ class PassNetwork:
             nodes=nodes,
             sin_ubicacion=sin_ubicacion,
             umbral=threshold,
-            venue=club_venue,
+            venue=venue,
             club_slug=club_slug,
             home_slug=home_slug,
             away_slug=away_slug,
@@ -169,7 +168,7 @@ class PassNetwork:
             anio=meta.anio,
             torneo=torneo,
             coverage=coverage,
-            cobertura_incompleta=_cobertura_incompleta(coverage),
+            cobertura_incompleta=cobertura_incompleta(coverage),
         )
 
     def _render(self, built: _BuiltNetwork) -> Figure:
@@ -376,7 +375,7 @@ def _compose_header(ax_head: Any, built: _BuiltNetwork) -> None:
     ax_head.text(
         0.5,
         0.33,
-        _league_line(built.anio),
+        league_line(built.anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -398,7 +397,7 @@ def _compose_header(ax_head: Any, built: _BuiltNetwork) -> None:
         fontfamily=FONT_FAMILY,
     )
     if built.cobertura_incompleta:
-        _stamp_incomplete_coverage(ax_head)
+        stamp_incomplete_coverage(ax_head)
 
 
 def _compose_sidelines(ax_pitch: Any, built: _BuiltNetwork) -> None:
@@ -435,7 +434,7 @@ def _compose_footer(
 ) -> None:
     total_passes = sum(edge.weight for edge in drawn_edges)
     index = centralisation_index([node.given for node in built.nodes])
-    _draw_attack_direction(ax_foot, attacks_left=built.venue == "home")
+    attack_direction(ax_foot, attacks_left=built.venue == "home")
     ax_foot.text(
         0.5,
         0.67,
@@ -456,7 +455,7 @@ def _compose_footer(
         fontsize=SUBTITLE_SIZE,
         fontfamily=FONT_FAMILY,
     )
-    _stamp_unlocated(ax_foot, built.sin_ubicacion)
+    stamp_unlocated(ax_foot, built.sin_ubicacion)
 
 
 def _draw_network_edges(

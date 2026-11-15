@@ -13,22 +13,27 @@ from lpf.analytics.data.team_colors import player_colors, vs_rival_colors
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import ShotMapResultDict, ShotMapScoresDict
+from lpf.analytics.viz.chrome import (
+    club_venue as _club_venue,
+    cobertura_incompleta as _cobertura_incompleta,
+    league_line as _league_line,
+    stamp_incomplete_coverage as _stamp_incomplete_coverage,
+    stamp_unlocated as _stamp_unlocated,
+    summary_from_meta as _summary_from_meta,
+)
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pitch import plot_x, plot_y
 from lpf.analytics.viz.shot_outcomes import ShotOutcomeClassifier
 from lpf.analytics.viz.style import (
-    COVERAGE_INCOMPLETE_LABEL,
     FONT_FAMILY,
     FOOTER_SIZE,
     GOAL_MARKER_SIZE,
-    LEAGUE_NAME,
     LEGEND_CATEGORIES,
     LEGEND_SIZE,
     MARKER_ZORDER,
     SHOT_MARKER_SIZE,
     SHOT_MARKERS,
     SIDELINE_SIZE,
-    STAMP_COLOR,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_legend_count,
@@ -36,7 +41,6 @@ from lpf.analytics.viz.style import (
     format_official_score,
     format_shots_pair,
     format_shots_total,
-    format_unlocated,
 )
 
 __all__ = [
@@ -47,7 +51,7 @@ __all__ = [
     "plot_x",
     "plot_y",
 ]
-from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage
+from lpf.core.coverage import aggregate_coverage
 
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -69,57 +73,6 @@ def _score_field(payload: dict[str, Any], key: str) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
-
-
-def _summary_from_meta(coverage: Coverage) -> CoverageSummary:
-    return CoverageSummary(
-        complete=int(coverage is Coverage.complete),
-        partial=int(coverage is Coverage.partial),
-        missing=int(coverage is Coverage.missing),
-        unknown=int(coverage is Coverage.unknown),
-        total=1,
-    )
-
-
-def _cobertura_incompleta(summary: CoverageSummary) -> bool:
-    return (summary.partial + summary.missing + summary.unknown) > 0
-
-
-def _league_line(anio: str | int | None) -> str:
-    text = "" if anio is None else str(anio)
-    if len(text) == 4 and text.isdigit():
-        return f"{LEAGUE_NAME} — {int(text)}"
-    return LEAGUE_NAME
-
-
-def _stamp_incomplete_coverage(ax_head: Any) -> None:
-    """Header stamp shared by shot maps and pass maps."""
-    ax_head.text(
-        0.5,
-        0.02,
-        COVERAGE_INCOMPLETE_LABEL,
-        ha="center",
-        va="bottom",
-        color=STAMP_COLOR,
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-
-
-def _stamp_unlocated(ax_foot: Any, count: int) -> None:
-    """Footer notice shared by shot maps and pass maps."""
-    if not count:
-        return
-    ax_foot.text(
-        0.5,
-        0.08,
-        format_unlocated(count),
-        ha="center",
-        va="center",
-        color=STAMP_COLOR,
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
 
 
 def _scatter_shots(
@@ -231,14 +184,6 @@ def _new_shot_map_axes() -> tuple[Any, Any, Any, Any, Any]:
     pitch = make_pitch()
     pitch.draw(ax=ax_pitch)
     return fig, ax_head, ax_pitch, ax_foot, pitch
-
-
-def _club_venue(equipo: str, home_slug: str, away_slug: str) -> str | None:
-    if equipo == home_slug:
-        return "home"
-    if equipo == away_slug:
-        return "away"
-    return None
 
 
 def _draw_vs_rival(

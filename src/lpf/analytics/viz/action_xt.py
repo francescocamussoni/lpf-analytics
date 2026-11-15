@@ -26,7 +26,7 @@ from lpf.analytics.types import (
 )
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.hbar import BarHeader, club_bar_color, draw_ranked_bars
-from lpf.analytics.viz.shot_map import _league_line
+from lpf.analytics.viz.chrome import league_line
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     LEGEND_SIZE,
@@ -570,7 +570,7 @@ def plot_action_xt_chain(
     ax_head.text(
         0.5,
         0.33,
-        _league_line(chain.anio),
+        league_line(chain.anio),
         ha="center",
         va="center",
         color="#c7d5cc",
@@ -711,7 +711,7 @@ def _bars_header(
         assert equipo is not None and rival is not None and anio is not None
         return BarHeader(
             title=_club_display(equipo, year=anio),
-            subtitle=_league_line(anio),
+            subtitle=league_line(anio),
             detail=_bars_fixture_line(
                 anio=anio,
                 torneo=torneo,
