@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from lpf.core.config import get_data_root
 
 _YES = frozenset({"s", "si", "sí"})
 _NO = frozenset({"n", "no", ""})
+XG_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -70,3 +74,58 @@ def confirm(key: str) -> bool:
         return False
     answer = input(prompt).strip().lower()
     return answer in _YES
+
+
+def _commit(destination: Path, dump: Callable[[Path], None]) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    try:
+        dump(temporary)
+        os.replace(temporary, destination)
+    except Exception:
+        if temporary.exists():
+            temporary.unlink()
+        raise
+    return destination
+
+
+def save_xg(model: Any) -> Path:
+    import joblib
+
+    destination = model_path("xg")
+
+    def dump(temporary: Path) -> None:
+        joblib.dump({"version": XG_VERSION, "model": model}, temporary)
+
+    return _commit(destination, dump)
+
+
+def load_xg() -> Any:
+    import joblib
+
+    path = model_path("xg")
+    if not path.is_file():
+        raise missing("xg")
+    try:
+        payload = joblib.load(path)
+    except Exception as exc:
+        raise ModelUnreadable(path) from exc
+    if not isinstance(payload, dict) or "version" not in payload:
+        raise missing("xg")
+    if int(payload["version"]) != XG_VERSION:
+        raise missing("xg")
+    model = payload.get("model")
+    if model is None:
+        raise ModelUnreadable(path)
+    return model
+
+
+def ensure_xg(fit: Callable[[], Any]) -> Any:
+    try:
+        return load_xg()
+    except ModelMissing as exc:
+        if not confirm("xg"):
+            raise exc
+        model = fit()
+        save_xg(model)
+        return model
