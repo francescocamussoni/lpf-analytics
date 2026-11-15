@@ -23,6 +23,9 @@ def _seed(root: Path, fixture_data_root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(fixture_data_root / "events", root / "events", dirs_exist_ok=True)
     shutil.copytree(fixture_data_root / "players", root / "players", dirs_exist_ok=True)
+    models = fixture_data_root / "models"
+    if models.is_dir():
+        shutil.copytree(models, root / "models", dirs_exist_ok=True)
     return root
 
 

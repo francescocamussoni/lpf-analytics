@@ -132,7 +132,7 @@
   "n_excluded": 0,
   "n_chains": 242262,
   "n_actions": 1839048,
-  "xg_source": "C:\\Users\\camus\\OneDrive\\Documentos\\Sports Analytics\\scrapping\\src\\lpf\\analytics\\models\\xg_model.joblib",
+  "xg_source": "models/xg.joblib",
   "coverage": {
     "complete": 915,
     "partial": 0,
