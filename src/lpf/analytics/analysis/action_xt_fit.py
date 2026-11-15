@@ -144,12 +144,12 @@ def fit_action_xt(
         fecha=fecha,
         jugador=jugador,
     )
-    from lpf.analytics.analysis.xt_surface import _packaged_xg
+    from lpf.analytics.analysis.xt_surface import _canonical_xg
     from lpf.analytics.data.loader import DataLoader
-    from lpf.analytics.models.xg import saved_xg_model_path
+    from lpf.analytics.models.store import model_path
 
-    strategy = _packaged_xg()
-    xg_source = str(saved_xg_model_path())
+    strategy = _canonical_xg()
+    xg_source = str(model_path("xg"))
     loader = DataLoader.get_instance()
     matches = loader.find_matches()
     complete = [meta for meta in matches if meta.coverage == Coverage.complete]

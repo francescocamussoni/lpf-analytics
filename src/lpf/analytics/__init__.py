@@ -120,8 +120,10 @@ def analyze_shots(
 
     """
     from lpf.analytics.analysis.shots import ShotAnalyzer
+    from lpf.analytics.analysis.xg_model import fit_model
     from lpf.analytics.data.loader import DataLoader
-    from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
+    from lpf.analytics.models.store import ensure_xg
+    from lpf.analytics.models.xg import ModelXGStrategy
 
     loader = DataLoader.get_instance()
     year = None if anio is None else str(anio)
@@ -139,7 +141,8 @@ def analyze_shots(
         year,
     )
 
-    strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
+    estimator = xg_model if xg_model is not None else ensure_xg(lambda: fit_model()[0])
+    strategy = ModelXGStrategy(estimator)
     coverage = loader.summarize_coverage(
         anio=year, equipo=equipo, torneo=torneo, partido=partido
     )
@@ -599,13 +602,16 @@ def analyze_radar_player(
         Goalkeeper, fewer than 400 minutes at ``equipo``, or unresolved player.
     """
     from lpf.analytics.analysis.player_radar import PlayerRadarAnalyzer
+    from lpf.analytics.analysis.xg_model import fit_model
     from lpf.analytics.data.loader import DataLoader
-    from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy
+    from lpf.analytics.models.store import ensure_xg
+    from lpf.analytics.models.xg import ModelXGStrategy
 
     loader = DataLoader.get_instance()
     loader.require_torneo(torneo, anio=str(anio))
     coverage = loader.summarize_coverage(anio=str(anio), torneo=torneo, equipo=equipo)
-    strategy = ModelXGStrategy(xg_model) if xg_model is not None else FallbackXGStrategy()
+    estimator = xg_model if xg_model is not None else ensure_xg(lambda: fit_model()[0])
+    strategy = ModelXGStrategy(estimator)
     analyzer = PlayerRadarAnalyzer(xg_strategy=strategy)
     return analyzer.compute(
         equipo=equipo,

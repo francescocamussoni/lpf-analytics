@@ -13,7 +13,7 @@ onto Liga Profesional Opta events:
   ``challenge`` / ``attempted_tackle`` / ``tackle`` as **Desafíos/entradas**;
   **Recuperos post-duelo** look ahead 5 s; long balls are split by a 3 s
   duel window for the same player.
-* npxG uses the product ``FallbackXGStrategy`` (LPF coefficients), excluding
+* npxG uses the canonical xG model, excluding
   penalties. xG assisted attaches to the next same-team open-play or assisted
   shot.
 """
@@ -28,7 +28,7 @@ from lpf.analytics.analysis.base import AnalysisResult, BaseAnalyzer
 from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import BOX_X_MIN, BOX_Y_MAX, BOX_Y_MIN, FINAL_THIRD_X
-from lpf.analytics.models.xg import FallbackXGStrategy, ModelXGStrategy, XGStrategy
+from lpf.analytics.models.xg import ModelXGStrategy, XGStrategy
 from lpf.analytics.types import PlayerRadarStatsDict, RadarAxisDict
 from lpf.core.coverage import Coverage, CoverageSummary
 
@@ -240,7 +240,15 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
     """Season player radar for one club in one tournament."""
 
     def __init__(self, xg_strategy: XGStrategy | None = None) -> None:
-        self._xg = xg_strategy or FallbackXGStrategy()
+        self._xg = xg_strategy
+
+    def _resolved_xg(self) -> XGStrategy:
+        if self._xg is None:
+            from lpf.analytics.analysis.xg_model import fit_model
+            from lpf.analytics.models.store import ensure_xg
+
+            self._xg = ModelXGStrategy(ensure_xg(lambda: fit_model()[0]))
+        return self._xg
 
     def run(self, *args: Any, **kwargs: Any) -> AnalysisResult:
         return self.compute(
@@ -554,7 +562,7 @@ class PlayerRadarAnalyzer(BaseAnalyzer):
         xg_map = {
             event.event_id: xg
             for event, xg in zip(
-                events, self._xg.predict(events), strict=False
+                events, self._resolved_xg().predict(events), strict=False
             )
         }
         players_by_team: dict[str, set[str]] = defaultdict(set)

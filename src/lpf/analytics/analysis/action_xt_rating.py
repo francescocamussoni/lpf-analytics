@@ -95,11 +95,11 @@ def analyze_action_xt_rating(
         threshold = _MINUTES
 
     from lpf.analytics.analysis.lineup import minutes_from_events, segment_match
-    from lpf.analytics.analysis.xt_surface import _packaged_xg
+    from lpf.analytics.analysis.xt_surface import _canonical_xg
     from lpf.analytics.data.loader import DataLoader
 
     loader = DataLoader.get_instance()
-    strategy = _packaged_xg()
+    strategy = _canonical_xg()
     if scope == "match":
         assert anio is not None and torneo and equipo and rival
         matches = [

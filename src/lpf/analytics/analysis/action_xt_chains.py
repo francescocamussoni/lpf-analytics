@@ -434,12 +434,12 @@ def list_ranked_chains(
         anio=anio, torneo=torneo, equipo=equipo, rival=rival, fecha=fecha
     )
 
-    from lpf.analytics.analysis.xt_surface import _packaged_xg
+    from lpf.analytics.analysis.xt_surface import _canonical_xg
     from lpf.analytics.data.loader import DataLoader
     from lpf.core.coverage import Coverage
 
     loader = DataLoader.get_instance()
-    strategy = _packaged_xg()
+    strategy = _canonical_xg()
     if scope == "match":
         assert anio is not None and torneo and equipo and rival
         matches = [

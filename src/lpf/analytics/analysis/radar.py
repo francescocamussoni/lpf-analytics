@@ -7,7 +7,7 @@ from typing import Any
 
 from lpf.analytics.analysis.base import AnalysisResult, BaseAnalyzer
 from lpf.analytics.models.canonical_event import CanonicalEvent
-from lpf.analytics.models.xg import FallbackXGStrategy
+from lpf.analytics.models.xg import ModelXGStrategy, XGStrategy
 from lpf.analytics.types import RadarStatsDict
 from lpf.core.coverage import CoverageSummary
 
@@ -26,8 +26,16 @@ METRIC_NAMES: list[str] = [
 class RadarAnalyzer(BaseAnalyzer):
     """Compute per-90 team metrics for a tournament."""
 
-    def __init__(self) -> None:
-        self._xg_strategy = FallbackXGStrategy()
+    def __init__(self, xg_strategy: XGStrategy | None = None) -> None:
+        self._xg_strategy = xg_strategy
+
+    def _resolved_xg(self) -> XGStrategy:
+        if self._xg_strategy is None:
+            from lpf.analytics.analysis.xg_model import fit_model
+            from lpf.analytics.models.store import ensure_xg
+
+            self._xg_strategy = ModelXGStrategy(ensure_xg(lambda: fit_model()[0]))
+        return self._xg_strategy
 
     def run(  # type: ignore[override]
         self,
@@ -103,7 +111,7 @@ class RadarAnalyzer(BaseAnalyzer):
 
     def _sum_xg(self, events: list[CanonicalEvent]) -> float:
         shots = [event for event in events if self._is_shot(event)]
-        return float(sum(self._xg_strategy.predict(shots)))
+        return float(sum(self._resolved_xg().predict(shots)))
 
     @staticmethod
     def _is_pass_completed(event: CanonicalEvent) -> bool:

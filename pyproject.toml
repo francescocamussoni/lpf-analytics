@@ -55,7 +55,6 @@ where = ["src"]
 [tool.setuptools.package-data]
 "lpf" = ["py.typed"]
 "lpf.scraping.resources" = ["*.yml"]
-"lpf.analytics.models" = ["*.joblib"]
 
 [tool.ruff]
 line-length = 100

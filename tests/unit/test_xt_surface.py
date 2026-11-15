@@ -109,7 +109,7 @@ def test_goal_probability_is_mean_packaged_xg(
     xt_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "lpf.analytics.analysis.xt_surface._packaged_xg",
+        "lpf.analytics.analysis.xt_surface._canonical_xg",
         lambda: _FixedXG(0.25),
     )
     surface, metrics = analytics.fit_xt_surface()
@@ -275,7 +275,7 @@ def test_fit_counts_a_carry_in_the_grid(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "lpf.analytics.analysis.xt_surface._packaged_xg",
+        "lpf.analytics.analysis.xt_surface._canonical_xg",
         lambda: _FixedXG(0.0),
     )
     folder = (

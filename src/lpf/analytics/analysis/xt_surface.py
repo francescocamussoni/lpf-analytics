@@ -149,20 +149,13 @@ def _five_updates(
     )
 
 
-def _packaged_xg():
-    """Load the packaged estimator. Missing or unreadable files fail closed."""
-    import joblib
+def _canonical_xg():
+    """Load the data-root xG model, asking to fit it when it is missing."""
+    from lpf.analytics.analysis.xg_model import fit_model
+    from lpf.analytics.models.store import ensure_xg
+    from lpf.analytics.models.xg import ModelXGStrategy
 
-    from lpf.analytics.models.xg import ModelXGStrategy, saved_xg_model_path
-
-    path = saved_xg_model_path()
-    if not path.is_file():
-        raise ValueError(f"Packaged xG model not found: {path}")
-    try:
-        model = joblib.load(path)
-    except Exception as exc:
-        raise ValueError(f"Could not read packaged xG model at {path}") from exc
-    return ModelXGStrategy(model)
+    return ModelXGStrategy(ensure_xg(lambda: fit_model()[0]))
 
 
 def fit_xt_surface(
@@ -185,7 +178,7 @@ def fit_xt_surface(
     )
     from lpf.analytics.data.loader import DataLoader
 
-    strategy = _packaged_xg()
+    strategy = _canonical_xg()
     loader = DataLoader.get_instance()
     matches = loader.find_matches()
     complete = [meta for meta in matches if meta.coverage == Coverage.complete]

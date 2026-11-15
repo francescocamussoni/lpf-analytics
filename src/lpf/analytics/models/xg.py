@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 from typing import Protocol
 
 from sklearn.base import BaseEstimator
@@ -17,11 +16,6 @@ from lpf.analytics.models.pitch import (
     LEGACY_GOAL_Y,
     to_legacy,
 )
-
-
-def saved_xg_model_path() -> Path:
-    """Path of the packaged xG estimator (``xg_model.joblib`` next to this module)."""
-    return Path(__file__).resolve().parent / "xg_model.joblib"
 
 
 class XGStrategy(Protocol):
@@ -68,38 +62,6 @@ def goal_bearing_degrees(x: float, y: float) -> float:
     ``x`` and ``y`` are already metres on the 105×68 pitch.
     """
     return math.degrees(math.atan2(abs(y - GOAL_Y), max(GOAL_X - x, 0.01)))
-
-
-#: Logistic coefficients fitted once on the 2025 Liga Profesional season
-#: (24k attempts, 8.4% conversion). Ordered as in ``_shot_features``.
-_FALLBACK_INTERCEPT = -1.2245
-_FALLBACK_COEFS = (-0.09791, 1.68716, -1.29720, 0.39402)
-
-
-class FallbackXGStrategy:
-    """
-    Distance + angle logistic fallback for xG estimation.
-
-    Adaptation Notes
-    ----------------
-    Deterministic estimator used when no fitted model is supplied to
-    ``analyze_shots``. Coefficients are pre-calibrated on Liga Profesional data so
-    that season-level xG totals track actual goals, but this is NOT a
-    substitute for the train/test-validated model from ``fit_xg_model()``.
-    """
-
-    def predict(self, events: list[CanonicalEvent]) -> list[float]:
-        values: list[float] = []
-        for event in events:
-            if event.type_name != "shot" or event.own_goal:
-                values.append(0.0)
-                continue
-            features = _shot_features(event)
-            log_odds = _FALLBACK_INTERCEPT + sum(
-                coef * value for coef, value in zip(_FALLBACK_COEFS, features, strict=True)
-            )
-            values.append(1.0 / (1.0 + math.exp(-log_odds)))
-        return values
 
 
 class ModelXGStrategy:

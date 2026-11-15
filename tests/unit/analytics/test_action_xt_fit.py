@@ -29,7 +29,7 @@ def test_fit_deterministic_and_importance(action_xt_root: Path) -> None:
     assert metrics_a["n_actions"] >= 1
     assert metrics_a["importance"]
     assert model_a.n_matches == model_b.n_matches
-    assert "xg_model.joblib" in metrics_a["xg_source"].replace("\\", "/")
+    assert metrics_a["xg_source"].replace("\\", "/").endswith("models/xg.joblib")
 
 
 def test_fit_does_not_write(action_xt_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:

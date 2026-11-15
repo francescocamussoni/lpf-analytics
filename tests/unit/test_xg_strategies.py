@@ -17,7 +17,6 @@ from lpf.analytics.data.opta.qualifiers import to_pitch_x, to_pitch_y
 from lpf.analytics.models.canonical_event import CanonicalEvent
 from lpf.analytics.models.pitch import to_legacy
 from lpf.analytics.models.xg import (
-    FallbackXGStrategy,
     ModelXGStrategy,
     goal_bearing_degrees,
     shot_distance_m,
@@ -48,19 +47,6 @@ def _shot(**kwargs) -> CanonicalEvent:
     }
     defaults.update(kwargs)
     return CanonicalEvent(**defaults)  # type: ignore[arg-type]
-
-
-def test_fallback_returns_values_in_range():
-    strategy = FallbackXGStrategy()
-    values = strategy.predict([_shot(), _shot(x=50.0, y=50.0)])
-    assert len(values) == 2
-    assert all(0.0 <= v <= 1.0 for v in values)
-
-
-def test_fallback_reproducibility():
-    strategy = FallbackXGStrategy()
-    event = _shot()
-    assert strategy.predict([event]) == strategy.predict([event])
 
 
 def test_prediction_row_matches_training_row():

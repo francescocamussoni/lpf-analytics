@@ -299,6 +299,44 @@ def test_action_xt_canonical_names(tmp_path: Path) -> None:
     assert (tmp_path / "models" / "action_xt.joblib").is_file()
 
 
+def test_zone_fit_asks_for_xg_before_training(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configure(data_root=tmp_path)
+    from lpf.analytics.analysis.action_xt_fit import fit_action_xt
+    from lpf.analytics.analysis.xt_surface import fit_xt_surface
+    from lpf.analytics.models import store
+
+    monkeypatch.setattr(store.sys.stdin, "isatty", lambda: True)
+    prompts: list[str] = []
+
+    def _answer(prompt: str) -> str:
+        prompts.append(prompt)
+        return "n"
+
+    monkeypatch.setattr("builtins.input", _answer)
+    with pytest.raises(store.ModelMissing) as excinfo:
+        fit_xt_surface()
+    assert excinfo.value.command == "lpf analyze xg-fit"
+    assert prompts[0].startswith("No está el modelo de xG.")
+    assert not (tmp_path / "models" / "xt.json").exists()
+
+    prompts.clear()
+    with pytest.raises(store.ModelMissing):
+        fit_action_xt()
+    assert prompts[0].startswith("No está el modelo de xG.")
+    assert not (tmp_path / "models" / "action_xt.json").exists()
+
+
+def test_fallback_xg_is_gone() -> None:
+    root = Path("src/lpf")
+    text = "\n".join(path.read_text(encoding="utf-8") for path in root.rglob("*.py"))
+    assert "FallbackXGStrategy" not in text
+    assert "saved_xg_model_path" not in text
+    assert "_FALLBACK_INTERCEPT" not in text
+    assert not Path("src/lpf/analytics/models/xg_model.joblib").exists()
+
+
 def test_model_missing_names_the_command() -> None:
     from lpf.analytics.models.store import ModelMissing, missing
 

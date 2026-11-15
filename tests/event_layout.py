@@ -31,7 +31,7 @@ def isolated_data_root(tmp_path: Path, *event_relatives: str) -> Path:
         destination = root / "events" / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(source.read_bytes())
-    for folder in ("players", "crests"):
+    for folder in ("players", "crests", "models"):
         src_dir = FIXTURES / folder
         if not src_dir.is_dir():
             continue
