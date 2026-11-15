@@ -65,10 +65,10 @@ No había comando de análisis en el paquete viejo. Equivalencias de API → sub
 | `analyze_pass_network` | `lpf analyze network` |
 | `analyze_pass_heatmap` | `lpf analyze heatmap` |
 | `analyze_radar` | `lpf analyze radar` |
-| `fit_xg_model` | `lpf analyze xg-fit` (`--output` persiste el modelo) |
+| `fit_xg_model` | `lpf analyze xg-fit` (escribe `{data_root}/models/xg.joblib`) |
 | `plot_shot_map_vs_rival` / `plot_shot_map_player` | `lpf analyze shot-map` (`--output` guarda PNG) |
 
-La API no toca el disco. En la CLI, `--output` aplica a `xg-fit` (modelo) y a `shot-map` (PNG).
+`fit_*` no escribe su archivo. La CLI `*-fit` y un sí a la pregunta lo hacen desde `lpf.analytics.models.store`. `--output` de un PNG sigue en `shot-map`.
 
 ## Configuración de datos
 

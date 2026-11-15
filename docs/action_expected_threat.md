@@ -6,7 +6,7 @@ Producto **distinto** de la [amenaza por posición](./expected_threat.md). Valor
 xT = \hat{p}(\text{la cadena termina en remate}) \times \hat{xG}(\text{features}).
 \]
 
-El goles esperados **real** del remate que cierra una cadena sale del modelo empaquetado `xg_model.joblib` (etiqueta del segundo paso). No se usan goles/tiros ni se reentrena xG aquí.
+El goles esperados **real** del remate que cierra una cadena sale de `{data_root}/models/xg.joblib` (etiqueta del segundo paso). No se usan goles/tiros ni se reentrena xG aquí.
 
 ## Cadenas
 

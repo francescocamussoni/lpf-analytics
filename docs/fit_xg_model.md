@@ -80,14 +80,8 @@ Entran tiros con coordenadas de partidos con local resuelto. Quedan afuera los a
 ## Rendimiento
 
 - Primera ejecución: ~30–60 segundos con ~1.700 archivos de partido (depende del hardware).
-- La API **no** escribe el modelo. La CLI sí: `lpf analyze xg-fit --output xg_model.joblib`.
-- Desde Python, guardalo a mano si hace falta reutilizarlo:
-
-```python
-import joblib
-joblib.dump(model, "xg_model.joblib")
-model = joblib.load("xg_model.joblib")
-```
+- `fit_xg_model` no escribe el archivo. `lpf analyze xg-fit` lo guarda en `{data_root}/models/xg.joblib`.
+- Sin ese archivo, `analyze_shots` pregunta si hay consola. Un sí entrena y guarda. Un no levanta `ModelMissing`.
 
 ---
 
@@ -123,5 +117,5 @@ assert metrics["auc_roc"] >= 0.70  # gate de calidad del spec
 ## Notas
 
 - Opta no trae xG pre-calculado (a diferencia de StatsBomb `statsbomb_xg`).
-- Sin modelo, `analyze_shots` usa `FallbackXGStrategy` (heurística distancia+ángulo). Eso no es este pipeline.
+- Sin `xg_model` y sin `{data_root}/models/xg.joblib`, `analyze_shots` pregunta si hay una consola. No hay fórmula de reemplazo.
 - La carga anota el partido completo antes de filtrar por equipo, así la acción anterior puede ser del rival.

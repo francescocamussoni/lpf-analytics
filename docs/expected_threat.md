@@ -32,7 +32,7 @@ Si \(M_i + S_i = 0\), las dos valen 0.
 P(\text{gol}\mid\text{remate})_i = \frac{\sum \mathrm{xG}}{S_i}
 \]
 
-cuando \(S_i > 0\), y 0 si no hay remates. La suma es el xG del modelo empaquetado `xg_model.joblib` sobre los mismos remates que entran en \(S\). Antes de puntuar, cada partido se anota con la acción previa y el equipo local. Si ese archivo no se puede leer, el ajuste falla con la ruta. No se reentrena y no se usa el respaldo logístico. Un gol de mitad de cancha no pone la zona en 1. El JSON es la versión 3; una versión 2 se rechaza.
+cuando \(S_i > 0\), y 0 si no hay remates. La suma es el xG de `{data_root}/models/xg.joblib` sobre los mismos remates que entran en \(S\). Antes de puntuar, cada partido se anota con la acción previa y el equipo local. Si ese archivo no está, se pregunta si se entrena. Si no se puede leer, el ajuste falla con la ruta. Un gol de mitad de cancha no pone la zona en 1. El JSON es la versión 3; una versión 2 se rechaza.
 
 \[
 T_{ij} = \frac{\text{movimientos de } i \text{ a } j}{M_i}

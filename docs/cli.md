@@ -204,7 +204,7 @@ lpf --json analyze pass-network --anio 2025 --torneo apertura --equipo rosario-c
 lpf --json analyze pass-heatmap --anio 2025 --torneo apertura --equipo rosario-central --rival river-plate
 lpf --json analyze danger-pass-heatmap --anio 2025 --torneo apertura --equipo rosario-central
 lpf --json analyze passes --equipo rosario-central --partido 1cozui22l093mgdx7d0il5bf8
-lpf analyze xg-fit --output xg_model.joblib
+lpf analyze xg-fit
 ```
 
 Mezclar `--jugador` con `--rival` o `--fecha` en `shot-map` sale ≠ 0 (alcance inválido).
