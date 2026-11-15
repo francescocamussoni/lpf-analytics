@@ -11,10 +11,10 @@ from typing import Any
 from lpf.analytics.data.loader import DataLoader, MatchMeta, data_root_error
 from lpf.analytics.data.team_colors import player_colors, vs_rival_colors
 from lpf.analytics.models.canonical_event import CanonicalEvent
-from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import ShotMapResultDict, ShotMapScoresDict
 from lpf.analytics.viz.crests import draw_crest
+from lpf.analytics.viz.pitch import plot_x, plot_y
 from lpf.analytics.viz.shot_outcomes import ShotOutcomeClassifier
 from lpf.analytics.viz.style import (
     COVERAGE_INCOMPLETE_LABEL,
@@ -50,29 +50,6 @@ __all__ = [
 from lpf.core.coverage import Coverage, CoverageSummary, aggregate_coverage
 
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def plot_x(x: float, *, venue: str) -> float:
-    """Place a shot on the full pitch: home attacks left, away attacks right.
-
-    The canonical ``x`` is already in the attacking frame, in metres. Home is
-    mirrored so that side attacks toward ``x=0``; away keeps ``x`` unchanged.
-    """
-    if venue == "home":
-        return PITCH_LENGTH - x
-    return x
-
-
-def plot_y(y: float, *, venue: str) -> float:
-    """Keep left and right flanks consistent after home/away ``x`` orientation.
-
-    The canonical ``y`` is in the attacking frame, in metres. Home mirrors
-    ``x`` only. Away keeps ``x`` (attack to the right), so ``y`` is mirrored;
-    otherwise a 3 and a 4 trade touchlines.
-    """
-    if venue == "home":
-        return PITCH_WIDTH - y
-    return y
 
 
 def _require_fecha(fecha: str) -> None:
