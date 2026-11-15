@@ -48,6 +48,20 @@ def test_draw_order_is_content_sides_title_foot_panel() -> None:
     plt.close(fig)
 
 
+def test_sideline_forwards_zorder_and_clip_on_only_when_set() -> None:
+    fig, ax = plt.subplots()
+    Sideline("Local", zorder=6, clip_on=True).render(
+        ZoneTarget(ax=ax, x=0.0, y=34.0, rotation=90)
+    )
+    Sideline("Visita").render(ZoneTarget(ax=ax, x=105.0, y=34.0, rotation=270))
+    texts = {text.get_text(): text for text in ax.texts}
+    assert texts["Local"].get_zorder() == 6
+    assert texts["Local"].get_clip_on() is True
+    assert texts["Visita"].get_clip_on() is False
+    assert texts["Visita"].get_zorder() != 6
+    plt.close(fig)
+
+
 def test_sideline_lands_on_the_layout_gutter() -> None:
     order: list[str] = []
     fig = (
