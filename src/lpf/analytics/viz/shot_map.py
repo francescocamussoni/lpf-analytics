@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -16,13 +17,15 @@ from lpf.analytics.types import ShotMapResultDict, ShotMapScoresDict
 from lpf.analytics.viz.chrome import (
     club_venue as _club_venue,
     cobertura_incompleta as _cobertura_incompleta,
-    league_line as _league_line,
-    stamp_incomplete_coverage as _stamp_incomplete_coverage,
-    stamp_unlocated as _stamp_unlocated,
+    league_line,
+    stamp_incomplete_coverage,
+    stamp_unlocated,
     summary_from_meta as _summary_from_meta,
 )
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pitch import plot_x, plot_y
+from lpf.analytics.viz.pitch_card import PitchCard, Sideline, ZoneTarget
+from lpf.analytics.viz.pitch_layout import StandardPitchLayout
 from lpf.analytics.viz.shot_outcomes import ShotOutcomeClassifier
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
@@ -33,7 +36,6 @@ from lpf.analytics.viz.style import (
     MARKER_ZORDER,
     SHOT_MARKER_SIZE,
     SHOT_MARKERS,
-    SIDELINE_SIZE,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_legend_count,
@@ -186,167 +188,182 @@ def _new_shot_map_axes() -> tuple[Any, Any, Any, Any, Any]:
     return fig, ax_head, ax_pitch, ax_foot, pitch
 
 
-def _draw_vs_rival(
-    *,
-    drawn: list[tuple[float, float, str, str]],
-    legend: dict[str, tuple[int, int]],
-    total_home: int,
-    total_away: int,
-    sin_ubicacion: int,
-    scores: ShotMapScoresDict,
-    cobertura_incompleta: bool,
-    home_name: str,
-    away_name: str,
-    home_slug: str,
-    away_slug: str,
-    anio: str,
-) -> Any:
-
-    home_color, away_color = vs_rival_colors(home_slug, away_slug)
-    venue_colors = {"home": home_color, "away": away_color}
-
-    fig, ax_head, ax_pitch, ax_foot, pitch = _new_shot_map_axes()
-    _scatter_shots(pitch, ax_pitch, drawn, colors=venue_colors)
-
-    ax_pitch.text(
-        -7.5,
-        34,
-        home_name,
-        rotation=90,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_pitch.text(
-        112.5,
-        34,
-        away_name,
-        rotation=270,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-
-    draw_crest(ax_head, slug=home_slug, x=0.3, y=0.45, zoom=0.4, anio=anio)
-    draw_crest(ax_head, slug=away_slug, x=0.7, y=0.45, zoom=0.4, anio=anio)
-    ax_head.text(
-        0.5,
-        0.62,
-        format_official_score(scores["score_home"], scores["score_away"]),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
-    )
-    ax_head.text(
-        0.5,
-        0.22,
-        _league_line(anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if cobertura_incompleta:
-        _stamp_incomplete_coverage(ax_head)
-
-    ax_foot.text(
-        0.5,
-        0.86,
-        format_shots_pair(total_home, total_away),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    _draw_split_outcome_legend(ax_foot, legend, venue_colors)
-    _stamp_unlocated(ax_foot, sin_ubicacion)
-    return fig
+@dataclass(frozen=True)
+class _VsRivalDraw:
+    drawn: list[tuple[float, float, str, str]]
+    legend: dict[str, tuple[int, int]]
+    total_home: int
+    total_away: int
+    sin_ubicacion: int
+    scores: ShotMapScoresDict
+    cobertura_incompleta: bool
+    home_name: str
+    away_name: str
+    home_slug: str
+    away_slug: str
+    anio: str
+    colors: dict[str, str]
 
 
-def _draw_player(
-    *,
-    drawn: list[tuple[float, float, str, str]],
-    legend: dict[str, tuple[int, int]],
-    total_shots: int,
-    sin_ubicacion: int,
-    cobertura_incompleta: bool,
-    jugador_name: str,
-    anio: str | int,
-    equipo: str,
-) -> Any:
-    fig, ax_head, ax_pitch, ax_foot, pitch = _new_shot_map_axes()
-    venue_colors = player_colors(equipo)
-    _scatter_shots(pitch, ax_pitch, drawn, colors=venue_colors)
+@dataclass(frozen=True)
+class _PlayerDraw:
+    drawn: list[tuple[float, float, str, str]]
+    legend: dict[str, tuple[int, int]]
+    total_shots: int
+    sin_ubicacion: int
+    cobertura_incompleta: bool
+    jugador_name: str
+    anio: str | int
+    equipo: str
+    colors: dict[str, str]
 
-    ax_pitch.text(
-        -7.5,
-        34,
-        "Como local",
-        rotation=90,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_pitch.text(
-        112.5,
-        34,
-        "Como visitante",
-        rotation=270,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=SIDELINE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_head.text(
-        0.5,
-        0.62,
-        jugador_name,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
-    )
-    ax_head.text(
-        0.5,
-        0.22,
-        _league_line(anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if cobertura_incompleta:
-        _stamp_incomplete_coverage(ax_head)
 
-    ax_foot.text(
-        0.5,
-        0.86,
-        format_shots_total(total_shots),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
+class ShotMarks:
+    def __init__(self, drawn: list[tuple[float, float, str, str]], colors: dict[str, str]) -> None:
+        self.drawn = drawn
+        self.colors = colors
+
+    def render(self, target: ZoneTarget) -> None:
+        _scatter_shots(target.pitch, target.ax, self.drawn, colors=self.colors)
+
+
+class ShotMapVsRivalTitle:
+    def __init__(self, data: _VsRivalDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        draw_crest(ax, slug=data.home_slug, x=0.3, y=0.45, zoom=0.4, anio=data.anio)
+        draw_crest(ax, slug=data.away_slug, x=0.7, y=0.45, zoom=0.4, anio=data.anio)
+        ax.text(
+            0.5,
+            0.62,
+            format_official_score(data.scores["score_home"], data.scores["score_away"]),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=TITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight="bold",
+        )
+        ax.text(
+            0.5,
+            0.22,
+            league_line(data.anio),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        if data.cobertura_incompleta:
+            stamp_incomplete_coverage(ax)
+
+
+class ShotMapVsRivalFoot:
+    def __init__(self, data: _VsRivalDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        ax.text(
+            0.5,
+            0.86,
+            format_shots_pair(data.total_home, data.total_away),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=FOOTER_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        _draw_split_outcome_legend(ax, data.legend, data.colors)
+        stamp_unlocated(ax, data.sin_ubicacion)
+
+
+class ShotMapPlayerTitle:
+    def __init__(self, data: _PlayerDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        ax.text(
+            0.5,
+            0.62,
+            data.jugador_name,
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=TITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight="bold",
+        )
+        ax.text(
+            0.5,
+            0.22,
+            league_line(data.anio),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        if data.cobertura_incompleta:
+            stamp_incomplete_coverage(ax)
+        draw_crest(ax, slug=data.equipo, x=0.3, y=0.45, zoom=0.4, anio=data.anio)
+
+
+class ShotMapPlayerFoot:
+    def __init__(self, data: _PlayerDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        ax.text(
+            0.5,
+            0.86,
+            format_shots_total(data.total_shots),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=FOOTER_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        _draw_split_outcome_legend(ax, data.legend, data.colors)
+        stamp_unlocated(ax, data.sin_ubicacion)
+
+
+def _compose_vs_rival(**kwargs: Any) -> Any:
+    home_color, away_color = vs_rival_colors(kwargs["home_slug"], kwargs["away_slug"])
+    data = _VsRivalDraw(
+        colors={"home": home_color, "away": away_color},
+        **kwargs,
     )
-    _draw_split_outcome_legend(ax_foot, legend, venue_colors)
-    _stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.3, y=0.45, zoom=0.4, anio=anio)
-    return fig
+    return (
+        PitchCard(StandardPitchLayout())
+        .side_left(Sideline(data.home_name))
+        .side_right(Sideline(data.away_name))
+        .title(ShotMapVsRivalTitle(data))
+        .content(ShotMarks(data.drawn, data.colors))
+        .foot(ShotMapVsRivalFoot(data))
+        .figure()
+    )
+
+
+def _compose_player(**kwargs: Any) -> Any:
+    data = _PlayerDraw(colors=player_colors(kwargs["equipo"]), **kwargs)
+    return (
+        PitchCard(StandardPitchLayout())
+        .side_left(Sideline("Como local"))
+        .side_right(Sideline("Como visitante"))
+        .title(ShotMapPlayerTitle(data))
+        .content(ShotMarks(data.drawn, data.colors))
+        .foot(ShotMapPlayerFoot(data))
+        .figure()
+    )
 
 
 class ShotMap:
@@ -416,7 +433,7 @@ class ShotMap:
         home_name = str(payload.get("home_team") or display_name_from_slug(home_slug))
         away_name = str(payload.get("away_team") or display_name_from_slug(away_slug))
 
-        figure = _draw_vs_rival(
+        figure = _compose_vs_rival(
             drawn=drawn,
             legend=legend,
             total_home=total_home,
@@ -525,7 +542,7 @@ class ShotMap:
         }
         legend_totals = {cat: sum(pair) for cat, pair in legend_pairs.items()}
         total_shots = sum(legend_totals.values())
-        figure = _draw_player(
+        figure = _compose_player(
             drawn=drawn,
             legend=legend_pairs,
             total_shots=total_shots,

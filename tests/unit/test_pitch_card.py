@@ -108,3 +108,17 @@ def test_a_slot_cannot_be_set_twice_or_after_build() -> None:
     with pytest.raises(ValueError, match="PitchCard is already built"):
         card.foot(Probe("foot", []))
     plt.close(fig)
+
+
+def test_shot_map_draws_through_sideline() -> None:
+    import ast
+    from pathlib import Path
+
+    source = Path("src/lpf/analytics/viz/shot_map.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    numbers = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and node.value in {-7.5, 112.5}
+    ]
+    assert numbers == []
