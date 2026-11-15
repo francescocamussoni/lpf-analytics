@@ -14,7 +14,9 @@ from mplsoccer import Pitch
 import lpf.analytics
 from event_layout import configure_matches
 from lpf.analytics.data.opta.qualifiers import to_pitch_x
-from lpf.analytics.viz.pass_heatmap import PassHeatmap
+from lpf.analytics.models.canonical_event import CanonicalEvent
+from lpf.analytics.models.pitch import PITCH_WIDTH
+from lpf.analytics.viz.pass_heatmap import PassHeatmap, _oriented_xy
 from lpf.analytics.viz.shot_map import plot_x
 
 
@@ -27,6 +29,36 @@ def _close(result: dict) -> None:
     figure = result.get("figure")
     if figure is not None:
         plt.close(figure)
+
+
+def test_attack_right_scope_mirrors_y_and_keeps_x() -> None:
+    event = CanonicalEvent(
+        event_id="1",
+        seq=1,
+        period=1,
+        minute=10,
+        second=0,
+        type_name="pass",
+        raw_type_id=1,
+        outcome="success",
+        team_id="home-fc",
+        player_id="p1",
+        x=30.0,
+        y=20.0,
+        end_x=40.0,
+        end_y=50.0,
+        body_part=None,
+        fast_break=False,
+        on_target=None,
+        head_pass=False,
+        from_set_piece=False,
+    )
+    origin_x, origin_y = _oriented_xy(event, venue=None, punto="salida")
+    end_x, end_y = _oriented_xy(event, venue=None, punto="recepcion")
+    assert origin_x == 30.0
+    assert origin_y == PITCH_WIDTH - 20.0
+    assert end_x == 40.0
+    assert end_y == PITCH_WIDTH - 50.0
 
 
 def test_tournament_aggregates_at_least_two_matches() -> None:

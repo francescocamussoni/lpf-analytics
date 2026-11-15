@@ -18,7 +18,7 @@ from lpf.analytics.analysis.action_xt_chains import (
     list_ranked_chains,
 )
 from lpf.analytics.models.action_xt import ActionThreatModel
-from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
+from lpf.analytics.models.pitch import PITCH_WIDTH
 from lpf.analytics.models.xt import format_published
 from lpf.analytics.types import (
     ActionXTBarsResultDict,
@@ -49,16 +49,15 @@ _KIND_ES = {
 
 
 def _attack_right(
-    x0: float, y0: float, x1: float, y1: float, *, flip: bool
+    x0: float, y0: float, x1: float, y1: float
 ) -> tuple[float, float, float, float]:
-    if not flip:
-        return x0, y0, x1, y1
-    return (
-        PITCH_LENGTH - x0,
-        PITCH_WIDTH - y0,
-        PITCH_LENGTH - x1,
-        PITCH_WIDTH - y1,
-    )
+    """Draw a chain that already attacks right, with the left flank on top.
+
+    Stored coordinates are the acting team's attacking frame, so ``x`` stays.
+    Canonical ``y`` has its origin at the top; the canvas has ``y = 0`` at
+    the bottom.
+    """
+    return x0, PITCH_WIDTH - y0, x1, PITCH_WIDTH - y1
 
 
 def _shirt_label(player_id: str | None, *, year: int | None) -> str | None:
@@ -358,7 +357,6 @@ class _ChainDraw:
     rival_slug: str | None
     pass_color: str
     shot_color: str
-    flip: bool
     year: int | None
 
 
@@ -374,7 +372,7 @@ class ChainMarks:
 
         for action in data.chain.actions:
             x0, y0, x1, y1 = _attack_right(
-                action.x0, action.y0, action.x1, action.y1, flip=data.flip
+                action.x0, action.y0, action.x1, action.y1
             )
             number = _shirt_number(action.player_id, year=data.year)
             if action.kind == "pass":
@@ -552,16 +550,12 @@ def plot_action_xt_chain(
     pass_color = palette["primary"]
     shot_color = palette["secondary"] if palette["secondary"] != pass_color else "#e74c3c"
 
-    # flip if chain owner is the away side in stored attack-right home frame
-    flip = bool(chain.away_team_id and chain.team_id == chain.away_team_id)
-
     data = _ChainDraw(
         chain=chain,
         club_slug=club_slug,
         rival_slug=rival_slug,
         pass_color=pass_color,
         shot_color=shot_color,
-        flip=flip,
         year=year,
     )
     figure = (

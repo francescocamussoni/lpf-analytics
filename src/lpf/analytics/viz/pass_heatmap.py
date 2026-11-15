@@ -173,7 +173,8 @@ def _oriented_xy(
     else:
         x, y = event.x, event.y
     if venue is None:
-        return x, y
+        # Tournament points already attack right, so they take the away flank.
+        return x, plot_y(y, venue="away")
     return plot_x(x, venue=venue), plot_y(y, venue=venue)
 
 

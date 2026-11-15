@@ -58,6 +58,8 @@ def test_surface_labels_attack_right_and_does_not_refit(tmp_path, monkeypatch) -
         xs = [text.get_position()[0] for text in labels]
         assert min(xs) < 20
         assert max(xs) > 100
+        low_y_cell = next(text for text in labels if text.get_text() == "0.000")
+        assert low_y_cell.get_position()[1] > 60
         ax = result["figure"].axes[0]
         mesh = ax.collections[-1]
         assert to_hex(mesh.get_cmap()(1.0)).lower() == XT_SURFACE_GREEN.lower()

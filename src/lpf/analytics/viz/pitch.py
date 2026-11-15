@@ -56,12 +56,14 @@ def plot_x(x: float, *, venue: str) -> float:
 
 
 def plot_y(y: float, *, venue: str) -> float:
-    """Keep left and right flanks consistent after home/away ``x`` orientation.
+    """Keep each flank on the same touchline after the ``x`` orientation.
 
-    The canonical ``y`` is in the attacking frame, in metres. Home is
-    mirrored (``PITCH_WIDTH - y``) so the same flank stays on the same
-    touchline after ``x`` is flipped. Away keeps ``y`` unchanged.
+    Canonical ``y`` has its origin at the top of the pitch. The canvas has
+    ``y = 0`` at the bottom. The side attacking right (away) is mirrored
+    (``PITCH_WIDTH - y``) so its left flank sits at the top. The side
+    attacking left (home) keeps ``y``: once ``x`` is flipped, that left
+    flank is already at the bottom.
     """
-    if venue == "home":
+    if venue == "away":
         return PITCH_WIDTH - y
     return y

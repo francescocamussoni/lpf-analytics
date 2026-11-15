@@ -83,7 +83,8 @@ def plot_xt_surface(
     grid = np.zeros((BINS_Y, BINS_X), dtype=float)
     for index, value in enumerate(surface.xt):
         ix, iy = divmod(index, BINS_Y)
-        grid[iy, ix] = value
+        # Low canonical y is the left flank. The canvas draws y = 0 at the bottom.
+        grid[BINS_Y - 1 - iy, ix] = value
     cmap = LinearSegmentedColormap.from_list(
         "xt_surface",
         [PITCH_BACKGROUND, XT_SURFACE_GREEN],
@@ -103,7 +104,7 @@ def plot_xt_surface(
         for iy in range(BINS_Y):
             label = ax.text(
                 (ix + 0.5) * CELL_X,
-                (iy + 0.5) * CELL_Y,
+                PITCH_Y - (iy + 0.5) * CELL_Y,
                 format_published(surface.xt[ix * BINS_Y + iy]),
                 ha="center",
                 va="center",

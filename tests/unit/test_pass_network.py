@@ -16,7 +16,7 @@ from matplotlib.collections import PathCollection
 import lpf.analytics
 from lpf.analytics.data.opta.qualifiers import to_pitch_x, to_pitch_y
 from lpf.analytics.data.team_colors import team_color
-from lpf.analytics.models.pitch import PITCH_LENGTH
+from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.viz.pass_network import PassNetwork
 from lpf.analytics.viz.shot_map import plot_x, plot_y
 from lpf.analytics.viz.style import AWAY_COLOR, HOME_COLOR, UNLOCATED_LABEL
@@ -217,17 +217,17 @@ def test_home_node_origin_is_mirrored_left() -> None:
         _close(result)
 
 
-def test_plot_y_mirrors_home_flanks_only() -> None:
-    assert plot_y(20.0, venue="away") == pytest.approx(20.0)
-    assert plot_y(20.0, venue="home") == pytest.approx(48.0)
+def test_plot_y_mirrors_the_side_attacking_right() -> None:
+    assert plot_y(20.0, venue="home") == pytest.approx(20.0)
+    assert plot_y(20.0, venue="away") == pytest.approx(48.0)
 
 
-def test_away_node_origin_keeps_y() -> None:
+def test_away_node_origin_mirrors_y() -> None:
     result = _club(equipo="away-fc", rival="home-fc")
     try:
-        expected_y = plot_y(to_pitch_y(40.0), venue="away")
-        unflipped = to_pitch_y(40.0)
-        assert expected_y == pytest.approx(unflipped)
+        raw_y = to_pitch_y(40.0)
+        expected_y = plot_y(raw_y, venue="away")
+        assert expected_y == pytest.approx(PITCH_WIDTH - raw_y)
         ys = [y for _x, y in _pitch_offsets(result["figure"])]
         assert any(abs(y - expected_y) < 8.0 for y in ys)
     finally:

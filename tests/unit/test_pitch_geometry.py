@@ -16,9 +16,9 @@ def test_plot_x_mirrors_home_only() -> None:
     assert plot_x(10.0, venue="home") == PITCH_LENGTH - 10.0
 
 
-def test_plot_y_mirrors_home_only() -> None:
-    assert plot_y(20.0, venue="away") == 20.0
-    assert plot_y(20.0, venue="home") == PITCH_WIDTH - 20.0
+def test_plot_y_mirrors_the_side_attacking_right() -> None:
+    assert plot_y(20.0, venue="home") == 20.0
+    assert plot_y(20.0, venue="away") == PITCH_WIDTH - 20.0
 
 
 def test_make_pitch_default_matches_explicit_standard_pads() -> None:
