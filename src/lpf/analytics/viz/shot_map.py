@@ -167,27 +167,6 @@ def _draw_split_outcome_legend(
     _place_outcome_legend(ax, handles, captions, y=0.5)
 
 
-def _new_shot_map_axes() -> tuple[Any, Any, Any, Any, Any]:
-    import matplotlib.pyplot as plt
-    from matplotlib.gridspec import GridSpec
-
-    from lpf.analytics.viz.pitch import make_pitch
-
-    fig = plt.figure(figsize=(10.5, 9.5), facecolor="#0e1117")
-    grid = GridSpec(3, 1, height_ratios=[0.2, 1.0, 0.36], hspace=0.06, figure=fig)
-    ax_head = fig.add_subplot(grid[0])
-    ax_pitch = fig.add_subplot(grid[1])
-    ax_foot = fig.add_subplot(grid[2])
-    for axes in (ax_head, ax_foot):
-        axes.set_xlim(0, 1)
-        axes.set_ylim(0, 1)
-        axes.axis("off")
-        axes.set_facecolor("#0e1117")
-    pitch = make_pitch()
-    pitch.draw(ax=ax_pitch)
-    return fig, ax_head, ax_pitch, ax_foot, pitch
-
-
 @dataclass(frozen=True)
 class _VsRivalDraw:
     drawn: list[tuple[float, float, str, str]]
