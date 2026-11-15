@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -144,6 +147,20 @@ def test_pass_network_does_not_import_shot_map_or_hardcode_the_gutter() -> None:
     from pathlib import Path
 
     source = Path("src/lpf/analytics/viz/pass_network.py").read_text(encoding="utf-8")
+    assert "lpf.analytics.viz.shot_map" not in source
+    tree = ast.parse(source)
+    numbers = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and node.value in {-7.5, 112.5}
+    ]
+    assert numbers == []
+
+
+def test_pass_heatmap_does_not_build_its_own_pitch() -> None:
+    source = Path("src/lpf/analytics/viz/pass_heatmap.py").read_text(encoding="utf-8")
+    assert "_heatmap_pitch" not in source
+    assert "_new_pass_heatmap_axes" not in source
     assert "lpf.analytics.viz.shot_map" not in source
     tree = ast.parse(source)
     numbers = [

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from matplotlib.figure import Figure
@@ -12,7 +13,6 @@ from lpf.analytics.analysis.heatmap_passes import is_heatmap_origin
 from lpf.analytics.data.loader import DataLoader, data_root_error
 from lpf.analytics.data.team_colors import team_color
 from lpf.analytics.models.canonical_event import CanonicalEvent
-from lpf.analytics.models.pitch import PITCH_LENGTH, PITCH_WIDTH
 from lpf.analytics.naming import display_name_from_slug
 from lpf.analytics.types import PassHeatmapResultDict
 from lpf.analytics.viz.chrome import (
@@ -26,6 +26,8 @@ from lpf.analytics.viz.chrome import (
 )
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.pitch import plot_x, plot_y
+from lpf.analytics.viz.pitch_card import PitchCard, Sideline, ZoneTarget
+from lpf.analytics.viz.pitch_layout import HeatmapPitchLayout
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     FOOTER_SIZE,
@@ -33,7 +35,6 @@ from lpf.analytics.viz.style import (
     HEATMAP_BINS_Y,
     HEATMAP_TOP_PLAYERS,
     LEGEND_SIZE,
-    SIDELINE_SIZE,
     SUBTITLE_SIZE,
     TITLE_SIZE,
     format_fixture_line,
@@ -335,33 +336,35 @@ class PassHeatmap:
             if punto == _POINT_RECEPCION
             else _sin_ubicacion(events, club_id)
         )
-        figure = _draw_heatmap(
-            xs=xs,
-            ys=ys,
-            bins_x=bins_x,
-            bins_y=bins_y,
-            equipo=equipo,
-            anio=anio,
-            kind=kind,
-            scope="club-match",
-            matches_aggregated=1,
-            sin_ubicacion=sin_ubicacion,
-            cobertura_incompleta=incomplete,
-            club_venue=venue,
-            home_name=display_name_from_slug(home_slug),
-            away_name=display_name_from_slug(away_slug),
-            fixture_line=format_fixture_line(
-                display_name_from_slug(equipo),
-                display_name_from_slug(rival),
-                jornada_label(meta.jornada),
-            ),
-            player_counts=(
-                _rank_player_passes(origins, year=anio)
-                if jugadores
-                else []
-            ),
-            jugadores=jugadores,
-            punto=punto,
+        figure = _heatmap_figure(
+            HeatmapDraw(
+                xs=xs,
+                ys=ys,
+                bins_x=bins_x,
+                bins_y=bins_y,
+                equipo=equipo,
+                anio=anio,
+                kind=kind,
+                scope="club-match",
+                matches_aggregated=1,
+                sin_ubicacion=sin_ubicacion,
+                cobertura_incompleta=incomplete,
+                club_venue=venue,
+                home_name=display_name_from_slug(home_slug),
+                away_name=display_name_from_slug(away_slug),
+                fixture_line=format_fixture_line(
+                    display_name_from_slug(equipo),
+                    display_name_from_slug(rival),
+                    jornada_label(meta.jornada),
+                ),
+                player_counts=(
+                    _rank_player_passes(origins, year=anio)
+                    if jugadores
+                    else []
+                ),
+                jugadores=jugadores,
+                punto=punto,
+            )
         )
         return PassHeatmapResultDict(
             figure=figure,
@@ -426,29 +429,31 @@ class PassHeatmap:
                 sin_ubicacion += _sin_ubicacion(events, club_id)
         coverage = aggregate_coverage([meta.coverage for meta in matches])
         incomplete = cobertura_incompleta(coverage)
-        figure = _draw_heatmap(
-            xs=xs,
-            ys=ys,
-            bins_x=bins_x,
-            bins_y=bins_y,
-            equipo=equipo,
-            anio=anio,
-            kind=kind,
-            scope="club-tournament",
-            matches_aggregated=len(matches),
-            sin_ubicacion=sin_ubicacion,
-            cobertura_incompleta=incomplete,
-            club_venue="away",
-            home_name="",
-            away_name="",
-            fixture_line=None,
-            player_counts=(
-                _rank_player_passes(all_origins, year=anio)
-                if jugadores
-                else []
-            ),
-            jugadores=jugadores,
-            punto=punto,
+        figure = _heatmap_figure(
+            HeatmapDraw(
+                xs=xs,
+                ys=ys,
+                bins_x=bins_x,
+                bins_y=bins_y,
+                equipo=equipo,
+                anio=anio,
+                kind=kind,
+                scope="club-tournament",
+                matches_aggregated=len(matches),
+                sin_ubicacion=sin_ubicacion,
+                cobertura_incompleta=incomplete,
+                club_venue="away",
+                home_name="",
+                away_name="",
+                fixture_line=None,
+                player_counts=(
+                    _rank_player_passes(all_origins, year=anio)
+                    if jugadores
+                    else []
+                ),
+                jugadores=jugadores,
+                punto=punto,
+            )
         )
         return PassHeatmapResultDict(
             figure=figure,
@@ -464,247 +469,198 @@ class PassHeatmap:
         )
 
 
-def _draw_heatmap(
-    *,
-    xs: list[float],
-    ys: list[float],
-    bins_x: int,
-    bins_y: int,
-    equipo: str,
-    anio: int | str,
-    kind: HeatmapKind,
-    scope: str,
-    matches_aggregated: int,
-    sin_ubicacion: int,
-    cobertura_incompleta: bool,
-    club_venue: str,
-    home_name: str,
-    away_name: str,
-    fixture_line: str | None,
-    player_counts: list[tuple[str, int]],
-    jugadores: bool,
-    punto: HeatmapPoint,
-) -> Figure:
-    import numpy as np
+@dataclass
+class HeatmapDraw:
+    xs: list[float]
+    ys: list[float]
+    bins_x: int
+    bins_y: int
+    equipo: str
+    anio: int | str
+    kind: HeatmapKind
+    scope: str
+    matches_aggregated: int
+    sin_ubicacion: int
+    cobertura_incompleta: bool
+    club_venue: str
+    home_name: str
+    away_name: str
+    fixture_line: str | None
+    player_counts: list[tuple[str, int]]
+    jugadores: bool
+    punto: HeatmapPoint
+    mesh: Any = None
 
-    fig, ax_head, ax_pitch, ax_bars, ax_foot, pitch = _new_pass_heatmap_axes(
-        jugadores=jugadores
-    )
-    cmap = heatmap_club_cmap(equipo)
-    if xs:
-        bin_stat = pitch.bin_statistic(
-            xs,
-            ys,
-            statistic="count",
-            bins=(bins_x, bins_y),
-            normalize=False,
-        )
-    else:
-        bin_stat = pitch.bin_statistic(
-            np.array([]),
-            np.array([]),
-            statistic="count",
-            bins=(bins_x, bins_y),
-            normalize=False,
-        )
-    counts = np.asarray(bin_stat["statistic"], dtype=float)
-    vmax = float(counts.max()) if counts.size and counts.max() > 0 else 1.0
-    mesh = pitch.heatmap(
-        bin_stat,
-        ax=ax_pitch,
-        cmap=cmap,
-        vmin=0,
-        vmax=vmax,
-        edgecolors="#c7d5cc",
-        linewidth=0.35,
-        zorder=1,
-        alpha=0.88,
-    )
-    mesh.set_zorder(1)
 
-    if scope == "club-match":
-        ax_pitch.text(
-            -7.5,
-            34,
-            away_name,
-            rotation=90,
-            ha="center",
-            va="center",
-            color="white",
-            fontsize=SIDELINE_SIZE,
-            fontfamily=FONT_FAMILY,
-            zorder=6,
-            clip_on=True,
-        )
-        ax_pitch.text(
-            112.5,
-            34,
-            home_name,
-            rotation=270,
-            ha="center",
-            va="center",
-            color="white",
-            fontsize=SIDELINE_SIZE,
-            fontfamily=FONT_FAMILY,
-            zorder=6,
-            clip_on=True,
-        )
+class PassHeatmapMesh:
+    def __init__(self, data: HeatmapDraw) -> None:
+        self.data = data
 
-    title_y = 0.70 if kind == _KIND_DANGER else 0.62
-    ax_head.text(
-        0.5,
-        title_y,
-        display_name_from_slug(equipo),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
-    )
-    subtitle = (
-        f"{_DANGER_HEADING} · {_POINT_LABEL[punto]}"
-        if kind == _KIND_DANGER
-        else _POINT_LABEL[punto]
-    )
-    ax_head.text(
-        0.5,
-        0.48 if kind == _KIND_DANGER else 0.46,
-        subtitle,
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_head.text(
-        0.5,
-        0.33 if kind == _KIND_PASSES else 0.28,
-        league_line(anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if fixture_line is not None:
-        ax_head.text(
+    def render(self, target: ZoneTarget) -> None:
+        import numpy as np
+
+        data = self.data
+        pitch = target.pitch
+        ax = target.ax
+        cmap = heatmap_club_cmap(data.equipo)
+        if data.xs:
+            bin_stat = pitch.bin_statistic(
+                data.xs,
+                data.ys,
+                statistic="count",
+                bins=(data.bins_x, data.bins_y),
+                normalize=False,
+            )
+        else:
+            bin_stat = pitch.bin_statistic(
+                np.array([]),
+                np.array([]),
+                statistic="count",
+                bins=(data.bins_x, data.bins_y),
+                normalize=False,
+            )
+        counts = np.asarray(bin_stat["statistic"], dtype=float)
+        vmax = float(counts.max()) if counts.size and counts.max() > 0 else 1.0
+        mesh = pitch.heatmap(
+            bin_stat,
+            ax=ax,
+            cmap=cmap,
+            vmin=0,
+            vmax=vmax,
+            edgecolors="#c7d5cc",
+            linewidth=0.35,
+            zorder=1,
+            alpha=0.88,
+        )
+        mesh.set_zorder(1)
+        self.data.mesh = mesh
+
+
+class PassHeatmapTitle:
+    def __init__(self, data: HeatmapDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        title_y = 0.70 if data.kind == _KIND_DANGER else 0.62
+        ax.text(
             0.5,
-            0.11,
-            fixture_line,
+            title_y,
+            display_name_from_slug(data.equipo),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=TITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight="bold",
+        )
+        subtitle = (
+            f"{_DANGER_HEADING} · {_POINT_LABEL[data.punto]}"
+            if data.kind == _KIND_DANGER
+            else _POINT_LABEL[data.punto]
+        )
+        ax.text(
+            0.5,
+            0.48 if data.kind == _KIND_DANGER else 0.46,
+            subtitle,
             ha="center",
             va="center",
             color="#c7d5cc",
             fontsize=SUBTITLE_SIZE,
             fontfamily=FONT_FAMILY,
         )
-    if cobertura_incompleta:
-        stamp_incomplete_coverage(ax_head)
-
-    attacks_left = club_venue == "home"
-    attack_direction(ax_foot, attacks_left=attacks_left)
-    ax_foot.text(
-        0.5,
-        0.67,
-        format_passes_total(len(xs)),
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    ax_foot.text(
-        0.5,
-        0.50,
-        format_heatmap_grid(bins_x, bins_y),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=FOOTER_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if scope == "club-tournament":
-        ax_foot.text(
+        ax.text(
             0.5,
-            0.40,
-            format_matches_aggregated(matches_aggregated),
+            0.33 if data.kind == _KIND_PASSES else 0.28,
+            league_line(data.anio),
+            ha="center",
+            va="center",
+            color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        if data.fixture_line is not None:
+            ax.text(
+                0.5,
+                0.11,
+                data.fixture_line,
+                ha="center",
+                va="center",
+                color="#c7d5cc",
+                fontsize=SUBTITLE_SIZE,
+                fontfamily=FONT_FAMILY,
+            )
+        if data.cobertura_incompleta:
+            stamp_incomplete_coverage(ax)
+        draw_crest(ax, slug=data.equipo, x=0.05, y=0.45, zoom=0.4, anio=data.anio)
+
+
+class PassHeatmapFoot:
+    def __init__(self, data: HeatmapDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        attack_direction(ax, attacks_left=data.club_venue == "home")
+        ax.text(
+            0.5,
+            0.67,
+            format_passes_total(len(data.xs)),
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=FOOTER_SIZE,
+            fontfamily=FONT_FAMILY,
+        )
+        ax.text(
+            0.5,
+            0.50,
+            format_heatmap_grid(data.bins_x, data.bins_y),
             ha="center",
             va="center",
             color="#c7d5cc",
             fontsize=FOOTER_SIZE,
             fontfamily=FONT_FAMILY,
         )
-    if jugadores and ax_bars is not None:
-        _draw_player_bars(ax_bars, player_counts, equipo=equipo)
-    _draw_count_colorbar(ax_foot, mesh)
-    stamp_unlocated(ax_foot, sin_ubicacion)
-    draw_crest(ax_head, slug=equipo, x=0.05, y=0.45, zoom=0.4, anio=anio)
-    return fig
+        if data.scope == "club-tournament":
+            ax.text(
+                0.5,
+                0.40,
+                format_matches_aggregated(data.matches_aggregated),
+                ha="center",
+                va="center",
+                color="#c7d5cc",
+                fontsize=FOOTER_SIZE,
+                fontfamily=FONT_FAMILY,
+            )
+        _draw_count_colorbar(ax, data.mesh)
+        stamp_unlocated(ax, data.sin_ubicacion)
 
 
-def _heatmap_pitch() -> Any:
-    from mplsoccer import Pitch
+class HeatmapPlayerBars:
+    def __init__(self, data: HeatmapDraw) -> None:
+        self.data = data
 
-    return Pitch(
-        pitch_type="custom",
-        pitch_length=PITCH_LENGTH,
-        pitch_width=PITCH_WIDTH,
-        pitch_color="#0e1117",
-        line_color="#c7d5cc",
-        linewidth=1.2,
-        line_alpha=0.95,
-        line_zorder=5,
-        pad_top=0.5,
-        pad_bottom=0.5,
-        pad_left=18.0,
-        pad_right=14.0,
-        axis=False,
-        label=False,
-        tick=False,
-        goal_type="box",
-        spot_scale=0.004,
-        stripe=False,
+    def render(self, target: ZoneTarget) -> None:
+        data = self.data
+        _draw_player_bars(target.ax, data.player_counts, equipo=data.equipo)
+
+
+def _heatmap_figure(data: HeatmapDraw) -> Figure:
+    card = (
+        PitchCard(HeatmapPitchLayout(panel=data.jugadores))
+        .title(PassHeatmapTitle(data))
+        .content(PassHeatmapMesh(data))
+        .foot(PassHeatmapFoot(data))
     )
-
-
-def _new_pass_heatmap_axes(
-    *, jugadores: bool
-) -> tuple[Any, Any, Any, Any | None, Any, Any]:
-    import matplotlib.pyplot as plt
-    from matplotlib.gridspec import GridSpec
-
-    if jugadores:
-        fig = plt.figure(figsize=(13.8, 9.5), facecolor="#0e1117")
-        grid = GridSpec(
-            3,
-            2,
-            height_ratios=[0.2, 1.0, 0.36],
-            width_ratios=[3.55, 1.0],
-            hspace=0.06,
-            wspace=0.06,
-            figure=fig,
-        )
-        ax_head = fig.add_subplot(grid[0, 0])
-        ax_pitch = fig.add_subplot(grid[1, 0])
-        ax_bars = fig.add_subplot(grid[1, 1])
-        ax_foot = fig.add_subplot(grid[2, 0])
-        ax_bars.set_facecolor("#0e1117")
-    else:
-        fig = plt.figure(figsize=(10.5, 9.5), facecolor="#0e1117")
-        grid = GridSpec(3, 1, height_ratios=[0.2, 1.0, 0.36], hspace=0.06, figure=fig)
-        ax_head = fig.add_subplot(grid[0])
-        ax_pitch = fig.add_subplot(grid[1])
-        ax_bars = None
-        ax_foot = fig.add_subplot(grid[2])
-
-    for axes in (ax_head, ax_foot):
-        axes.set_xlim(0, 1)
-        axes.set_ylim(0, 1)
-        axes.axis("off")
-        axes.set_facecolor("#0e1117")
-    pitch = _heatmap_pitch()
-    pitch.draw(ax=ax_pitch)
-    return fig, ax_head, ax_pitch, ax_bars, ax_foot, pitch
+    if data.scope == "club-match":
+        card.side_left(Sideline(data.away_name, zorder=6, clip_on=True))
+        card.side_right(Sideline(data.home_name, zorder=6, clip_on=True))
+    if data.jugadores:
+        card.panel(HeatmapPlayerBars(data))
+    return card.figure()
 
 
 def _draw_player_bars(
