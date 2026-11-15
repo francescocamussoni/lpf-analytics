@@ -9,6 +9,7 @@ Line width and labels scale with threat. Does not refit.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from lpf.analytics.analysis.action_xt_chains import (
@@ -27,6 +28,8 @@ from lpf.analytics.types import (
 from lpf.analytics.viz.crests import draw_crest
 from lpf.analytics.viz.hbar import BarHeader, club_bar_color, draw_ranked_bars
 from lpf.analytics.viz.chrome import league_line
+from lpf.analytics.viz.pitch_card import PitchCard, ZoneTarget
+from lpf.analytics.viz.pitch_layout import ChainPitchLayout
 from lpf.analytics.viz.style import (
     FONT_FAMILY,
     LEGEND_SIZE,
@@ -225,67 +228,6 @@ def _draw_chain_legend(
     )
 
 
-def _chain_pitch() -> Any:
-    """Pitch without shot-map sideline pads (those caused empty gutters)."""
-    from mplsoccer import Pitch
-
-    return Pitch(
-        pitch_type="custom",
-        pitch_length=PITCH_LENGTH,
-        pitch_width=PITCH_WIDTH,
-        pitch_color=PITCH_BACKGROUND,
-        line_color="#c7d5cc",
-        linewidth=1.2,
-        line_alpha=0.85,
-        line_zorder=2,
-        pad_top=0.3,
-        pad_bottom=0.3,
-        pad_left=1.0,
-        pad_right=1.0,
-        axis=False,
-        label=False,
-        tick=False,
-        goal_type="box",
-        spot_scale=0.004,
-        stripe=False,
-    )
-
-
-def _new_chain_axes() -> tuple[Any, Any, Any, Any, Any, Any]:
-    """Compact header / pitch+table / legend; no unused gutters."""
-    import matplotlib.pyplot as plt
-    from matplotlib.gridspec import GridSpec
-
-    fig = plt.figure(figsize=(12.5, 7.8), facecolor=PITCH_BACKGROUND)
-    outer = GridSpec(
-        3,
-        1,
-        height_ratios=[0.16, 1.0, 0.12],
-        hspace=0.02,
-        figure=fig,
-        left=0.02,
-        right=0.98,
-        top=0.97,
-        bottom=0.03,
-    )
-    cols = {"width_ratios": [3.1, 1.0], "wspace": 0.03}
-    top = outer[0].subgridspec(1, 2, **cols)
-    mid = outer[1].subgridspec(1, 2, **cols)
-    bot = outer[2].subgridspec(1, 2, **cols)
-    ax_head = fig.add_subplot(top[0, 0])
-    ax_pitch = fig.add_subplot(mid[0, 0])
-    ax_table = fig.add_subplot(mid[0, 1])
-    ax_foot = fig.add_subplot(bot[0, 0])
-    for axes in (ax_head, ax_table, ax_foot):
-        axes.set_xlim(0, 1)
-        axes.set_ylim(0, 1)
-        axes.axis("off")
-        axes.set_facecolor(PITCH_BACKGROUND)
-    pitch = _chain_pitch()
-    pitch.draw(ax=ax_pitch)
-    return fig, ax_head, ax_pitch, ax_table, ax_foot, pitch
-
-
 def _action_clock_seconds(action: Any) -> int:
     return int(action.minute) * 60 + int(action.second)
 
@@ -409,6 +351,192 @@ def _draw_metrics_table(ax: Any, rows: list[tuple[str, str]]) -> None:
         )
 
 
+@dataclass
+class _ChainDraw:
+    chain: PossessionChain
+    club_slug: str | None
+    rival_slug: str | None
+    pass_color: str
+    shot_color: str
+    flip: bool
+    year: int | None
+
+
+class ChainMarks:
+    def __init__(self, data: _ChainDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        data = self.data
+        valued = [a for a in data.chain.actions if a.kind in {"pass", "carry"}]
+        max_threat = max((a.threat for a in valued), default=0.0) or 1.0
+        first_action = True
+
+        for action in data.chain.actions:
+            x0, y0, x1, y1 = _attack_right(
+                action.x0, action.y0, action.x1, action.y1, flip=data.flip
+            )
+            number = _shirt_number(action.player_id, year=data.year)
+            if action.kind == "pass":
+                width = 1.0 + 9.0 * (action.threat / max_threat)
+                target.pitch.arrows(
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    ax=target.ax,
+                    color=data.pass_color,
+                    width=width,
+                    alpha=0.85,
+                    zorder=3,
+                )
+                _draw_threat_along_line(
+                    target.ax, x0, y0, x1, y1, action.threat, color=data.pass_color
+                )
+                if number:
+                    if first_action:
+                        _draw_shirt_circle(
+                            target.ax,
+                            x0,
+                            y0,
+                            number,
+                            edge=data.pass_color,
+                            face=data.pass_color,
+                            text_color=PITCH_BACKGROUND,
+                        )
+                    else:
+                        _draw_shirt_circle(
+                            target.ax,
+                            x0,
+                            y0,
+                            number,
+                            edge=data.pass_color,
+                            face=PITCH_BACKGROUND,
+                            text_color=data.pass_color,
+                        )
+            elif action.kind == "carry":
+                width = 1.0 + 9.0 * (action.threat / max_threat)
+                target.pitch.lines(
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    ax=target.ax,
+                    color=data.pass_color,
+                    lw=width,
+                    ls="dotted",
+                    zorder=2,
+                )
+                _draw_threat_along_line(
+                    target.ax, x0, y0, x1, y1, action.threat, color=data.pass_color
+                )
+                if number:
+                    if first_action:
+                        _draw_shirt_circle(
+                            target.ax,
+                            x0,
+                            y0,
+                            number,
+                            edge=data.pass_color,
+                            face=data.pass_color,
+                            text_color=PITCH_BACKGROUND,
+                        )
+                    else:
+                        _draw_shirt_circle(
+                            target.ax,
+                            x0,
+                            y0,
+                            number,
+                            edge=data.pass_color,
+                            face=PITCH_BACKGROUND,
+                            text_color=data.pass_color,
+                        )
+            elif action.kind == "shot":
+                target.pitch.arrows(
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    ax=target.ax,
+                    color=data.shot_color,
+                    width=3.0,
+                    alpha=0.95,
+                    zorder=4,
+                )
+                if action.threat > 0:
+                    _draw_threat_along_line(
+                        target.ax, x0, y0, x1, y1, action.threat, color=data.shot_color
+                    )
+                if number:
+                    _draw_shirt_circle(
+                        target.ax,
+                        x0,
+                        y0,
+                        number,
+                        edge=data.shot_color,
+                        face=data.shot_color,
+                        text_color=PITCH_BACKGROUND,
+                    )
+            if action.kind in {"pass", "carry", "shot"}:
+                first_action = False
+
+
+class ChainFoot:
+    def __init__(self, data: _ChainDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        _draw_chain_legend(
+            target.ax,
+            pass_color=self.data.pass_color,
+            shot_color=self.data.shot_color,
+        )
+
+
+class ChainMetrics:
+    def __init__(self, data: _ChainDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        _draw_metrics_table(target.ax, _chain_metrics(self.data.chain))
+
+
+class ChainTitle:
+    def __init__(self, data: _ChainDraw) -> None:
+        self.data = data
+
+    def render(self, target: ZoneTarget) -> None:
+        ax = target.ax
+        data = self.data
+        club_name = _club_display(data.club_slug, year=data.year)
+        if data.rival_slug:
+            fixture_line = (
+                f"vs {_club_display(data.rival_slug, year=data.year)}"
+                f"  ·  Minuto {data.chain.start_minute}"
+            )
+        else:
+            fixture_line = f"Minuto {data.chain.start_minute}"
+        ax.text(
+            0.5, 0.62, club_name,
+            ha="center", va="center", color="white",
+            fontsize=TITLE_SIZE, fontfamily=FONT_FAMILY, fontweight="bold",
+        )
+        ax.text(
+            0.5, 0.33, league_line(data.chain.anio),
+            ha="center", va="center", color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE, fontfamily=FONT_FAMILY,
+        )
+        ax.text(
+            0.5, 0.11, fixture_line,
+            ha="center", va="center", color="#c7d5cc",
+            fontsize=SUBTITLE_SIZE, fontfamily=FONT_FAMILY,
+        )
+        if data.club_slug:
+            draw_crest(
+                ax, slug=data.club_slug, x=0.05, y=0.45, zoom=0.4, anio=data.chain.anio
+            )
+
+
 def plot_action_xt_chain(
     chain: PossessionChain,
     *,
@@ -427,171 +555,26 @@ def plot_action_xt_chain(
     # flip if chain owner is the away side in stored attack-right home frame
     flip = bool(chain.away_team_id and chain.team_id == chain.away_team_id)
 
-    # Header/footer ratios match shot-map; middle splits pitch + metrics.
-    fig, ax_head, ax, ax_table, ax_foot, pitch = _new_chain_axes()
-
-    valued = [a for a in chain.actions if a.kind in {"pass", "carry"}]
-    max_threat = max((a.threat for a in valued), default=0.0) or 1.0
-    first_action = True
-
-    for action in chain.actions:
-        x0, y0, x1, y1 = _attack_right(
-            action.x0, action.y0, action.x1, action.y1, flip=flip
-        )
-        number = _shirt_number(action.player_id, year=year)
-        if action.kind == "pass":
-            width = 1.0 + 9.0 * (action.threat / max_threat)
-            pitch.arrows(
-                x0,
-                y0,
-                x1,
-                y1,
-                ax=ax,
-                color=pass_color,
-                width=width,
-                alpha=0.85,
-                zorder=3,
-            )
-            _draw_threat_along_line(
-                ax, x0, y0, x1, y1, action.threat, color=pass_color
-            )
-            if number:
-                if first_action:
-                    _draw_shirt_circle(
-                        ax,
-                        x0,
-                        y0,
-                        number,
-                        edge=pass_color,
-                        face=pass_color,
-                        text_color=PITCH_BACKGROUND,
-                    )
-                else:
-                    _draw_shirt_circle(
-                        ax,
-                        x0,
-                        y0,
-                        number,
-                        edge=pass_color,
-                        face=PITCH_BACKGROUND,
-                        text_color=pass_color,
-                    )
-        elif action.kind == "carry":
-            width = 1.0 + 9.0 * (action.threat / max_threat)
-            pitch.lines(
-                x0,
-                y0,
-                x1,
-                y1,
-                ax=ax,
-                color=pass_color,
-                lw=width,
-                ls="dotted",
-                zorder=2,
-            )
-            _draw_threat_along_line(
-                ax, x0, y0, x1, y1, action.threat, color=pass_color
-            )
-            if number:
-                if first_action:
-                    _draw_shirt_circle(
-                        ax,
-                        x0,
-                        y0,
-                        number,
-                        edge=pass_color,
-                        face=pass_color,
-                        text_color=PITCH_BACKGROUND,
-                    )
-                else:
-                    _draw_shirt_circle(
-                        ax,
-                        x0,
-                        y0,
-                        number,
-                        edge=pass_color,
-                        face=PITCH_BACKGROUND,
-                        text_color=pass_color,
-                    )
-        elif action.kind == "shot":
-            pitch.arrows(
-                x0,
-                y0,
-                x1,
-                y1,
-                ax=ax,
-                color=shot_color,
-                width=3.0,
-                alpha=0.95,
-                zorder=4,
-            )
-            if action.threat > 0:
-                _draw_threat_along_line(
-                    ax, x0, y0, x1, y1, action.threat, color=shot_color
-                )
-            if number:
-                _draw_shirt_circle(
-                    ax,
-                    x0,
-                    y0,
-                    number,
-                    edge=shot_color,
-                    face=shot_color,
-                    text_color=PITCH_BACKGROUND,
-                )
-        if action.kind in {"pass", "carry", "shot"}:
-            first_action = False
-
-    _draw_chain_legend(ax_foot, pass_color=pass_color, shot_color=shot_color)
-    _draw_metrics_table(ax_table, _chain_metrics(chain))
-
-    club_name = _club_display(club_slug, year=year)
-    if rival_slug:
-        fixture_line = (
-            f"vs {_club_display(rival_slug, year=year)}"
-            f"  ·  Minuto {chain.start_minute}"
-        )
-    else:
-        fixture_line = f"Minuto {chain.start_minute}"
-
-    # Same header recipe as pass_map / pass_heatmap:
-    # title (0.62) · league (0.33) · fixture (0.11) · crest (0.05, 0.45, 0.4)
-    ax_head.text(
-        0.5,
-        0.62,
-        club_name,
-        ha="center",
-        va="center",
-        color="white",
-        fontsize=TITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-        fontweight="bold",
+    data = _ChainDraw(
+        chain=chain,
+        club_slug=club_slug,
+        rival_slug=rival_slug,
+        pass_color=pass_color,
+        shot_color=shot_color,
+        flip=flip,
+        year=year,
     )
-    ax_head.text(
-        0.5,
-        0.33,
-        league_line(chain.anio),
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
+    figure = (
+        PitchCard(ChainPitchLayout())
+        .title(ChainTitle(data))
+        .content(ChainMarks(data))
+        .foot(ChainFoot(data))
+        .panel(ChainMetrics(data))
+        .figure()
     )
-    ax_head.text(
-        0.5,
-        0.11,
-        fixture_line,
-        ha="center",
-        va="center",
-        color="#c7d5cc",
-        fontsize=SUBTITLE_SIZE,
-        fontfamily=FONT_FAMILY,
-    )
-    if club_slug:
-        draw_crest(ax_head, slug=club_slug, x=0.05, y=0.45, zoom=0.4, anio=chain.anio)
 
     return {
-        "figure": fig,
+        "figure": figure,
         "chain_id": chain.chain_id,
         "danger_published": format_published(chain.danger),
         "n_actions": len(chain.actions),

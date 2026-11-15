@@ -169,3 +169,10 @@ def test_pass_heatmap_does_not_build_its_own_pitch() -> None:
         if isinstance(node, ast.Constant) and node.value in {-7.5, 112.5}
     ]
     assert numbers == []
+
+
+def test_action_chain_does_not_build_its_own_pitch() -> None:
+    source = Path("src/lpf/analytics/viz/action_xt.py").read_text(encoding="utf-8")
+    assert "_chain_pitch" not in source
+    assert "_new_chain_axes" not in source
+    assert "lpf.analytics.viz.shot_map" not in source
