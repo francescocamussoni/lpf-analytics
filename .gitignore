@@ -60,3 +60,5 @@ examples/**/*.ico
 examples/**/*.pdf
 examples/**/*.doc
 examples/**/*.docx
+
+docs/superpowers/*
