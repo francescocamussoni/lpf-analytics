@@ -381,3 +381,52 @@ class ActionXTBarsResultDict(TypedDict):
     n_players: int
     footer: str
     labels: list[str]
+
+
+class FinalThirdZoneDict(TypedDict):
+    """One cell of the final-third entry grid."""
+
+    zone_id: str
+    count: int
+    xg_sum: float
+    xg_published: str
+    goals: int
+
+
+class FinalThirdEntryDict(TypedDict):
+    """One chain's first arrival beyond the final-third line."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    zone_id: str
+    shot_xg: float
+    goal: bool
+
+
+class FinalThirdEntriesResultDict(TypedDict):
+    """Return value of ``analyze_final_third_entries``."""
+
+    scope: str
+    lado: str
+    equipo: str
+    rival: str | None
+    fecha: str | None
+    anio: int
+    torneo: str
+    n_matches: int
+    n_entries: int
+    xg_sum: float
+    xg_published: str
+    n_goals: int
+    zones: list[FinalThirdZoneDict]
+    entries: list[FinalThirdEntryDict]
+
+
+class FinalThirdEntriesPlotResultDict(TypedDict):
+    """Return value of ``plot_final_third_entries``."""
+
+    figure: Figure
+    n_entries: int
+    xg_published: str

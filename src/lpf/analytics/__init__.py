@@ -3,8 +3,9 @@
 Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
 TypedDicts. Shot maps (``plot_shot_map_*``), the player pass map
 (``plot_pass_map_player``), the club passing network
-(``plot_pass_network``) and pass heatmaps (``plot_pass_heatmap``,
-``plot_danger_pass_heatmap``) return a figure plus counts.
+(``plot_pass_network``), pass heatmaps (``plot_pass_heatmap``,
+``plot_danger_pass_heatmap``) and final-third entries
+(``plot_final_third_entries``) return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -24,6 +25,8 @@ from lpf.analytics.types import (
     ActionXTChainsResultDict,
     ActionXTFitMetricsDict,
     ActionXTRatingDict,
+    FinalThirdEntriesPlotResultDict,
+    FinalThirdEntriesResultDict,
     HeatmapStatsDict,
     NetworkStatsDict,
     PassHeatmapResultDict,
@@ -1009,6 +1012,41 @@ def plot_action_xt_chain_ranks(
     )
 
 
+def analyze_final_third_entries(
+    *,
+    anio: int,
+    torneo: str,
+    equipo: str,
+    lado: Literal["favor", "contra"],
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> "FinalThirdEntriesResultDict":
+    """Credit open-play final-third entries. Does not refit or write a file."""
+    from lpf.analytics.analysis.final_third_entries import (
+        analyze_final_third_entries as _analyze,
+    )
+
+    return _analyze(
+        anio=anio,
+        torneo=torneo,
+        equipo=equipo,
+        lado=lado,
+        rival=rival,
+        fecha=fecha,
+    )
+
+
+def plot_final_third_entries(
+    result: "FinalThirdEntriesResultDict",
+) -> "FinalThirdEntriesPlotResultDict":
+    """Draw one side's final-third entries. Does not write a PNG."""
+    from lpf.analytics.viz.final_third_entries import (
+        plot_final_third_entries as _plot,
+    )
+
+    return _plot(result)
+
+
 def plot_action_xt_bars(
     model: "ActionThreatModel",
     *,
@@ -1056,6 +1094,8 @@ __all__ = [
     "ActionXTChainsResultDict",
     "ActionXTFitMetricsDict",
     "ActionXTRatingDict",
+    "FinalThirdEntriesPlotResultDict",
+    "FinalThirdEntriesResultDict",
     "ThreatSurface",
     "XGModelMetricsDict",
     "XTBarsResultDict",
@@ -1064,6 +1104,7 @@ __all__ = [
     "XTSurfaceResultDict",
     "analyze_action_xt_chains",
     "analyze_action_xt_rating",
+    "analyze_final_third_entries",
     "analyze_pass_heatmap",
     "analyze_pass_network",
     "analyze_passes",
@@ -1082,6 +1123,7 @@ __all__ = [
     "plot_action_xt_chain",
     "plot_action_xt_chain_ranks",
     "plot_danger_pass_heatmap",
+    "plot_final_third_entries",
     "plot_pass_heatmap",
     "plot_pass_map_player",
     "plot_pass_network",

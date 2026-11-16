@@ -11,6 +11,7 @@ _DETACHED = (
     "pass_heatmap.py",
     "hbar.py",
     "action_xt.py",
+    "final_third_entries.py",
 )
 
 
