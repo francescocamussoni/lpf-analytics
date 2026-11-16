@@ -299,6 +299,8 @@ def test_analyze_xg_fit_writes_canonical_model(
                 "xg-fit",
                 "--random-state",
                 "42",
+                "--n-trials",
+                "2",
             ]
         )
     assert excinfo.value.code == 0
@@ -308,6 +310,10 @@ def test_analyze_xg_fit_writes_canonical_model(
     assert payload["output_path"] == str(model_path)
     assert "auc_roc" in payload["result"]
     assert "brier_score" in payload["result"]
+    assert payload["result"]["n_trials"] == 2
+    assert "search_brier" in payload["result"]
+    assert payload["result"]["params"]["learning_rate"] == 0.05
+    assert payload["selectors"]["n_trials"] == 2
     assert "coverage" not in payload["result"]
     assert payload["coverage"]["complete"] == 5
     assert payload["coverage"]["total"] == 5

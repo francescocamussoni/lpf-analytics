@@ -636,19 +636,20 @@ def register_analyze_commands(analyze_app: typer.Typer) -> None:
     def analyze_xg_fit(
         ctx: typer.Context,
         random_state: Annotated[int, typer.Option("--random-state")] = 42,
+        n_trials: Annotated[int, typer.Option("--n-trials")] = 40,
     ) -> None:
         """Fit the expected-goals model and write ``models/xg.joblib``."""
         _require_data_root()
         from lpf.analytics import fit_xg_model
         from lpf.analytics.models.store import save_xg
 
-        model, metrics = fit_xg_model(random_state=random_state)
+        model, metrics = fit_xg_model(random_state=random_state, n_trials=n_trials)
         output_path = save_xg(model)
         _emit(
             ctx,
             build_envelope(
                 command="analyze xg-fit",
-                selectors={"random_state": random_state},
+                selectors={"random_state": random_state, "n_trials": n_trials},
                 result=_result(metrics),
                 output_path=output_path,
             ),

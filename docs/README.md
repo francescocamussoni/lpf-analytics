@@ -35,6 +35,7 @@ Importación: `import lpf.analytics`.
 | `analyze_radar` | [analyze_radar.md](analyze_radar.md) |
 | `analyze_radar_player` | [analyze_radar_player.md](analyze_radar_player.md) |
 | `plot_radar_player` | [analyze_player_radar_viz.md](analyze_player_radar_viz.md) |
+| `analyze_match_momentum` / `plot_match_momentum` | [match_momentum.md](match_momentum.md) |
 
 | Guía | Contenido |
 |------|-----------|

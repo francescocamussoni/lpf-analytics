@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 from lpf.core.coverage import CoverageSummary
 
@@ -68,6 +68,9 @@ class XGModelMetricsDict(TypedDict):
     n_shots_train: int
     n_shots_test: int
     coverage: CoverageSummary
+    params: dict[str, float | int]
+    search_brier: float
+    n_trials: int
 
 
 class PlusMinusFitMetricsDict(TypedDict):
@@ -430,6 +433,43 @@ class FinalThirdEntriesPlotResultDict(TypedDict):
     figure: Figure
     n_entries: int
     xg_published: str
+
+
+class MatchMomentumPeriodDict(TypedDict):
+    """One half of the unsmoothed home-minus-away series."""
+
+    period: int
+    minutes: list[int]
+    difference: list[float]
+
+
+class MatchMomentumGoalDict(TypedDict):
+    """A goal mark. ``team`` is the slug that is credited."""
+
+    period: int
+    minute: int
+    team: str
+
+
+class MatchMomentumResultDict(TypedDict):
+    """Return value of ``analyze_match_momentum``."""
+
+    source: Literal["position", "action"]
+    anio: int
+    torneo: str
+    fecha: str
+    home_slug: str
+    away_slug: str
+    periods: list[MatchMomentumPeriodDict]
+    goals: list[MatchMomentumGoalDict]
+    score: dict[str, int]
+
+
+class MatchMomentumPlotResultDict(TypedDict):
+    """Return value of ``plot_match_momentum``."""
+
+    figure: Figure
+    source: Literal["position", "action"]
 
 
 class PlayerActionXTCellDict(TypedDict):

@@ -72,7 +72,7 @@ def test_scenario_2_shots_tournament_scope():
 
 
 def test_scenario_3_shots_match_with_xg_model():
-    model, metrics = lpf.analytics.fit_xg_model(random_state=42)
+    model, metrics = lpf.analytics.fit_xg_model(random_state=42, n_trials=2)
     assert metrics["auc_roc"] >= 0.70
 
     stats = lpf.analytics.analyze_shots(

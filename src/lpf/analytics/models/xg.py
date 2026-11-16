@@ -81,6 +81,27 @@ def goal_bearing_degrees(x: float, y: float) -> float:
     return math.degrees(math.atan2(abs(y - GOAL_Y), max(GOAL_X - x, 0.01)))
 
 
+def _frame_for_model(model: BaseEstimator, shots: list[CanonicalEvent], frame):
+    """Match a saved pipeline that still expects ``angle_deg``.
+
+    Current training uses ``open_deg`` (goal-mouth opening). The model in
+    ``xg.joblib`` was fit on ``angle_deg``, the bearing to the goal centre.
+    """
+    features = getattr(model, "named_steps", {}).get("features")
+    expected = getattr(features, "feature_names_in_", None)
+    if expected is None:
+        return frame
+    names = [str(name) for name in expected]
+    if list(frame.columns) == names:
+        return frame
+    aligned = frame.copy()
+    if "angle_deg" in names and "angle_deg" not in aligned.columns:
+        aligned["angle_deg"] = [goal_bearing_degrees(event.x, event.y) for event in shots]
+    if any(name not in aligned.columns for name in names):
+        return frame
+    return aligned.loc[:, names]
+
+
 class ModelXGStrategy:
     """Wrap the fitted xG pipeline for inference."""
 
@@ -95,7 +116,8 @@ class ModelXGStrategy:
         shots = [event for event in events if is_trainable_shot(event)]
         if not shots:
             return values
-        proba = self._model.predict_proba(shot_feature_frame(shots))[:, 1]
+        frame = _frame_for_model(self._model, shots, shot_feature_frame(shots))
+        proba = self._model.predict_proba(frame)[:, 1]
         cursor = 0
         for index, event in enumerate(events):
             if is_trainable_shot(event):

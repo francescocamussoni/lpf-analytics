@@ -6,6 +6,7 @@ Entrena un modelo de **expected goals (xG)** con XGBoost sobre **todo el dataset
 model, metrics = lpf.analytics.fit_xg_model(
     *,
     random_state: int = 42,
+    n_trials: int = 40,
 )
 ```
 
@@ -15,7 +16,8 @@ model, metrics = lpf.analytics.fit_xg_model(
 
 | Parámetro | Default | Descripción |
 |-----------|---------|-------------|
-| `random_state` | `42` | Semilla para split train/test y fitting |
+| `random_state` | `42` | Semilla del corte por partido y de la búsqueda |
+| `n_trials` | `40` | Trials de Optuna (TPE) sobre los partidos de entrenamiento |
 
 **No acepta** `equipo`, `torneo` ni `partido`. Cualquier keyword extra produce `TypeError`.
 
@@ -25,7 +27,7 @@ model, metrics = lpf.analytics.fit_xg_model(
 
 ### `model`
 
-`sklearn.pipeline.Pipeline` (one-hot de las categóricas y `XGBClassifier`: 200 árboles, profundidad 4, tasa 0,08, sin reponderar los goles). Pasarlo a `analyze_shots`:
+`sklearn.pipeline.Pipeline` (one-hot de las categóricas y `XGBClassifier`). La tasa queda en 0,05 y los goles no se reponderan. La profundidad, `min_child_weight`, `reg_lambda`, `gamma`, `subsample`, `colsample_bytree` y la cantidad de árboles salen de la búsqueda. Pasarlo a `analyze_shots`:
 
 ```python
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)
@@ -46,6 +48,9 @@ stats = lpf.analytics.analyze_shots(
 | `feature_importances` | `dict[str, float]` | Ganancia del booster, normalizada para que sume 1 |
 | `n_shots_train` | `int` | Tiros en entrenamiento |
 | `n_shots_test` | `int` | Tiros en test |
+| `params` | `dict` | Booster elegido. `scale_pos_weight` es 1 y `learning_rate` es 0,05 |
+| `search_brier` | `float` | Brier medio del mejor trial, en los folds de entrenamiento |
+| `n_trials` | `int` | Trials corridos |
 
 ---
 
@@ -71,15 +76,15 @@ Entran tiros con coordenadas de partidos con local resuelto. Quedan afuera los a
 
 1. Carga **todos** los archivos bajo `{data_root}/events/`.
 2. Traduce cada partido completo, anota la acción anterior y si el tiro es local, y se queda con tiros ubicados que no son autogol.
-3. Split **80/20** por partido (`GroupShuffleSplit`).
-4. Ajusta el `Pipeline` con `random_state` dado.
+3. Split **80/20** por partido (`GroupShuffleSplit`). El 20 % no entra a la búsqueda.
+4. En los partidos de entrenamiento, Optuna minimiza el Brier con `GroupKFold` (hasta 4 folds). En cada fold, un partido se usa solo para cortar los árboles (`early_stopping_rounds` 30, tope 400). El modelo final se reentrena en todo el entrenamiento, con la mediana de árboles del mejor trial.
 5. Evalúa en hold-out y devuelve métricas.
 
 ---
 
 ## Rendimiento
 
-- Primera ejecución: ~30–60 segundos con ~1.700 archivos de partido (depende del hardware).
+- Primera ejecución: la carga sigue en el orden de un minuto. La búsqueda (40 trials, varios folds) suma varios minutos más.
 - `fit_xg_model` no escribe el archivo. `lpf analyze xg-fit` lo guarda en `{data_root}/models/xg.joblib`.
 - Sin ese archivo, `analyze_shots` pregunta si hay consola. Un sí entrena y guarda. Un no levanta `ModelMissing`.
 

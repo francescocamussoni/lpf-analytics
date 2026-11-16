@@ -5,8 +5,9 @@ TypedDicts. Shot maps (``plot_shot_map_*``), the player pass map
 (``plot_pass_map_player``), the club passing network
 (``plot_pass_network``), pass heatmaps (``plot_pass_heatmap``,
 ``plot_danger_pass_heatmap``), final-third entries
-(``plot_final_third_entries``) and the player action-xT map
-(``plot_player_action_xt``) return a figure plus counts.
+(``plot_final_third_entries``), the player action-xT map
+(``plot_player_action_xt``) and match momentum (``plot_match_momentum``)
+return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -30,6 +31,8 @@ from lpf.analytics.types import (
     FinalThirdEntriesResultDict,
     PlayerActionXTPlotResultDict,
     PlayerActionXTResultDict,
+    MatchMomentumPlotResultDict,
+    MatchMomentumResultDict,
     HeatmapStatsDict,
     NetworkStatsDict,
     PassHeatmapResultDict,
@@ -393,6 +396,7 @@ def analyze_pass_heatmap(
 def fit_xg_model(
     *,
     random_state: int = 42,
+    n_trials: int = 40,
 ) -> tuple[BaseEstimator, XGModelMetricsDict]:
     """
     Fit an expected-goals model on the full Argentina event dataset.
@@ -400,7 +404,10 @@ def fit_xg_model(
     Parameters
     ----------
     random_state : int, optional
-        Seed for the train/test split and model fitting. Default ``42``.
+        Seed for the train/test split and the hyperparameter search. Default ``42``.
+    n_trials : int, optional
+        Optuna trials on the training matches, scored by Brier. Default ``40``.
+        The hold-out matches are not used to choose the booster.
 
     Returns
     -------
@@ -408,7 +415,8 @@ def fit_xg_model(
         Fitted preprocessor and ``XGBClassifier``. The angle column is the
         goal-mouth opening in degrees. Pass to ``analyze_shots(xg_model=model)``.
     metrics : XGModelMetricsDict
-        Hold-out AUC-ROC, Brier score, feature importances, and sample sizes.
+        Hold-out AUC-ROC and Brier, the chosen booster, the inner search Brier,
+        feature importances, and sample sizes.
 
     Raises
     ------
@@ -421,7 +429,7 @@ def fit_xg_model(
     """
     from lpf.analytics.analysis.xg_model import fit_model
 
-    return fit_model(random_state=random_state)
+    return fit_model(random_state=random_state, n_trials=n_trials)
 
 
 def fit_plus_minus(
@@ -1085,6 +1093,39 @@ def plot_player_action_xt(
     return _plot(result)
 
 
+def analyze_match_momentum(
+    *,
+    anio: int,
+    torneo: str,
+    equipo: str,
+    rival: str,
+    fecha: str,
+    source: Literal["position", "action"],
+) -> "MatchMomentumResultDict":
+    """Home-minus-away threat for one match. Does not smooth or write a file."""
+    from lpf.analytics.analysis.match_momentum import (
+        analyze_match_momentum as _analyze,
+    )
+
+    return _analyze(
+        anio=anio,
+        torneo=torneo,
+        equipo=equipo,
+        rival=rival,
+        fecha=fecha,
+        source=source,
+    )
+
+
+def plot_match_momentum(
+    result: "MatchMomentumResultDict",
+) -> "MatchMomentumPlotResultDict":
+    """Draw one match's momentum. Does not write a PNG."""
+    from lpf.analytics.viz.match_momentum import plot_match_momentum as _plot
+
+    return _plot(result)
+
+
 def plot_action_xt_bars(
     model: "ActionThreatModel",
     *,
@@ -1134,6 +1175,8 @@ __all__ = [
     "ActionXTRatingDict",
     "FinalThirdEntriesPlotResultDict",
     "FinalThirdEntriesResultDict",
+    "MatchMomentumPlotResultDict",
+    "MatchMomentumResultDict",
     "PlayerActionXTPlotResultDict",
     "PlayerActionXTResultDict",
     "ThreatSurface",
@@ -1148,6 +1191,7 @@ __all__ = [
     "analyze_player_action_xt",
     "analyze_pass_heatmap",
     "analyze_pass_network",
+    "analyze_match_momentum",
     "analyze_passes",
     "analyze_plus_minus_player",
     "analyze_plus_minus_ranking",
@@ -1165,6 +1209,7 @@ __all__ = [
     "plot_action_xt_chain_ranks",
     "plot_danger_pass_heatmap",
     "plot_final_third_entries",
+    "plot_match_momentum",
     "plot_pass_heatmap",
     "plot_player_action_xt",
     "plot_pass_map_player",

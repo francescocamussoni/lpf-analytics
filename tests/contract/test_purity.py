@@ -430,7 +430,7 @@ class TestRuntimePurity:
         DataLoader.get_instance().clear_cache()
         hits = _install_runtime_spies(monkeypatch, tmp_path)
         try:
-            lpf.analytics.fit_xg_model(random_state=42)
+            lpf.analytics.fit_xg_model(random_state=42, n_trials=2)
         finally:
             DataLoader.get_instance().clear_cache()
 

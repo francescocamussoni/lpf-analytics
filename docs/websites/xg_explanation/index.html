@@ -180,8 +180,67 @@
       color: var(--cream-soft);
       font-size: 0.95rem;
     }
+    .controles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.55rem;
+      margin: 0.15rem 0.35rem 0.75rem;
+    }
+    .controles label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+    .controles select {
+      font-family: "Source Sans 3", "Source Sans Pro", sans-serif;
+      font-size: 0.98rem;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+      background: var(--cream);
+      border: 1px solid rgba(7, 24, 51, 0.22);
+      border-radius: 8px;
+      padding: 0.38rem 0.45rem;
+    }
+    #xg-cancha {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      cursor: crosshair;
+      background: #f4efe4;
+    }
+    .escala {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0.55rem 0.35rem 0;
+      color: var(--ink-soft);
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .escala i {
+      flex: 1;
+      height: 0.55rem;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #f4efe4 0%, #f2c200 50%, #0b3d91 100%);
+      border: 1px solid rgba(7, 24, 51, 0.15);
+    }
+    .marca {
+      margin: 0.55rem 0.35rem 0.15rem;
+      font-family: Newsreader, Georgia, serif;
+      font-size: 1.35rem;
+      line-height: 1.25;
+      color: var(--ink);
+    }
     @media (max-width: 640px) {
       .cifras { grid-template-columns: 1fr; }
+      .controles { grid-template-columns: 1fr; }
       body { font-size: 1.05rem; }
     }
   </style>
@@ -203,7 +262,7 @@
 
     <h2>Cómo sale el número</h2>
     <p>Se anotan muchos tiros, se anota cuáles fueron gol, y se entrena un modelo que, ante un tiro nuevo, devuelva la probabilidad. En el papel es un clasificador: la respuesta es gol o no. <a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> lo escriben así, y después suman las probabilidades de los tiros de un jugador o de un equipo. El número que se usa no es el acierto de “este entra”. Es la probabilidad.</p>
-    <p>Por eso un modelo puede ordenar bien los tiros y aun así ser un mal xG. Si le pone 0,40 a tiros que entran una de cada diez, la suma exagera. Más abajo se mide de las dos maneras: si ordena (el AUC) y si la escala está bien (el Brier y la calibración). Acá el modelo es un XGBoost: 200 árboles, profundidad 4, sin darle más peso a los goles. Opta, en público, también usa un árbol potenciado, y además la posición del arquero. El dato de esta carpeta es de evento: dice de dónde salió el tiro y qué pasó antes, no dónde estaba el arquero.</p>
+    <p>Por eso un modelo puede ordenar bien los tiros y aun así ser un mal xG. Si le pone 0,40 a tiros que entran una de cada diez, la suma exagera. Más abajo se mide de las dos maneras: si ordena (el AUC) y si la escala está bien (el Brier y la calibración). Acá el modelo es un XGBoost: 46 árboles, profundidad 5, tasa 0,05, sin darle más peso a los goles. Opta, en público, también usa un árbol potenciado, y además la posición del arquero. El dato de esta carpeta es de evento: dice de dónde salió el tiro y qué pasó antes, no dónde estaba el arquero.</p>
 
     <h2>Por dónde se empieza</h2>
     <p>Casi todo modelo empieza por dos medidas. Qué tan lejos está el tiro del arco, y qué tan de frente está. Un remate de mitad de cancha no vale lo mismo que uno abajo del arco, y un tiro esquinado no vale lo mismo que uno centrado. Las coordenadas crudas no se le muestran al modelo: en una cancha de 105 por 68 se traducen a metros y a grados.</p>
@@ -246,7 +305,7 @@
       <figcaption>Todos los tiros. El gris es un tiro que no fue gol. La línea azul, en este gráfico solo, es un tiro que sí lo fue: todavía no es la predicción.</figcaption>
     </figure>
     <p class="lectura">El eje horizontal del primer panel son metros. El del segundo, grados de abertura. La altura es densidad, así que las dos formas se comparan aunque los goles sean pocos, cerca del 8,4%. A partir de los 25 metros casi no hay gol. En la abertura, la línea de los goles se corre hacia los ángulos más grandes: un arco que se ve más abierto convierte más. La diferencia entre los dos modelos está en lo que esta nube no muestra.</p>
-    <p>El corte es 80/20 por partido, con semilla 42. Un partido entero va a entrenamiento o a prueba. Si se cortara tiro por tiro, el modelo vería el contexto de un remate y se lo evaluarían con el de al lado. Quedan 19.672 tiros para ajustar (1.668 goles) y 4.966 para medir (401 goles). Las categorías entran como variables 0/1. Las numéricas entran en su unidad, sin estandarizar: un metro, un grado, un minuto. Es el pipeline de <span class="mono">fit_xg_model</span>.</p>
+    <p>El corte es 80/20 por partido, con semilla 42. Un partido entero va a entrenamiento o a prueba. Si se cortara tiro por tiro, el modelo vería el contexto de un remate y se lo evaluarían con el de al lado. Quedan 19.672 tiros para ajustar (1.668 goles) y 4.966 para medir (401 goles). En esos partidos de entrenamiento, una búsqueda elige el booster por el Brier. El hold-out no entra. Las categorías entran como variables 0/1. Las numéricas entran en su unidad, sin estandarizar: un metro, un grado, un minuto. Es el pipeline de <span class="mono">fit_xg_model</span>.</p>
     <p>No se balancean las clases. Los goles son cerca del 8,4% de los tiros. Un modelo que sobremuestrea goles aprende a anunciar más goles de los que hay, y el xG deja de poder sumarse. <a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> muestran, en la discusión, que sobremuestrear les cambia la curva de la distancia. Para una probabilidad, esa curva tiene que seguir diciendo la verdad.</p>
 
     <h2>Qué se gana al expandir</h2>
@@ -268,20 +327,20 @@
         <tr><th>En el hold-out</th><th class="num">Completo</th><th class="num">Base</th></tr>
       </thead>
       <tbody>
-        <tr><td>AUC</td><td class="num">0,826</td><td class="num">0,777</td></tr>
-        <tr><td>Brier, más bajo es mejor</td><td class="num">0,059</td><td class="num">0,063</td></tr>
-        <tr><td>Log-loss, más bajo es mejor</td><td class="num">0,216</td><td class="num">0,232</td></tr>
+        <tr><td>AUC</td><td class="num">0,824</td><td class="num">0,777</td></tr>
+        <tr><td>Brier, más bajo es mejor</td><td class="num">0,060</td><td class="num">0,063</td></tr>
+        <tr><td>Log-loss, más bajo es mejor</td><td class="num">0,219</td><td class="num">0,232</td></tr>
       </tbody>
     </table>
     <p>El AUC dice si un tiro que fue gol recibió, en general, más xG que uno que no. No dice si el 0,10 está bien de escala. El Brier y el log-loss sí castigan una probabilidad mal calibrada. Un AUC más alto con un Brier peor sería un modelo que rankea y después exagera. En estos números las tres filas se mueven juntas, a favor del completo.</p>
 
     <h2>Cuánto mueve cada parámetro</h2>
-    <p>SHAP parte la predicción de cada tiro del test. El número está en puntos de xG, no en el logaritmo de la chance: si un tiro vale 0,08 y la distancia le aporta −0,02, esos dos puntos son xG. El valor base es lo que el modelo diría antes de mirar el tiro. Sumado al aporte medio de cada parámetro, da el xG medio predicho. Acá el valor base es 0,091 y el xG medio del test es 0,081.</p>
+    <p>SHAP parte la predicción de cada tiro del test. El número está en puntos de xG, no en el logaritmo de la chance: si un tiro vale 0,08 y la distancia le aporta −0,02, esos dos puntos son xG. El valor base es lo que el modelo diría antes de mirar el tiro. Sumado al aporte medio de cada parámetro, da el xG medio predicho. Acá el valor base es 0,091 y el xG medio del test es 0,082.</p>
     <figure>
       <img src="figuras/shap_parametros.svg" alt="Barras con signo del aporte medio de cada parámetro al xG">
       <figcaption>Cada barra es el promedio, sobre los tiros del test, de cuánto empuja ese parámetro el xG. Azul suma. Amarillo oscuro resta. Las categorías de una misma columna van juntas.</figcaption>
     </figure>
-    <p class="lectura">Esos promedios son chicos porque el mismo parámetro suma en unos tiros y resta en otros, y las dos cosas se cancelan. El de mayor magnitud es abertura, -0,014 puntos. La suma de las siete barras con el valor base es el xG medio del test. Cuánto se mueve un tiro cuando el parámetro cambia está en los dos gráficos de abajo.</p>
+    <p class="lectura">Esos promedios son chicos porque el mismo parámetro suma en unos tiros y resta en otros, y las dos cosas se cancelan. El de mayor magnitud es abertura, -0,011 puntos. La suma de las siete barras con el valor base es el xG medio del test. Cuánto se mueve un tiro cuando el parámetro cambia está en los dos gráficos de abajo.</p>
 
     <h2>Cuando la categoría está activa</h2>
     <p>El promedio de un penal se diluye si se mezcla con los miles de tiros que no son penal. Este gráfico mira solo los tiros en los que la categoría vale uno, y con al menos 30 casos. El número es el xG que esa categoría suma o resta en esos tiros, respecto de lo que el resto del modelo ya estaba diciendo.</p>
@@ -289,7 +348,7 @@
       <img src="figuras/shap_categorias.svg" alt="Aporte al xG de cada situación, parte del cuerpo y acción anterior cuando está activa">
       <figcaption>SHAP medio de la categoría, solo en los tiros donde está activa.</figcaption>
     </figure>
-    <p class="lectura">Cuando están activas, las que más suman son Penal (0,220, 46 tiros), Tras un pase filtrado (0,083, 83 tiros), Tras otra acción (0,054, 230 tiros). La que más resta es Tras un duelo aéreo (-0,034).</p>
+    <p class="lectura">Cuando están activas, las que más suman son Penal (0,165, 46 tiros), Tras un pase filtrado (0,061, 83 tiros), Tras otra acción (0,032, 230 tiros). La que más resta es Cabeza (-0,024).</p>
 
     <figure>
       <img src="figuras/shap_continuos.svg" alt="Aporte al xG contra la distancia y contra la abertura del arco">
@@ -303,14 +362,259 @@
       <img src="figuras/perfiles.svg" alt="Dos curvas de xG. A la izquierda contra la distancia, a la derecha contra la abertura. En cada panel hay una línea azul y una amarilla, y una vertical punteada en el valor del tiro típico.">
       <figcaption>La vertical marca el tiro típico. A la izquierda la abertura queda en 16,2°. A la derecha la distancia queda en 21,2 metros.</figcaption>
     </figure>
-    <p class="lectura">En ese punto el completo da 0,032 y la base 0,017. La base no sabe que es juego abierto, de derecha, después de un pase. Si el mismo tiro saliera a 15,2 metros, seis metros más cerca, pasarían a 0,034 y 0,029. Si la abertura pasara a 31°, quince grados más de arco a la vista, pasarían a 0,125 y 0,045. La curva de la derecha sube porque acá más grados es un arco más abierto.</p>
+    <p class="lectura">En ese punto el completo da 0,040 y la base 0,046. La base no sabe que es juego abierto, de derecha, después de un pase. Si el mismo tiro saliera a 15,2 metros, seis metros más cerca, pasarían a 0,042 y 0,061. Si la abertura pasara a 31°, quince grados más de arco a la vista, pasarían a 0,108 y 0,057. La curva de la derecha sube porque acá más grados es un arco más abierto.</p>
     <p>La separación entre azul y amarillo es lo que agregan la situación, el pie y la acción anterior. En la de la izquierda, con la abertura fija, acercarse no le sube el xG al modelo completo: un tiro cerca y con el arco apenas abierto sigue siendo un tiro de juego abierto. La base sí se dispara, porque solo ve que el tiro está cerca, y las dos curvas se cruzan. En la de la derecha el completo sube con la abertura y la base casi no se mueve. A 21,2 metros, abrir el arco cambia el xG cuando el modelo ya sabe de qué tiro se trata.</p>
 
+    <h2>Dónde cae el xG</h2>
+    <p>Los desplegables fijan la situación, la parte del cuerpo y la acción anterior. El minuto y si tira el local quedan en el tiro típico de arriba. Cada metro del último tercio tiene el xG que el modelo completo le daría a un tiro salido de ahí. La distancia y la abertura salen de ese punto.</p>
+    <figure>
+      <div class="controles">
+        <label>Situación
+          <select id="xg-situacion"></select>
+        </label>
+        <label>Parte del cuerpo
+          <select id="xg-cuerpo"></select>
+        </label>
+        <label>Acción anterior
+          <select id="xg-accion"></select>
+        </label>
+      </div>
+      <canvas id="xg-cancha" width="680" height="400" aria-label="Último tercio de la cancha, pintado con el xG de cada metro. El arco está arriba."></canvas>
+      <div class="escala"><span>0</span><i></i><span>0,40</span></div>
+      <p class="marca" id="xg-marca">Hacé click en un metro.</p>
+      <figcaption>El arco está arriba. El color se llena en 0,40: de ahí para arriba es el mismo azul. Un penal o un tiro libre fuera de su lugar es lo que el modelo responde si se le fuerza esa categoría.</figcaption>
+    </figure>
+    <script src="grilla.js"></script>
+    <script>
+      (function () {
+        var g = window.GRILLA;
+        var canvas = document.getElementById("xg-cancha");
+        var marca = document.getElementById("xg-marca");
+        var selSitu = document.getElementById("xg-situacion");
+        var selCuerpo = document.getElementById("xg-cuerpo");
+        var selAccion = document.getElementById("xg-accion");
+        if (!canvas || !marca) return;
+        if (!g) {
+          marca.textContent = "Falta la grilla. Se arma con build.py.";
+          return;
+        }
+
+        var GOAL_X = 105;
+        var GOAL_Y = 34;
+        var MOUTH = 7.32;
+        var X_MIN = g.x_min;
+        var X_MAX = g.x_min + g.nx * g.step;
+        var Y_MIN = g.y_min;
+        var Y_MAX = g.y_min + g.ny * g.step;
+        var CREAM = [244, 239, 228];
+        var GOLD = [242, 194, 0];
+        var BLUE = [11, 61, 145];
+        var INK = "#071833";
+
+        function llenar(select, values, labels, elegido) {
+          values.forEach(function (value) {
+            var opt = document.createElement("option");
+            opt.value = value;
+            opt.textContent = (labels && labels[value]) || value;
+            if (value === elegido) opt.selected = true;
+            select.appendChild(opt);
+          });
+        }
+        llenar(selSitu, g.situations, g.labels.situation, "open_play");
+        llenar(selCuerpo, g.bodies, g.labels.body, "right_foot");
+        llenar(selAccion, g.actions, g.labels.action, "pass");
+
+        var bytes = Uint8Array.from(atob(g.grid), function (c) { return c.charCodeAt(0); });
+        var data = new Uint16Array(bytes.buffer);
+        var elegido = null;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = 680 * dpr;
+        canvas.height = 400 * dpr;
+        var ctx = canvas.getContext("2d");
+        var PAD = 14 * dpr;
+
+        function proyectar(x, y) {
+          return [
+            PAD + ((y - Y_MIN) / (Y_MAX - Y_MIN)) * (canvas.width - 2 * PAD),
+            PAD + ((X_MAX - x) / (X_MAX - X_MIN)) * (canvas.height - 2 * PAD)
+          ];
+        }
+
+        function mezcla(a, b, t) {
+          return [
+            Math.round(a[0] + (b[0] - a[0]) * t),
+            Math.round(a[1] + (b[1] - a[1]) * t),
+            Math.round(a[2] + (b[2] - a[2]) * t)
+          ];
+        }
+
+        function color(xg) {
+          var t = Math.max(0, Math.min(xg / 0.4, 1));
+          var rgb = t < 0.5 ? mezcla(CREAM, GOLD, t / 0.5) : mezcla(GOLD, BLUE, (t - 0.5) / 0.5);
+          return "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+        }
+
+        function indice(si, bi, ai) {
+          return (si * g.bodies.length + bi) * g.actions.length + ai;
+        }
+
+        function xgDe(si, bi, ai, xi, yi) {
+          var idx = indice(si, bi, ai) * g.nx * g.ny + xi * g.ny + yi;
+          return data[idx] / g.scale;
+        }
+
+        function distancia(x, y) {
+          return Math.hypot(x - GOAL_X, y - GOAL_Y);
+        }
+
+        function abertura(x, y) {
+          var dx = Math.max(GOAL_X - x, 0.05);
+          var dy = y - GOAL_Y;
+          var angle = Math.atan2(dx * MOUTH, dx * dx + dy * dy - (MOUTH / 2) * (MOUTH / 2));
+          if (angle < 0) angle += Math.PI;
+          return angle * 180 / Math.PI;
+        }
+
+        function coma(value, digits) {
+          return value.toFixed(digits).replace(".", ",");
+        }
+
+        function trazo(puntos) {
+          ctx.beginPath();
+          puntos.forEach(function (punto, i) {
+            var p = proyectar(punto[0], punto[1]);
+            if (i === 0) ctx.moveTo(p[0], p[1]);
+            else ctx.lineTo(p[0], p[1]);
+          });
+          ctx.stroke();
+        }
+
+        function rect(x, y, w, h) {
+          trazo([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]);
+        }
+
+        function arcoPenal() {
+          var spotX = 94;
+          var spotY = 34;
+          var radio = 9.15;
+          ctx.beginPath();
+          var empezo = false;
+          for (var a = 0; a <= Math.PI * 2; a += 0.03) {
+            var x = spotX + radio * Math.cos(a);
+            var y = spotY + radio * Math.sin(a);
+            if (x >= 88.5) {
+              empezo = false;
+              continue;
+            }
+            var p = proyectar(x, y);
+            if (!empezo) {
+              ctx.moveTo(p[0], p[1]);
+              empezo = true;
+            } else {
+              ctx.lineTo(p[0], p[1]);
+            }
+          }
+          ctx.stroke();
+        }
+
+        function dibujar() {
+          var si = selSitu.selectedIndex;
+          var bi = selCuerpo.selectedIndex;
+          var ai = selAccion.selectedIndex;
+          ctx.fillStyle = "#f4efe4";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          var i, xi, yi, xg, p0, p1;
+          for (xi = 0; xi < g.nx; xi += 1) {
+            for (yi = 0; yi < g.ny; yi += 1) {
+              xg = xgDe(si, bi, ai, xi, yi);
+              p0 = proyectar(X_MIN + (xi + 1) * g.step, Y_MIN + yi * g.step);
+              p1 = proyectar(X_MIN + xi * g.step, Y_MIN + (yi + 1) * g.step);
+              ctx.fillStyle = color(xg);
+              ctx.fillRect(p0[0], p0[1], p1[0] - p0[0] + 0.5, p1[1] - p0[1] + 0.5);
+            }
+          }
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 1.25 * dpr;
+          ctx.strokeStyle = INK;
+          rect(X_MIN, Y_MIN, X_MAX - X_MIN, Y_MAX - Y_MIN);
+          rect(88.5, 13.84, 16.5, 40.32);
+          rect(99.5, 24.84, 5.5, 18.32);
+          arcoPenal();
+          var spot = proyectar(94, 34);
+          ctx.beginPath();
+          ctx.arc(spot[0], spot[1], 1.6 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = INK;
+          ctx.fill();
+          var poste0 = proyectar(105, GOAL_Y - MOUTH / 2);
+          var poste1 = proyectar(105, GOAL_Y + MOUTH / 2);
+          ctx.beginPath();
+          ctx.moveTo(poste0[0], poste0[1]);
+          ctx.lineTo(poste1[0], poste1[1]);
+          ctx.strokeStyle = "#f2c200";
+          ctx.lineWidth = 4 * dpr;
+          ctx.stroke();
+          if (elegido) {
+            xi = elegido.xi;
+            yi = elegido.yi;
+            p0 = proyectar(X_MIN + (xi + 1) * g.step, Y_MIN + yi * g.step);
+            p1 = proyectar(X_MIN + xi * g.step, Y_MIN + (yi + 1) * g.step);
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.5 * dpr;
+            ctx.strokeRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 1.1 * dpr;
+            ctx.strokeRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
+          }
+        }
+
+        function contar(event) {
+          var rectangulo = canvas.getBoundingClientRect();
+          var px = (event.clientX - rectangulo.left) / rectangulo.width * canvas.width;
+          var py = (event.clientY - rectangulo.top) / rectangulo.height * canvas.height;
+          var y = Y_MIN + ((px - PAD) / (canvas.width - 2 * PAD)) * (Y_MAX - Y_MIN);
+          var x = X_MAX - ((py - PAD) / (canvas.height - 2 * PAD)) * (X_MAX - X_MIN);
+          var xi = Math.floor((x - X_MIN) / g.step);
+          var yi = Math.floor((y - Y_MIN) / g.step);
+          if (xi < 0 || yi < 0 || xi >= g.nx || yi >= g.ny) return;
+          var xc = X_MIN + (xi + 0.5) * g.step;
+          var yc = Y_MIN + (yi + 0.5) * g.step;
+          var xg = xgDe(selSitu.selectedIndex, selCuerpo.selectedIndex, selAccion.selectedIndex, xi, yi);
+          elegido = { xi: xi, yi: yi };
+          marca.textContent = coma(xg, 3) + " xG · " + coma(distancia(xc, yc), 1) + " m · " + coma(abertura(xc, yc), 0) + "° de abertura";
+          dibujar();
+        }
+
+        selSitu.addEventListener("change", function () {
+          if (elegido) contarEnCelda();
+          else dibujar();
+        });
+        selCuerpo.addEventListener("change", function () {
+          if (elegido) contarEnCelda();
+          else dibujar();
+        });
+        selAccion.addEventListener("change", function () {
+          if (elegido) contarEnCelda();
+          else dibujar();
+        });
+
+        function contarEnCelda() {
+          var xc = X_MIN + (elegido.xi + 0.5) * g.step;
+          var yc = Y_MIN + (elegido.yi + 0.5) * g.step;
+          var xg = xgDe(selSitu.selectedIndex, selCuerpo.selectedIndex, selAccion.selectedIndex, elegido.xi, elegido.yi);
+          marca.textContent = coma(xg, 3) + " xG · " + coma(distancia(xc, yc), 1) + " m · " + coma(abertura(xc, yc), 0) + "° de abertura";
+          dibujar();
+        }
+
+        canvas.addEventListener("click", contar);
+        dibujar();
+      })();
+    </script>
+
     <h2>Qué no se copia</h2>
-    <p><a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> entrenan bosques y gradient boosting con 315.430 tiros de siete temporadas de las cinco grandes ligas, y sobremuestrean los goles. El bosque que publican llega a un AUC de 0,985 sobre esos datos. Ese número no se compara con el 0,826 de esta página: ni el corte, ni la escala de la probabilidad son los mismos. Para un xG que se va a sumar, la referencia de acá es el XGBoost de distancia y abertura, entrenado en los mismos partidos de esta liga.</p>
+    <p><a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> entrenan bosques y gradient boosting con 315.430 tiros de siete temporadas de las cinco grandes ligas, y sobremuestrean los goles. El bosque que publican llega a un AUC de 0,985 sobre esos datos. Ese número no se compara con el 0,824 de esta página: ni el corte, ni la escala de la probabilidad son los mismos. Para un xG que se va a sumar, la referencia de acá es el XGBoost de distancia y abertura, entrenado en los mismos partidos de esta liga.</p>
 
     <footer>
-      <p>Los números salen de <span class="mono">build.py</span>, con el corte de <span class="mono">fit_xg_model</span>. No reemplaza el <span class="mono">xg.joblib</span> de la carpeta de datos.</p>
+      <p>Contacto: camussonif@gmail.com.</p>
     </footer>
   </main>
 </body>

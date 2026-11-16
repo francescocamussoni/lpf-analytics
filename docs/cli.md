@@ -193,7 +193,7 @@ Extra `analytics`. Las funciones de API **no** escriben disco. En CLI, `--output
 | `heatmap` | `analyze_pass_heatmap` | `--equipo` más `--anio` / `--torneo` y/o `--partido` |
 | `radar` | `analyze_radar` | `--anio` y `--torneo` obligatorios; `--equipo` opcional (selectores) |
 | `player-radar` | `plot_radar_player` | `--anio --torneo --equipo --jugador` obligatorios. Sin `--rival`/`--fecha`/`--partido`. `--output` opcional (PNG) |
-| `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--output` guarda el pipeline |
+| `xg-fit` | `fit_xg_model` | `--random-state` (default 42); `--n-trials` (default 40). Escribe `models/xg.joblib` |
 
 ```powershell
 lpf --json analyze shots --equipo rosario-central --anio 2025 --torneo apertura

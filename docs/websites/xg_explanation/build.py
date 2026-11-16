@@ -6,10 +6,12 @@ No guarda un xg.joblib.
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -21,7 +23,6 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Arc, Circle, Rectangle
 from sklearn.compose import ColumnTransformer
-from xgboost import XGBClassifier
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 from sklearn.calibration import calibration_curve
 from sklearn.model_selection import GroupShuffleSplit
@@ -29,12 +30,13 @@ from sklearn.pipeline import Pipeline
 
 from lpf.analytics.analysis.xg_model import (
     FEATURE_COLUMNS,
-    _pipeline,
     collect_shot_frame,
+    fit_training_frame,
+    make_classifier,
 )
 from lpf.analytics.data.loader import DataLoader
 from lpf.analytics.models.pitch import GOAL_X, GOAL_Y
-from lpf.analytics.models.xg import goal_bearing_degrees
+from lpf.analytics.models.xg import goal_bearing_degrees, goal_opening_degrees
 
 ROOT = Path(__file__).resolve().parent
 FIG = ROOT / "figuras"
@@ -166,29 +168,15 @@ def guardar(fig: plt.Figure, name: str) -> None:
     plt.close(fig)
 
 
-def _booster(random_state: int) -> XGBClassifier:
-    return XGBClassifier(
-        n_estimators=200,
-        max_depth=4,
-        learning_rate=0.08,
-        subsample=0.9,
-        colsample_bytree=0.9,
-        scale_pos_weight=1,
-        n_jobs=1,
-        eval_metric="logloss",
-        verbosity=0,
-        random_state=random_state,
-    )
-
-
-def baseline_pipeline(random_state: int) -> Pipeline:
+def baseline_pipeline(random_state: int, params: dict) -> Pipeline:
+    """Distance and opening only, with the booster the full model already chose."""
     preprocessor = ColumnTransformer(
         transformers=[("num", "passthrough", ["distance_m", "open_deg"])]
     )
     return Pipeline(
         steps=[
             ("features", preprocessor),
-            ("model", _booster(random_state)),
+            ("model", make_classifier(random_state, params)),
         ]
     )
 
@@ -666,6 +654,121 @@ def top_frase(full: pd.DataFrame) -> str:
     return ", ".join(parts[:-1]) + " y " + parts[-1]
 
 
+# Last 40 m of the 105×68 pitch, one cell per metre. Goal line is x = 105.
+GRID_X_MIN = 65.0
+GRID_Y_MIN = 0.0
+GRID_STEP = 1.0
+GRID_NX = 40
+GRID_NY = 68
+GRID_SCALE = 1000
+SITUATION_ORDER = (
+    "open_play",
+    "fast_break",
+    "set_piece",
+    "from_corner",
+    "direct_free_kick",
+    "penalty",
+)
+BODY_ORDER = ("right_foot", "left_foot", "head", "other")
+ACTION_ORDER = tuple(ACTION_ES)
+
+
+def _etiquetas() -> dict[str, dict[str, str]]:
+    """Dropdown copy. Keys stay split: ``other`` is a body part and an action."""
+    situation = {
+        "open_play": "Juego abierto",
+        "fast_break": "Contraataque",
+        "set_piece": "Pelota parada",
+        "from_corner": "Tras un córner",
+        "direct_free_kick": "Tiro libre",
+        "penalty": "Penal",
+    }
+    body = {
+        "right_foot": "Pie derecho",
+        "left_foot": "Pie izquierdo",
+        "head": "Cabeza",
+        "other": "Otra parte",
+    }
+    action = {key: "Tras " + text for key, text in ACTION_ES.items()}
+    return {"situation": situation, "body": body, "action": action}
+
+
+def _abertura(xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
+    dx = np.maximum(GOAL_X - xx, 0.05)
+    dy = yy - GOAL_Y
+    angle = np.arctan2(dx * GOAL_WIDTH_M, dx**2 + dy**2 - (GOAL_WIDTH_M / 2) ** 2)
+    angle = np.where(angle < 0, angle + np.pi, angle)
+    return np.degrees(angle)
+
+
+def escribir_grilla(model: Pipeline, minute: float, is_home: int) -> None:
+    """Write ``grilla.js``: one xG surface per categorical combination.
+
+    Minute and home/away stay at the typical shot. Each cell is the model
+    probability at the cell centre, stored as little-endian thousandths.
+    """
+    encoder = model.named_steps["features"].named_transformers_["cat"]
+    known = [set(map(str, level)) for level in encoder.categories_]
+    situations = [name for name in SITUATION_ORDER if name in known[0]]
+    bodies = [name for name in BODY_ORDER if name in known[1]]
+    actions = [name for name in ACTION_ORDER if name in known[2]]
+    if not situations or not bodies or not actions:
+        raise SystemExit("El modelo no tiene categorías para la grilla.")
+
+    xs = GRID_X_MIN + (np.arange(GRID_NX) + 0.5) * GRID_STEP
+    ys = GRID_Y_MIN + (np.arange(GRID_NY) + 0.5) * GRID_STEP
+    xx, yy = np.meshgrid(xs, ys, indexing="ij")
+    for x_check, y_check in ((90.0, 34.0), (80.0, 10.0), (104.0, 50.0)):
+        got = float(_abertura(np.array([x_check]), np.array([y_check]))[0])
+        want = goal_opening_degrees(x_check, y_check)
+        if abs(got - want) > 1e-6:
+            raise SystemExit(f"La abertura de la grilla no coincide en ({x_check}, {y_check}).")
+
+    n_cells = GRID_NX * GRID_NY
+    distance = np.hypot(xx - GOAL_X, yy - GOAL_Y).ravel()
+    opening = _abertura(xx, yy).ravel()
+    n_situ = len(situations)
+    n_body = len(bodies)
+    n_action = len(actions)
+    n_rows = n_situ * n_body * n_action * n_cells
+    situ_index = np.repeat(np.arange(n_situ), n_body * n_action * n_cells)
+    body_index = np.tile(np.repeat(np.arange(n_body), n_action * n_cells), n_situ)
+    action_index = np.tile(np.repeat(np.arange(n_action), n_cells), n_situ * n_body)
+    situ_names = np.array(situations, dtype=object)
+    body_names = np.array(bodies, dtype=object)
+    action_names = np.array(actions, dtype=object)
+    frame = pd.DataFrame(
+        {
+            "distance_m": np.tile(distance, n_situ * n_body * n_action),
+            "open_deg": np.tile(opening, n_situ * n_body * n_action),
+            "minute": np.full(n_rows, minute),
+            "is_home": np.full(n_rows, is_home, dtype=int),
+            "situation": situ_names[situ_index],
+            "body_part_detail": body_names[body_index],
+            "last_action": action_names[action_index],
+        }
+    )
+    proba = model.predict_proba(frame[list(FEATURE_COLUMNS)])[:, 1]
+    packed = np.clip(np.rint(proba * GRID_SCALE), 0, 65535).astype("<u2")
+    payload = {
+        "x_min": GRID_X_MIN,
+        "y_min": GRID_Y_MIN,
+        "step": GRID_STEP,
+        "nx": GRID_NX,
+        "ny": GRID_NY,
+        "scale": GRID_SCALE,
+        "minute": minute,
+        "is_home": is_home,
+        "situations": situations,
+        "bodies": bodies,
+        "actions": actions,
+        "labels": _etiquetas(),
+        "grid": base64.b64encode(packed.tobytes()).decode("ascii"),
+    }
+    text = "window.GRILLA=" + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    (ROOT / "grilla.js").write_text(text, encoding="utf-8")
+
+
 def armar_pagina(tokens: dict[str, str]) -> None:
     template = (ROOT / "plantilla.html").read_text(encoding="utf-8")
     page = template
@@ -698,9 +801,13 @@ def main() -> None:
     train = frame.iloc[train_idx]
     test = frame.iloc[test_idx].copy()
 
-    full = _pipeline(RANDOM_STATE)
-    base = baseline_pipeline(RANDOM_STATE)
-    full.fit(train[columns], labels[train_idx])
+    full, search = fit_training_frame(
+        train[columns],
+        labels[train_idx],
+        groups[train_idx],
+        random_state=RANDOM_STATE,
+    )
+    base = baseline_pipeline(RANDOM_STATE, search["params"])
     base.fit(train[["distance_m", "open_deg"]], labels[train_idx])
     test["p_full"] = full.predict_proba(test[columns])[:, 1]
     test["p_base"] = base.predict_proba(test[["distance_m", "open_deg"]])[:, 1]
@@ -727,6 +834,7 @@ def main() -> None:
     figura_conversion(test)
     figura_calibracion(y_test, test["p_full"].to_numpy(), test["p_base"].to_numpy())
     tipico = tiro_tipico(train)
+    escribir_grilla(full, minute=float(tipico["minute"]), is_home=int(tipico["is_home"]))
     perfil = figura_perfiles(
         full,
         base,
@@ -780,6 +888,9 @@ def main() -> None:
         "P_WIDER_FULL": decimal(perfil["p_wider_full"], 3),
         "P_WIDER_BASE": decimal(perfil["p_wider_base"], 3),
         "WIDER_ANGLE": decimal(perfil["wider"], 0),
+        "N_TREES": entero(int(search["params"]["n_estimators"])),
+        "MAX_DEPTH": entero(int(search["params"]["max_depth"])),
+        "LEARNING_RATE": decimal(float(search["params"]["learning_rate"]), 2),
     }
     payload = {
         "n_shots": len(frame),
@@ -792,6 +903,9 @@ def main() -> None:
         "shap_base": shap_base,
         "shap_mean": mean_xg,
         "shap_parameters": {label: value for label, value in parametros},
+        "booster": search["params"],
+        "search_brier": search["search_brier"],
+        "n_trials": search["n_trials"],
     }
     (ROOT / "metricas.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2),
@@ -800,9 +914,42 @@ def main() -> None:
     armar_pagina(tokens)
     print(
         f"Tiros {len(frame)}  AUC completo {m_full['auc']:.3f}  "
-        f"base {m_base['auc']:.3f}  Brier {m_full['brier']:.4f} / {m_base['brier']:.4f}"
+        f"base {m_base['auc']:.3f}  Brier {m_full['brier']:.4f} / {m_base['brier']:.4f}  "
+        f"árboles {int(search['params']['n_estimators'])}  "
+        f"profundidad {int(search['params']['max_depth'])}"
+    )
+
+
+def solo_grilla() -> None:
+    """Fit the full model and write ``grilla.js``, without the page figures."""
+    loader = DataLoader.get_instance()
+    frame = collect_shot_frame(loader)
+    if frame.empty:
+        raise SystemExit("No hay tiros para entrenar.")
+    labels = frame["goal"].to_numpy(dtype=int)
+    groups = frame["match_id"].to_numpy()
+    train_idx, _test_idx = next(
+        GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=RANDOM_STATE).split(
+            frame, labels, groups
+        )
+    )
+    train = frame.iloc[train_idx]
+    full, _search = fit_training_frame(
+        train[list(FEATURE_COLUMNS)],
+        labels[train_idx],
+        groups[train_idx],
+        random_state=RANDOM_STATE,
+    )
+    tipico = tiro_tipico(train)
+    escribir_grilla(full, minute=float(tipico["minute"]), is_home=int(tipico["is_home"]))
+    print(
+        f"grilla.js  minuto {float(tipico['minute']):.0f}  "
+        f"local {int(tipico['is_home'])}"
     )
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--grilla":
+        solo_grilla()
+    else:
+        main()

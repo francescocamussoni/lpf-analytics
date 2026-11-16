@@ -28,6 +28,7 @@ analytics = [
     "scipy>=1.11",
     "networkx>=3.1",
     "xgboost>=1.7",
+    "optuna>=3.6",
     # optional at runtime: shap (importance), torch via analytics-seq (LSTM)
 ]
 analytics-seq = [

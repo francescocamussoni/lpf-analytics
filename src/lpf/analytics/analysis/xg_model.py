@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -11,7 +12,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from xgboost import XGBClassifier
 from sklearn.metrics import brier_score_loss, roc_auc_score
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -23,6 +24,11 @@ from lpf.analytics.types import XGModelMetricsDict
 from lpf.core.coverage import CoverageSummary
 
 MIN_SHOTS = 100
+LEARNING_RATE = 0.05
+MAX_ESTIMATORS = 400
+EARLY_STOPPING_ROUNDS = 30
+DEFAULT_N_TRIALS = 40
+_INNER_FOLDS = 4
 FEATURE_NUMERIC = ("distance_m", "open_deg", "minute", "is_home")
 FEATURE_CATEGORICAL = ("situation", "body_part_detail", "last_action")
 FEATURE_COLUMNS = FEATURE_NUMERIC + FEATURE_CATEGORICAL
@@ -191,8 +197,8 @@ def collect_shot_frame(loader: Any) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def _pipeline(random_state: int) -> Pipeline:
-    preprocessor = ColumnTransformer(
+def _preprocessor() -> ColumnTransformer:
+    return ColumnTransformer(
         transformers=[
             ("num", "passthrough", list(FEATURE_NUMERIC)),
             (
@@ -202,26 +208,184 @@ def _pipeline(random_state: int) -> Pipeline:
             ),
         ]
     )
+
+
+def make_classifier(
+    random_state: int,
+    params: Mapping[str, Any],
+    *,
+    early_stopping: bool = False,
+) -> XGBClassifier:
+    """Booster with ``scale_pos_weight`` fixed at 1.
+
+    ``early_stopping`` raises the tree cap to ``MAX_ESTIMATORS`` and sets
+    ``early_stopping_rounds``. The caller passes an ``eval_set`` that is not
+    the fold being scored.
+    """
+    kwargs: dict[str, Any] = {
+        "n_estimators": MAX_ESTIMATORS if early_stopping else int(params["n_estimators"]),
+        "max_depth": int(params["max_depth"]),
+        "learning_rate": LEARNING_RATE,
+        "min_child_weight": float(params["min_child_weight"]),
+        "reg_lambda": float(params["reg_lambda"]),
+        "gamma": float(params["gamma"]),
+        "subsample": float(params["subsample"]),
+        "colsample_bytree": float(params["colsample_bytree"]),
+        "scale_pos_weight": 1,
+        "n_jobs": 1,
+        "eval_metric": "logloss",
+        "verbosity": 0,
+        "random_state": random_state,
+    }
+    if early_stopping:
+        kwargs["early_stopping_rounds"] = EARLY_STOPPING_ROUNDS
+    return XGBClassifier(**kwargs)
+
+
+def _pipeline(random_state: int, params: Mapping[str, Any] | None = None) -> Pipeline:
+    """Unfitted pipeline. Without ``params``, the historical fixed booster."""
+    chosen = params if params is not None else {
+        "n_estimators": 200,
+        "max_depth": 4,
+        "min_child_weight": 1.0,
+        "reg_lambda": 1.0,
+        "gamma": 0.0,
+        "subsample": 0.9,
+        "colsample_bytree": 0.9,
+    }
     return Pipeline(
         steps=[
-            ("features", preprocessor),
-            (
-                "model",
-                XGBClassifier(
-                    n_estimators=200,
-                    max_depth=4,
-                    learning_rate=0.08,
-                    subsample=0.9,
-                    colsample_bytree=0.9,
-                    scale_pos_weight=1,
-                    n_jobs=1,
-                    eval_metric="logloss",
-                    verbosity=0,
-                    random_state=random_state,
-                ),
-            ),
+            ("features", _preprocessor()),
+            ("model", make_classifier(random_state, chosen)),
         ]
     )
+
+
+def _fold_brier(
+    features: pd.DataFrame,
+    labels: np.ndarray,
+    groups: np.ndarray,
+    train_pos: np.ndarray,
+    val_pos: np.ndarray,
+    random_state: int,
+    sampled: Mapping[str, Any],
+) -> tuple[float, int]:
+    """Brier on ``val_pos``. One train group, if there is one to spare, only stops the trees."""
+    train_groups = np.unique(groups[train_pos])
+    if len(train_groups) < 2:
+        preprocessor = _preprocessor()
+        preprocessor.fit(features.iloc[train_pos])
+        transformed = preprocessor.transform(features.iloc[train_pos])
+        classifier = make_classifier(random_state, {**sampled, "n_estimators": MAX_ESTIMATORS})
+        classifier.fit(transformed, labels[train_pos])
+        proba = classifier.predict_proba(preprocessor.transform(features.iloc[val_pos]))[:, 1]
+        return float(brier_score_loss(labels[val_pos], proba)), MAX_ESTIMATORS
+
+    stop_group = train_groups[0]
+    stop_pos = train_pos[groups[train_pos] == stop_group]
+    fit_pos = train_pos[groups[train_pos] != stop_group]
+    preprocessor = _preprocessor()
+    preprocessor.fit(features.iloc[fit_pos])
+    classifier = make_classifier(random_state, sampled, early_stopping=True)
+    classifier.fit(
+        preprocessor.transform(features.iloc[fit_pos]),
+        labels[fit_pos],
+        eval_set=[(preprocessor.transform(features.iloc[stop_pos]), labels[stop_pos])],
+        verbose=False,
+    )
+    proba = classifier.predict_proba(preprocessor.transform(features.iloc[val_pos]))[:, 1]
+    iteration = getattr(classifier, "best_iteration", None)
+    trees = MAX_ESTIMATORS if iteration is None else int(iteration) + 1
+    return float(brier_score_loss(labels[val_pos], proba)), trees
+
+
+def search_booster(
+    features: pd.DataFrame,
+    labels: np.ndarray,
+    groups: np.ndarray,
+    *,
+    random_state: int,
+    n_trials: int,
+) -> dict[str, Any]:
+    """Pick a booster on these rows. The returned Brier never sees a later hold-out.
+
+    Each trial is scored by ``GroupKFold`` on ``groups``. Inside a fold, one
+    group is used only to stop the trees. ``n_estimators`` is the median
+    stopping round of the best trial.
+    """
+    import optuna
+
+    if n_trials < 1:
+        raise ValueError(f"n_trials must be at least 1, got {n_trials}")
+    n_groups = int(np.unique(groups).size)
+    if n_groups < 2:
+        raise ValueError(f"Hyperparameter search needs at least 2 match groups, got {n_groups}")
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    splitter = GroupKFold(n_splits=min(_INNER_FOLDS, n_groups))
+
+    def objective(trial: Any) -> float:
+        sampled = {
+            "max_depth": trial.suggest_int("max_depth", 2, 6),
+            "min_child_weight": trial.suggest_float("min_child_weight", 1.0, 50.0, log=True),
+            "reg_lambda": trial.suggest_float("reg_lambda", 0.1, 10.0, log=True),
+            "gamma": trial.suggest_float("gamma", 0.0, 5.0),
+            "subsample": trial.suggest_float("subsample", 0.7, 1.0),
+            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.7, 1.0),
+        }
+        briers: list[float] = []
+        rounds: list[int] = []
+        for train_pos, val_pos in splitter.split(features, labels, groups):
+            brier, trees = _fold_brier(
+                features, labels, groups, train_pos, val_pos, random_state, sampled
+            )
+            briers.append(brier)
+            rounds.append(trees)
+        trial.set_user_attr("rounds", rounds)
+        return float(np.mean(briers))
+
+    study = optuna.create_study(
+        direction="minimize",
+        sampler=optuna.samplers.TPESampler(seed=random_state),
+    )
+    study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
+    best = study.best_trial
+    rounds = np.asarray(best.user_attrs["rounds"], dtype=float)
+    n_estimators = int(np.clip(np.round(np.median(rounds)), 1, MAX_ESTIMATORS))
+    return {
+        "params": {
+            "n_estimators": n_estimators,
+            "max_depth": int(best.params["max_depth"]),
+            "min_child_weight": float(best.params["min_child_weight"]),
+            "reg_lambda": float(best.params["reg_lambda"]),
+            "gamma": float(best.params["gamma"]),
+            "subsample": float(best.params["subsample"]),
+            "colsample_bytree": float(best.params["colsample_bytree"]),
+            "learning_rate": LEARNING_RATE,
+            "scale_pos_weight": 1,
+        },
+        "search_brier": float(best.value),
+        "n_trials": n_trials,
+    }
+
+
+def fit_training_frame(
+    features: pd.DataFrame,
+    labels: np.ndarray,
+    groups: np.ndarray,
+    *,
+    random_state: int = 42,
+    n_trials: int = DEFAULT_N_TRIALS,
+) -> tuple[Pipeline, dict[str, Any]]:
+    """Search on these rows and refit the chosen booster on all of them."""
+    frame = features.loc[:, list(FEATURE_COLUMNS)].reset_index(drop=True)
+    labels = np.asarray(labels)
+    groups = np.asarray(groups)
+    found = search_booster(
+        frame, labels, groups, random_state=random_state, n_trials=n_trials
+    )
+    model = _pipeline(random_state, found["params"])
+    model.fit(frame, labels)
+    return model, found
 
 
 def _feature_importances(model: Pipeline) -> dict[str, float]:
@@ -240,6 +404,7 @@ def _metrics(
     n_train: int,
     n_test: int,
     coverage: CoverageSummary,
+    search: Mapping[str, Any],
 ) -> XGModelMetricsDict:
     auc = float(roc_auc_score(y_test, proba)) if len(np.unique(y_test)) > 1 else 0.5
     return XGModelMetricsDict(
@@ -249,6 +414,9 @@ def _metrics(
         n_shots_train=n_train,
         n_shots_test=n_test,
         coverage=coverage,
+        params=dict(search["params"]),
+        search_brier=float(search["search_brier"]),
+        n_trials=int(search["n_trials"]),
     )
 
 
@@ -263,11 +431,13 @@ def _require_shots(frame: pd.DataFrame) -> None:
 def fit_model(
     *,
     random_state: int = 42,
+    n_trials: int = DEFAULT_N_TRIALS,
 ) -> tuple[Pipeline, XGModelMetricsDict]:
     """Fit the xG pipeline on located, non-own-goal shots with a resolved home side.
 
     The estimator is XGBoost. ``open_deg`` is the goal-mouth opening, not the
-    bearing to the goal centre. Classes are not reweighted.
+    bearing to the goal centre. Classes are not reweighted. The booster is
+    chosen on the training matches only; the hold-out matches are scored once.
     """
     from lpf.analytics.data.loader import DataLoader
 
@@ -283,9 +453,14 @@ def fit_model(
             frame, labels, groups
         )
     )
-    model = _pipeline(random_state)
     columns = list(FEATURE_COLUMNS)
-    model.fit(frame.iloc[train_idx][columns], labels[train_idx])
+    model, search = fit_training_frame(
+        frame.iloc[train_idx][columns],
+        labels[train_idx],
+        groups[train_idx],
+        random_state=random_state,
+        n_trials=n_trials,
+    )
     proba = model.predict_proba(frame.iloc[test_idx][columns])[:, 1]
     metrics = _metrics(
         labels[test_idx],
@@ -294,6 +469,7 @@ def fit_model(
         n_train=len(train_idx),
         n_test=len(test_idx),
         coverage=coverage,
+        search=search,
     )
     return model, metrics
 

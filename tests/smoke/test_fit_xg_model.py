@@ -131,7 +131,7 @@ def setup_config(xg_fixture_root: Path):
 
 
 def test_fit_xg_model_returns_model_and_metrics():
-    model, metrics = lpf.analytics.fit_xg_model(random_state=42)
+    model, metrics = lpf.analytics.fit_xg_model(random_state=42, n_trials=2)
     assert isinstance(model, Pipeline)
     assert isinstance(metrics["auc_roc"], float)
     assert isinstance(metrics["brier_score"], float)
@@ -141,6 +141,10 @@ def test_fit_xg_model_returns_model_and_metrics():
     assert metrics["coverage"].total == 5
     assert metrics["coverage"].complete == metrics["coverage"].total
     assert any("distance_m" in name for name in metrics["feature_importances"])
+    assert metrics["n_trials"] == 2
+    assert 0.0 <= metrics["search_brier"] <= 1.0
+    assert metrics["params"]["scale_pos_weight"] == 1
+    assert metrics["params"]["learning_rate"] == 0.05
 
 
 def test_fit_xg_model_reproducible():
@@ -148,8 +152,9 @@ def test_fit_xg_model_reproducible():
 
     from lpf.analytics.analysis.xg_model import FEATURE_COLUMNS
 
-    model_a, _ = lpf.analytics.fit_xg_model(random_state=7)
-    model_b, _ = lpf.analytics.fit_xg_model(random_state=7)
+    model_a, metrics_a = lpf.analytics.fit_xg_model(random_state=7, n_trials=2)
+    model_b, metrics_b = lpf.analytics.fit_xg_model(random_state=7, n_trials=2)
+    assert metrics_a["params"] == metrics_b["params"]
     row = pd.DataFrame(
         [
             {
@@ -173,7 +178,7 @@ def test_fit_xg_model_rejects_subsetting_args():
 
 
 def test_fit_xg_model_auc_is_float():
-    _, metrics = lpf.analytics.fit_xg_model(random_state=42)
+    _, metrics = lpf.analytics.fit_xg_model(random_state=42, n_trials=2)
     assert isinstance(metrics["auc_roc"], float)
 
 
