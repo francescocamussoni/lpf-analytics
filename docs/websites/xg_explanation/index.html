@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qué es el xG y cómo se calcula</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,550;0,6..72,650;1,6..72,450&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --night: #071833;
+      --night-bar: rgba(7, 24, 51, 0.94);
+      --cream: #f4efe4;
+      --cream-soft: #c5d0e0;
+      --ink: #071833;
+      --ink-soft: #3d4f6a;
+      --blue: #0b3d91;
+      --gold: #f2c200;
+      --line: rgba(242, 194, 0, 0.45);
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--night);
+      color: var(--cream);
+      font-family: "Source Sans 3", "Source Sans Pro", sans-serif;
+      font-size: 1.125rem;
+      line-height: 1.65;
+    }
+    .leyenda {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1.4rem;
+      justify-content: center;
+      align-items: center;
+      padding: 0.75rem 1.25rem;
+      background: var(--night-bar);
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--gold);
+      font-size: 0.95rem;
+      color: var(--cream);
+    }
+    .swatch {
+      width: 0.85rem;
+      height: 0.85rem;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 0.4rem;
+      vertical-align: -1px;
+    }
+    .swatch.azul { background: var(--blue); }
+    .swatch.amarillo { background: var(--gold); }
+    .swatch.gris { background: #c5d0dc; }
+    main {
+      width: min(44rem, calc(100% - 2.4rem));
+      margin: 0 auto;
+      padding: 3.2rem 0 5rem;
+    }
+    .kicker {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 0 0 0.9rem;
+    }
+    h1 {
+      font-family: Newsreader, Georgia, serif;
+      font-weight: 550;
+      font-size: clamp(2.4rem, 6vw, 3.5rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin: 0 0 1.1rem;
+      color: #fff;
+    }
+    h2 {
+      font-family: Newsreader, Georgia, serif;
+      font-weight: 550;
+      font-size: 1.85rem;
+      line-height: 1.2;
+      margin: 3.2rem 0 0.8rem;
+      color: #fff;
+    }
+    p { margin: 0 0 1rem; }
+    .lede {
+      font-family: Newsreader, Georgia, serif;
+      font-size: 1.35rem;
+      line-height: 1.45;
+      color: var(--cream);
+    }
+    a { color: var(--gold); }
+    a:hover { color: #fff; }
+    .cifras {
+      list-style: none;
+      padding: 0;
+      margin: 1.6rem 0 0.4rem;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.8rem;
+    }
+    .cifras li {
+      background: var(--card);
+      border-top: 3px solid var(--gold);
+      border-radius: 12px;
+      padding: 0.9rem 0.95rem 0.8rem;
+      color: var(--ink);
+    }
+    .cifras strong {
+      display: block;
+      font-family: Newsreader, Georgia, serif;
+      font-weight: 550;
+      font-size: 1.7rem;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--blue);
+    }
+    .cifras span {
+      display: block;
+      margin-top: 0.25rem;
+      color: var(--ink-soft);
+      font-size: 0.92rem;
+      line-height: 1.3;
+    }
+    figure {
+      margin: 1.4rem 0 0.3rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 0.7rem 0.7rem 0.85rem;
+      color: var(--ink);
+    }
+    figure img { width: 100%; height: auto; display: block; background: #fff; }
+    figcaption {
+      margin: 0.35rem 0.35rem 0;
+      color: var(--ink-soft);
+      font-size: 0.92rem;
+    }
+    .lectura { margin-top: 0.9rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.1rem 0 1.3rem;
+      font-size: 1rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.4rem;
+      border-bottom: 1px solid rgba(242, 194, 0, 0.28);
+      vertical-align: baseline;
+    }
+    th {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 500;
+      color: var(--gold);
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .nota {
+      background: #0c2748;
+      border-left: 3px solid var(--gold);
+      border-radius: 0 12px 12px 0;
+      padding: 0.9rem 1.05rem;
+      margin: 1.2rem 0 1.4rem;
+    }
+    .nota p:last-child { margin-bottom: 0; }
+    code, .mono {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.86em;
+    }
+    footer {
+      margin-top: 3rem;
+      color: var(--cream-soft);
+      font-size: 0.95rem;
+    }
+    @media (max-width: 640px) {
+      .cifras { grid-template-columns: 1fr; }
+      body { font-size: 1.05rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="leyenda">
+    <span><i class="swatch azul"></i>Modelo completo</span>
+    <span><i class="swatch amarillo"></i>Solo distancia y abertura</span>
+    <span><i class="swatch gris"></i>Lo que pasó, sin modelo</span>
+  </div>
+  <main>
+    <p class="kicker">Un tutorial · y el modelo de esta liga</p>
+    <h1>Qué es el xG y cómo se calcula</h1>
+    <p class="lede">El xG le pone una probabilidad a cada tiro. Esta página cuenta de dónde sale ese número, por qué casi todo el mundo empieza por la distancia y el ángulo, y por qué el modelo de acá no se queda ahí.</p>
+
+    <h2>Qué es</h2>
+    <p>Un tiro vale la chance de que sea gol. <a href="https://theanalyst.com/articles/what-is-expected-goals-xg">Opta lo cuenta así</a>: se mira qué pasó con tiros parecidos y se devuelve un número entre 0 y 1. Cero es un tiro que no entra nunca. Uno es un tiro que entraría siempre. Sam Green lo popularizó en 2012, en Opta, justamente para no juzgar a un goleador solo por los goles que le quedaron.</p>
+    <p>El xG de un jugador o de un equipo es la suma de esos números. Tres tiros de 0,50, 0,20 y 0,05 son 0,75 xG. Si esa situación se repitiera muchas veces, el promedio de goles andaría por ahí. No es una promesa sobre este partido. El nombre viene del valor esperado: una moneda justa vale 0,50 de cara, y eso no obliga a que la próxima tirada salga cara. <a href="https://theanalyst.com/articles/what-is-expected-goals-xg">La misma nota de Opta</a> lo dice con esa moneda. El marcador de un partido tiene ruido, porque un gol es raro. El xG es la vara para separar el ruido de la chance que se fabricó.</p>
+
+    <h2>Cómo sale el número</h2>
+    <p>Se anotan muchos tiros, se anota cuáles fueron gol, y se entrena un modelo que, ante un tiro nuevo, devuelva la probabilidad. En el papel es un clasificador: la respuesta es gol o no. <a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> lo escriben así, y después suman las probabilidades de los tiros de un jugador o de un equipo. El número que se usa no es el acierto de “este entra”. Es la probabilidad.</p>
+    <p>Por eso un modelo puede ordenar bien los tiros y aun así ser un mal xG. Si le pone 0,40 a tiros que entran una de cada diez, la suma exagera. Más abajo se mide de las dos maneras: si ordena (el AUC) y si la escala está bien (el Brier y la calibración). Acá el modelo es un XGBoost: 200 árboles, profundidad 4, sin darle más peso a los goles. Opta, en público, también usa un árbol potenciado, y además la posición del arquero. El dato de esta carpeta es de evento: dice de dónde salió el tiro y qué pasó antes, no dónde estaba el arquero.</p>
+
+    <h2>Por dónde se empieza</h2>
+    <p>Casi todo modelo empieza por dos medidas. Qué tan lejos está el tiro del arco, y qué tan de frente está. Un remate de mitad de cancha no vale lo mismo que uno abajo del arco, y un tiro esquinado no vale lo mismo que uno centrado. Las coordenadas crudas no se le muestran al modelo: en una cancha de 105 por 68 se traducen a metros y a grados.</p>
+    <p>Hay dos formas de medir el ángulo, y no dicen lo mismo. La orientación hacia el centro es cero de frente y crece cuando el tiro se abre, hasta 90° a la altura de la línea de gol. Un grado de más, en esa cuenta, es un tiro peor. La abertura entre los postes va al revés: de cerca y de frente el arco se ve grande. Los dos modelos de esta página usan la abertura. La orientación se midió y no quedó: sola, casi no separa los goles de los que no entran.</p>
+    <figure>
+      <img src="figuras/geometria.svg" alt="Dos dibujos del mismo tiro. A la izquierda, en azul, la orientación hacia el centro del arco. A la derecha, en amarillo, la abertura entre los postes.">
+      <figcaption>El mismo tiro de ejemplo, a 18,0 metros. A la izquierda, la orientación de 34°, la medida que no quedó. A la derecha, la abertura del arco, 19°, la que entra al modelo.</figcaption>
+    </figure>
+    <p class="lectura">Para <a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> un ángulo grande es un arco que se abre, o sea un tiro más claro. Esa es la definición de la derecha. El amarillo de ese dibujo no es el modelo de solo distancia y abertura. Los dos modelos usan la misma abertura. El azul es la otra medida, para no mezclarlas.</p>
+
+    <h2>Por qué no alcanza con eso</h2>
+    <p>Dos tiros a 11 metros pueden ser cosas distintas. Uno es un penal, de frente, sin marca. El otro es un cabezazo después de un centro, con gente en el medio. La distancia y el ángulo los ven parecidos. La chance no lo es. Opta lista, entre lo que más mueve su xG público, la distancia, el ángulo, con qué parte del cuerpo se pateó, si fue juego abierto, contraataque o pelota parada, y qué acción vino antes. El modelo de acá expande la geometría con lo que el evento sí trae: el minuto, si tira el local, la situación, la parte del cuerpo y la acción anterior.</p>
+    <table>
+      <thead>
+        <tr><th>Rasgo</th><th>Completo</th><th>Base</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Distancia al centro del arco</td><td>sí</td><td>sí</td></tr>
+        <tr><td>Abertura del arco, en grados</td><td>sí</td><td>sí</td></tr>
+        <tr><td>Minuto, con el adicional</td><td>sí</td><td>no</td></tr>
+        <tr><td>Si tira el local</td><td>sí</td><td>no</td></tr>
+        <tr><td>Situación: juego abierto, penal, tiro libre, córner, pelota parada, contraataque</td><td>sí</td><td>no</td></tr>
+        <tr><td>Parte del cuerpo: derecha, izquierda, cabeza, otra</td><td>sí</td><td>no</td></tr>
+        <tr><td>Acción anterior con la pelota, en el mismo tiempo</td><td>sí</td><td>no</td></tr>
+      </tbody>
+    </table>
+    <p>La acción anterior es el último evento con pelota del mismo período, aunque sea del rival. Un centro, un pase, un rebote o una gambeta no son lo mismo. No se usa el pase de gol marcado por Opta, porque ese pase no siempre es lo último que pasó antes del tiro.</p>
+    <p>La base es el experimento de control: el mismo XGBoost, el mismo corte de partidos, y solo distancia y abertura. Si el modelo completo no le gana, haber agregado el resto no sirvió.</p>
+
+    <h2>Cómo lo ajustamos</h2>
+    <ul class="cifras">
+      <li><strong>24.638</strong><span>tiros con coordenadas</span></li>
+      <li><strong>2.069</strong><span>goles, el 8,4% de los tiros</span></li>
+      <li><strong>1.005</strong><span>partidos con local identificado</span></li>
+    </ul>
+    <p>Entran los tiros ubicados que no son autogol. Quedan afuera los remates sin <span class="mono">x</span>/<span class="mono">y</span> y los partidos en los que no se puede saber quién era el local. El archivo de Opta de esta carpeta no trae un xG hecho: hay que calcularlo.</p>
+    <p>La mitad de los tiros sale a 17,2 metros del centro del arco, con una abertura de 19,6°. Los que terminan en gol están más cerca, en 12,0 metros, y ven el arco más abierto, a 33,7°. El pico de los goles cerca de los 11 metros es el penal: siempre del mismo punto, y convierte mucho más que un tiro cualquiera a esa distancia. Ahí se ve, en los datos, por qué la situación tiene que entrar al modelo.</p>
+    <figure>
+      <img src="figuras/distribucion.svg" alt="Dos histogramas. A la izquierda la distancia de los tiros, a la derecha la abertura del arco. El relleno gris son los tiros que no fueron gol y la línea azul los que sí.">
+      <figcaption>Todos los tiros. El gris es un tiro que no fue gol. La línea azul, en este gráfico solo, es un tiro que sí lo fue: todavía no es la predicción.</figcaption>
+    </figure>
+    <p class="lectura">El eje horizontal del primer panel son metros. El del segundo, grados de abertura. La altura es densidad, así que las dos formas se comparan aunque los goles sean pocos, cerca del 8,4%. A partir de los 25 metros casi no hay gol. En la abertura, la línea de los goles se corre hacia los ángulos más grandes: un arco que se ve más abierto convierte más. La diferencia entre los dos modelos está en lo que esta nube no muestra.</p>
+    <p>El corte es 80/20 por partido, con semilla 42. Un partido entero va a entrenamiento o a prueba. Si se cortara tiro por tiro, el modelo vería el contexto de un remate y se lo evaluarían con el de al lado. Quedan 19.672 tiros para ajustar (1.668 goles) y 4.966 para medir (401 goles). Las categorías entran como variables 0/1. Las numéricas entran en su unidad, sin estandarizar: un metro, un grado, un minuto. Es el pipeline de <span class="mono">fit_xg_model</span>.</p>
+    <p>No se balancean las clases. Los goles son cerca del 8,4% de los tiros. Un modelo que sobremuestrea goles aprende a anunciar más goles de los que hay, y el xG deja de poder sumarse. <a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> muestran, en la discusión, que sobremuestrear les cambia la curva de la distancia. Para una probabilidad, esa curva tiene que seguir diciendo la verdad.</p>
+
+    <h2>Qué se gana al expandir</h2>
+    <p>La pregunta de esta sección es concreta. A igual distancia, ¿el resto de la información mueve la probabilidad, o la geometría ya dijo todo?</p>
+    <figure>
+      <img src="figuras/conversion.svg" alt="Barras grises de la tasa real de gol por tramo de distancia, con dos líneas: azul del modelo completo y amarilla de la base.">
+      <figcaption>Hold-out. Cada barra es la fracción de tiros de ese tramo que fue gol. Las líneas son el xG medio que cada modelo le asignó a esos mismos tiros. Debajo de cada tramo, la cantidad.</figcaption>
+    </figure>
+    <p class="lectura">El eje vertical es una probabilidad. Si una línea pisa su barra, en ese tramo el modelo, en promedio, no se pasó ni se quedó corto. Las dos bajan junto con las barras: la distancia sola ya ordena los tiros, que es lo que se espera de cualquier xG. Donde la azul se separa de la amarilla, el minuto, la localía, la situación, el cuerpo o la acción anterior están moviendo el promedio. El lugar para verlo es el primer tramo. Ahí viven el penal y la definición de cerca, que no son un tiro de juego abierto al mismo metro. La base no puede separarlos.</p>
+
+    <h2>Si dice 0,20, ¿pasa dos de cada diez?</h2>
+    <figure>
+      <img src="figuras/calibracion.svg" alt="Curva de calibración. El eje horizontal es el xG predicho y el vertical la fracción real de goles. La diagonal es la calibración perfecta. Hay una curva azul y una amarilla.">
+      <figcaption>Hold-out, en ocho grupos de tamaño parecido. Un punto es un grupo de tiros con un xG similar.</figcaption>
+    </figure>
+    <p class="lectura">La diagonal es un modelo calibrado: el xG medio del grupo coincide con la fracción de goles. Un punto por encima es un modelo corto, pasaron más goles de los que anunciaba. Por debajo, se pasó de optimista. La azul es la única que llega al tramo alto, por encima de 0,25. Ahí están los penales y las definiciones claras. Si esa curva no se acerca más a la diagonal que la amarilla, haber expandido el modelo no ayudó a la probabilidad.</p>
+    <table>
+      <thead>
+        <tr><th>En el hold-out</th><th class="num">Completo</th><th class="num">Base</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>AUC</td><td class="num">0,826</td><td class="num">0,777</td></tr>
+        <tr><td>Brier, más bajo es mejor</td><td class="num">0,059</td><td class="num">0,063</td></tr>
+        <tr><td>Log-loss, más bajo es mejor</td><td class="num">0,216</td><td class="num">0,232</td></tr>
+      </tbody>
+    </table>
+    <p>El AUC dice si un tiro que fue gol recibió, en general, más xG que uno que no. No dice si el 0,10 está bien de escala. El Brier y el log-loss sí castigan una probabilidad mal calibrada. Un AUC más alto con un Brier peor sería un modelo que rankea y después exagera. En estos números las tres filas se mueven juntas, a favor del completo.</p>
+
+    <h2>Cuánto mueve cada parámetro</h2>
+    <p>SHAP parte la predicción de cada tiro del test. El número está en puntos de xG, no en el logaritmo de la chance: si un tiro vale 0,08 y la distancia le aporta −0,02, esos dos puntos son xG. El valor base es lo que el modelo diría antes de mirar el tiro. Sumado al aporte medio de cada parámetro, da el xG medio predicho. Acá el valor base es 0,091 y el xG medio del test es 0,081.</p>
+    <figure>
+      <img src="figuras/shap_parametros.svg" alt="Barras con signo del aporte medio de cada parámetro al xG">
+      <figcaption>Cada barra es el promedio, sobre los tiros del test, de cuánto empuja ese parámetro el xG. Azul suma. Amarillo oscuro resta. Las categorías de una misma columna van juntas.</figcaption>
+    </figure>
+    <p class="lectura">Esos promedios son chicos porque el mismo parámetro suma en unos tiros y resta en otros, y las dos cosas se cancelan. El de mayor magnitud es abertura, -0,014 puntos. La suma de las siete barras con el valor base es el xG medio del test. Cuánto se mueve un tiro cuando el parámetro cambia está en los dos gráficos de abajo.</p>
+
+    <h2>Cuando la categoría está activa</h2>
+    <p>El promedio de un penal se diluye si se mezcla con los miles de tiros que no son penal. Este gráfico mira solo los tiros en los que la categoría vale uno, y con al menos 30 casos. El número es el xG que esa categoría suma o resta en esos tiros, respecto de lo que el resto del modelo ya estaba diciendo.</p>
+    <figure>
+      <img src="figuras/shap_categorias.svg" alt="Aporte al xG de cada situación, parte del cuerpo y acción anterior cuando está activa">
+      <figcaption>SHAP medio de la categoría, solo en los tiros donde está activa.</figcaption>
+    </figure>
+    <p class="lectura">Cuando están activas, las que más suman son Penal (0,220, 46 tiros), Tras un pase filtrado (0,083, 83 tiros), Tras otra acción (0,054, 230 tiros). La que más resta es Tras un duelo aéreo (-0,034).</p>
+
+    <figure>
+      <img src="figuras/shap_continuos.svg" alt="Aporte al xG contra la distancia y contra la abertura del arco">
+      <figcaption>Cada punto es un tiro del test. A la izquierda, el aporte de la distancia. A la derecha, el de la abertura. Se deja afuera el 1% de los valores más extremos del eje horizontal.</figcaption>
+    </figure>
+    <p class="lectura">Más metros empujan el xG hacia abajo. Más abertura, hacia arriba: el arco se ve más grande. Esa es la dirección que la orientación al centro no tenía, porque ahí más grados era un tiro más de costado.</p>
+
+    <h2>El mismo tiro, un poco distinto</h2>
+    <p>Se toma un tiro de entrenamiento típico entre los de juego abierto con pie derecho: hay 6.597 así. Cae en el minuto 48, lo patea el local, viene después de un pase, sale a 21,2 metros y con 16,2° de abertura. El perfil deja todo eso quieto y mueve una sola cosa. La curva dice qué xG tendría ese tiro si hubiera salido más lejos o con el arco más abierto.</p>
+    <figure>
+      <img src="figuras/perfiles.svg" alt="Dos curvas de xG. A la izquierda contra la distancia, a la derecha contra la abertura. En cada panel hay una línea azul y una amarilla, y una vertical punteada en el valor del tiro típico.">
+      <figcaption>La vertical marca el tiro típico. A la izquierda la abertura queda en 16,2°. A la derecha la distancia queda en 21,2 metros.</figcaption>
+    </figure>
+    <p class="lectura">En ese punto el completo da 0,032 y la base 0,017. La base no sabe que es juego abierto, de derecha, después de un pase. Si el mismo tiro saliera a 15,2 metros, seis metros más cerca, pasarían a 0,034 y 0,029. Si la abertura pasara a 31°, quince grados más de arco a la vista, pasarían a 0,125 y 0,045. La curva de la derecha sube porque acá más grados es un arco más abierto.</p>
+    <p>La separación entre azul y amarillo es lo que agregan la situación, el pie y la acción anterior. En la de la izquierda, con la abertura fija, acercarse no le sube el xG al modelo completo: un tiro cerca y con el arco apenas abierto sigue siendo un tiro de juego abierto. La base sí se dispara, porque solo ve que el tiro está cerca, y las dos curvas se cruzan. En la de la derecha el completo sube con la abertura y la base casi no se mueve. A 21,2 metros, abrir el arco cambia el xG cuando el modelo ya sabe de qué tiro se trata.</p>
+
+    <h2>Qué no se copia</h2>
+    <p><a href="https://arxiv.org/html/2206.07212v2">Cavus y Biecek</a> entrenan bosques y gradient boosting con 315.430 tiros de siete temporadas de las cinco grandes ligas, y sobremuestrean los goles. El bosque que publican llega a un AUC de 0,985 sobre esos datos. Ese número no se compara con el 0,826 de esta página: ni el corte, ni la escala de la probabilidad son los mismos. Para un xG que se va a sumar, la referencia de acá es el XGBoost de distancia y abertura, entrenado en los mismos partidos de esta liga.</p>
+
+    <footer>
+      <p>Los números salen de <span class="mono">build.py</span>, con el corte de <span class="mono">fit_xg_model</span>. No reemplaza el <span class="mono">xg.joblib</span> de la carpeta de datos.</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LogisticRegression
+from xgboost import XGBClassifier
 from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline
@@ -18,12 +18,12 @@ from sklearn.preprocessing import OneHotEncoder
 from lpf.analytics.analysis.base import BaseAnalyzer
 from lpf.analytics.data.team_registry import slugify_team_name
 from lpf.analytics.models.canonical_event import CanonicalEvent
-from lpf.analytics.models.xg import goal_bearing_degrees, shot_distance_m
+from lpf.analytics.models.xg import goal_opening_degrees, shot_distance_m
 from lpf.analytics.types import XGModelMetricsDict
 from lpf.core.coverage import CoverageSummary
 
 MIN_SHOTS = 100
-FEATURE_NUMERIC = ("distance_m", "angle_deg", "minute", "is_home")
+FEATURE_NUMERIC = ("distance_m", "open_deg", "minute", "is_home")
 FEATURE_CATEGORICAL = ("situation", "body_part_detail", "last_action")
 FEATURE_COLUMNS = FEATURE_NUMERIC + FEATURE_CATEGORICAL
 
@@ -136,7 +136,7 @@ def shot_feature_row(event: CanonicalEvent) -> dict[str, Any]:
     """Feature dict shared by training and ``ModelXGStrategy``."""
     return {
         "distance_m": shot_distance_m(event.x, event.y),
-        "angle_deg": goal_bearing_degrees(event.x, event.y),
+        "open_deg": goal_opening_degrees(event.x, event.y),
         "minute": event.minute,
         "is_home": int(bool(event.is_home)),
         "situation": event.shot_situation or "open_play",
@@ -207,7 +207,18 @@ def _pipeline(random_state: int) -> Pipeline:
             ("features", preprocessor),
             (
                 "model",
-                LogisticRegression(max_iter=1000, random_state=random_state),
+                XGBClassifier(
+                    n_estimators=200,
+                    max_depth=4,
+                    learning_rate=0.08,
+                    subsample=0.9,
+                    colsample_bytree=0.9,
+                    scale_pos_weight=1,
+                    n_jobs=1,
+                    eval_metric="logloss",
+                    verbosity=0,
+                    random_state=random_state,
+                ),
             ),
         ]
     )
@@ -216,9 +227,9 @@ def _pipeline(random_state: int) -> Pipeline:
 def _feature_importances(model: Pipeline) -> dict[str, float]:
     estimator = model.named_steps["model"]
     names = list(model.named_steps["features"].get_feature_names_out())
-    coefficients = np.abs(estimator.coef_[0])
-    total = float(coefficients.sum()) or 1.0
-    return {name: float(value / total) for name, value in zip(names, coefficients, strict=True)}
+    weights = np.asarray(estimator.feature_importances_, dtype=float)
+    total = float(weights.sum()) or 1.0
+    return {name: float(value / total) for name, value in zip(names, weights, strict=True)}
 
 
 def _metrics(
@@ -253,7 +264,11 @@ def fit_model(
     *,
     random_state: int = 42,
 ) -> tuple[Pipeline, XGModelMetricsDict]:
-    """Fit the xG pipeline on located, non-own-goal shots with a resolved home side."""
+    """Fit the xG pipeline on located, non-own-goal shots with a resolved home side.
+
+    The estimator is XGBoost. ``open_deg`` is the goal-mouth opening, not the
+    bearing to the goal centre. Classes are not reweighted.
+    """
     from lpf.analytics.data.loader import DataLoader
 
     loader = DataLoader.get_instance()

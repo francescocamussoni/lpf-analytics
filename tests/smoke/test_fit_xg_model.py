@@ -144,13 +144,27 @@ def test_fit_xg_model_returns_model_and_metrics():
 
 
 def test_fit_xg_model_reproducible():
+    import pandas as pd
+
+    from lpf.analytics.analysis.xg_model import FEATURE_COLUMNS
+
     model_a, _ = lpf.analytics.fit_xg_model(random_state=7)
     model_b, _ = lpf.analytics.fit_xg_model(random_state=7)
-    np.testing.assert_array_almost_equal(model_a.named_steps["model"].coef_, model_b.named_steps["model"].coef_)
-    np.testing.assert_array_almost_equal(
-        model_a.named_steps["model"].intercept_,
-        model_b.named_steps["model"].intercept_,
+    row = pd.DataFrame(
+        [
+            {
+                "distance_m": 18.0,
+                "open_deg": 20.0,
+                "minute": 40,
+                "is_home": 1,
+                "situation": "open_play",
+                "body_part_detail": "right_foot",
+                "last_action": "pass",
+            }
+        ],
+        columns=list(FEATURE_COLUMNS),
     )
+    np.testing.assert_allclose(model_a.predict_proba(row), model_b.predict_proba(row))
 
 
 def test_fit_xg_model_rejects_subsetting_args():

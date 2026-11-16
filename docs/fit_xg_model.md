@@ -1,6 +1,6 @@
 # `fit_xg_model`
 
-Entrena un modelo de **expected goals (xG)** con regresión logística sobre **todo el dataset** de eventos disponible.
+Entrena un modelo de **expected goals (xG)** con XGBoost sobre **todo el dataset** de eventos disponible.
 
 ```python
 model, metrics = lpf.analytics.fit_xg_model(
@@ -25,7 +25,7 @@ model, metrics = lpf.analytics.fit_xg_model(
 
 ### `model`
 
-`sklearn.pipeline.Pipeline` (one-hot de las categóricas y `LogisticRegression`). Pasarlo a `analyze_shots`:
+`sklearn.pipeline.Pipeline` (one-hot de las categóricas y `XGBClassifier`: 200 árboles, profundidad 4, tasa 0,08, sin reponderar los goles). Pasarlo a `analyze_shots`:
 
 ```python
 model, metrics = lpf.analytics.fit_xg_model(random_state=42)
@@ -43,7 +43,7 @@ stats = lpf.analytics.analyze_shots(
 |-------|------|-------------|
 | `auc_roc` | `float` | AUC-ROC en hold-out (objetivo ≥ 0.70 en validación) |
 | `brier_score` | `float` | Brier score en test (menor = mejor calibración) |
-| `feature_importances` | `dict[str, float]` | Coeficientes del modelo por feature |
+| `feature_importances` | `dict[str, float]` | Ganancia del booster, normalizada para que sume 1 |
 | `n_shots_train` | `int` | Tiros en entrenamiento |
 | `n_shots_test` | `int` | Tiros en test |
 
@@ -54,7 +54,7 @@ stats = lpf.analytics.analyze_shots(
 | Feature | Descripción |
 |---------|-------------|
 | `distance_m` | Distancia euclídea al centro del arco, en metros, sobre la cancha 105×68 |
-| `angle_deg` | Orientación hacia el centro del arco: 0° de frente, 90° a la altura de la línea de gol |
+| `open_deg` | Abertura del arco de 7,32 m vista desde el tiro, en grados. Más grados es un arco que se ve más grande |
 | `minute` | Minuto Opta, incluida la adición |
 | `is_home` | 1 si tira el local |
 | `situation` | `penalty`, `direct_free_kick`, `from_corner`, `set_piece`, `fast_break`, `open_play` |

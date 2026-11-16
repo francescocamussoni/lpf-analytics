@@ -19,6 +19,7 @@ from lpf.analytics.models.pitch import to_legacy
 from lpf.analytics.models.xg import (
     ModelXGStrategy,
     goal_bearing_degrees,
+    goal_opening_degrees,
     shot_distance_m,
 )
 
@@ -69,6 +70,18 @@ def test_prediction_row_matches_training_row():
     assert row["is_home"] == 1
     assert not is_trainable_shot(_shot(own_goal=True, outcome="own_goal"))
     assert not is_trainable_shot(_shot(located=False))
+
+
+def test_opening_grows_when_the_shot_is_closer_and_central():
+    close = goal_opening_degrees(100.0, 34.0)
+    far = goal_opening_degrees(84.0, 34.0)
+    wide = goal_opening_degrees(100.0, 10.0)
+    assert close > far
+    assert close > wide
+    event = _shot(x=100.0, y=34.0)
+    row = shot_feature_row(event)
+    assert row["open_deg"] == pytest.approx(close)
+    assert "angle_deg" not in row
 
 
 def test_goal_bearing_is_zero_when_central_and_wide_at_the_goal_line():

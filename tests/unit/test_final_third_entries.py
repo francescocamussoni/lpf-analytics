@@ -116,6 +116,8 @@ def test_deep_half_keeps_the_wide_channels() -> None:
     assert zones["deep-2"]["count"] == 1
     assert zones["deep-2"]["xg_sum"] == 0.2
     assert zone_id_for(DEEP_X - 1.0, 5.0) == "near-0"
+    assert DEEP_X == 88.5
+    assert zone_id_for(DEEP_X, 34.0) == "deep-2"
 
 
 def test_pass_that_starts_inside_the_third_is_not_an_entry() -> None:

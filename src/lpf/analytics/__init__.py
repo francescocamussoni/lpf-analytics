@@ -4,8 +4,9 @@ Stats functions (``analyze_*``, ``fit_xg_model``) load events and return
 TypedDicts. Shot maps (``plot_shot_map_*``), the player pass map
 (``plot_pass_map_player``), the club passing network
 (``plot_pass_network``), pass heatmaps (``plot_pass_heatmap``,
-``plot_danger_pass_heatmap``) and final-third entries
-(``plot_final_third_entries``) return a figure plus counts.
+``plot_danger_pass_heatmap``), final-third entries
+(``plot_final_third_entries``) and the player action-xT map
+(``plot_player_action_xt``) return a figure plus counts.
 Analyzers and the viz stack are imported inside each function so that
 ``import lpf.analytics`` does not pull pandas, sklearn or matplotlib
 (research.md R7).  Calling a function requires the ``analytics`` extra.
@@ -27,6 +28,8 @@ from lpf.analytics.types import (
     ActionXTRatingDict,
     FinalThirdEntriesPlotResultDict,
     FinalThirdEntriesResultDict,
+    PlayerActionXTPlotResultDict,
+    PlayerActionXTResultDict,
     HeatmapStatsDict,
     NetworkStatsDict,
     PassHeatmapResultDict,
@@ -402,8 +405,8 @@ def fit_xg_model(
     Returns
     -------
     model : sklearn.pipeline.Pipeline
-        Fitted preprocessor and ``LogisticRegression``. Pass to
-        ``analyze_shots(xg_model=model)``.
+        Fitted preprocessor and ``XGBClassifier``. The angle column is the
+        goal-mouth opening in degrees. Pass to ``analyze_shots(xg_model=model)``.
     metrics : XGModelMetricsDict
         Hold-out AUC-ROC, Brier score, feature importances, and sample sizes.
 
@@ -1047,6 +1050,41 @@ def plot_final_third_entries(
     return _plot(result)
 
 
+def analyze_player_action_xt(
+    model: "ActionThreatModel",
+    *,
+    anio: int,
+    torneo: str,
+    equipo: str,
+    jugador: str,
+    rival: str | None = None,
+    fecha: str | None = None,
+) -> "PlayerActionXTResultDict":
+    """Sum one player's pass and carry threat. Does not refit or write a file."""
+    from lpf.analytics.analysis.player_action_xt import (
+        analyze_player_action_xt as _analyze,
+    )
+
+    return _analyze(
+        model,
+        anio=anio,
+        torneo=torneo,
+        equipo=equipo,
+        jugador=jugador,
+        rival=rival,
+        fecha=fecha,
+    )
+
+
+def plot_player_action_xt(
+    result: "PlayerActionXTResultDict",
+) -> "PlayerActionXTPlotResultDict":
+    """Draw one player's action xT. Does not write a PNG."""
+    from lpf.analytics.viz.player_action_xt import plot_player_action_xt as _plot
+
+    return _plot(result)
+
+
 def plot_action_xt_bars(
     model: "ActionThreatModel",
     *,
@@ -1096,6 +1134,8 @@ __all__ = [
     "ActionXTRatingDict",
     "FinalThirdEntriesPlotResultDict",
     "FinalThirdEntriesResultDict",
+    "PlayerActionXTPlotResultDict",
+    "PlayerActionXTResultDict",
     "ThreatSurface",
     "XGModelMetricsDict",
     "XTBarsResultDict",
@@ -1105,6 +1145,7 @@ __all__ = [
     "analyze_action_xt_chains",
     "analyze_action_xt_rating",
     "analyze_final_third_entries",
+    "analyze_player_action_xt",
     "analyze_pass_heatmap",
     "analyze_pass_network",
     "analyze_passes",
@@ -1125,6 +1166,7 @@ __all__ = [
     "plot_danger_pass_heatmap",
     "plot_final_third_entries",
     "plot_pass_heatmap",
+    "plot_player_action_xt",
     "plot_pass_map_player",
     "plot_pass_network",
     "plot_radar_player",

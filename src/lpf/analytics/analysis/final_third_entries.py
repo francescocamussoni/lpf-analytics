@@ -2,8 +2,8 @@
 
 An entry is the first successful pass or carry in an open-play chain that
 starts on or behind the final-third line and ends beyond it. The end point
-picks the cell on a 5 by 2 grid: five channels across the width, and two
-halves of the final third along its length. One entry per chain, so a later
+picks the cell on a 5 by 2 grid: five channels across the width, and a
+split on the drawn penalty-area line. One entry per chain, so a later
 return into the third does not count the same shot twice.
 """
 
@@ -18,7 +18,12 @@ from lpf.analytics.analysis.action_xt_chains import (
     _chain_matches_club,
     _resolve_chain_scope,
 )
-from lpf.analytics.models.pitch import FINAL_THIRD_X, PITCH_LENGTH, PITCH_WIDTH
+from lpf.analytics.models.pitch import (
+    DRAWN_BOX_DEPTH,
+    FINAL_THIRD_X,
+    PITCH_LENGTH,
+    PITCH_WIDTH,
+)
 from lpf.analytics.models.xt import format_published
 from lpf.analytics.types import (
     FinalThirdEntriesResultDict,
@@ -28,8 +33,9 @@ from lpf.analytics.types import (
 
 Lado = Literal["favor", "contra"]
 N_BANDS = 5
-# The final third split in half along its length. Both halves run the full width.
-DEEP_X = (FINAL_THIRD_X + PITCH_LENGTH) / 2.0
+# The deep half starts on the penalty-area line the pitch draws, not the
+# arithmetic midpoint of the final third. Both halves run the full width.
+DEEP_X = PITCH_LENGTH - DRAWN_BOX_DEPTH
 ZONE_IDS: tuple[str, ...] = tuple(
     f"{section}-{index}" for section in ("near", "deep") for index in range(N_BANDS)
 )
@@ -60,8 +66,8 @@ def zone_id_for(x: float, y: float) -> str:
     """Cell for an arrival at ``(x, y)`` in the attacking frame.
 
     Canonical ``y`` has its origin on the top touchline, so band 0 is the
-    top channel. ``x`` past the midpoint of the final third is the deep half,
-    including the channels wide of the penalty area.
+    top channel. ``x`` on or past the drawn penalty-area line is the deep half,
+    including the channels wide of the box.
     """
     section = "deep" if x >= DEEP_X else "near"
     return f"{section}-{_band_index(y)}"

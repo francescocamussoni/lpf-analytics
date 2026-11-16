@@ -53,6 +53,23 @@ def shot_distance_m(x: float, y: float) -> float:
     return math.hypot(x - GOAL_X, y - GOAL_Y)
 
 
+GOAL_MOUTH_M = 7.32
+
+
+def goal_opening_degrees(x: float, y: float) -> float:
+    """Angle subtended by the goal mouth, in degrees.
+
+    The mouth is 7.32 m wide. ``x`` and ``y`` are metres on the 105×68 pitch.
+    A larger angle is a bigger-looking goal, not a wider bearing.
+    """
+    dx = max(GOAL_X - x, 0.05)
+    dy = y - GOAL_Y
+    angle = math.atan2(dx * GOAL_MOUTH_M, dx**2 + dy**2 - (GOAL_MOUTH_M / 2) ** 2)
+    if angle < 0:
+        angle += math.pi
+    return math.degrees(angle)
+
+
 def goal_bearing_degrees(x: float, y: float) -> float:
     """
     Bearing from the shot to the goal centre, in degrees.

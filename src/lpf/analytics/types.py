@@ -430,3 +430,64 @@ class FinalThirdEntriesPlotResultDict(TypedDict):
     figure: Figure
     n_entries: int
     xg_published: str
+
+
+class PlayerActionXTCellDict(TypedDict):
+    """One cell of the player action-xT grid."""
+
+    cell_id: str
+    threat: float
+    threat_published: str
+
+
+class PlayerActionXTPointDict(TypedDict):
+    """Origin of one pass or carry. The cell total is credited here."""
+
+    x: float
+    y: float
+
+
+class PlayerActionXTHighlightDict(TypedDict):
+    """One of the three actions drawn beside the pitch."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    threat: float
+    threat_published: str
+    minute: int
+    fecha: str | None
+    label: str
+    kind: str
+
+
+class PlayerActionXTResultDict(TypedDict):
+    """Return value of ``analyze_player_action_xt``."""
+
+    scope: str
+    equipo: str
+    rival: str | None
+    fecha: str | None
+    anio: int
+    torneo: str
+    jugador_id: str
+    jugador_name: str
+    n_matches: int
+    n_actions: int
+    threat: float
+    threat_published: str
+    possession: float | None
+    threat_per_match: float
+    threat_per_match_possession: float | None
+    cells: list[PlayerActionXTCellDict]
+    points: list[PlayerActionXTPointDict]
+    highlights: list[PlayerActionXTHighlightDict]
+
+
+class PlayerActionXTPlotResultDict(TypedDict):
+    """Return value of ``plot_player_action_xt``."""
+
+    figure: Figure
+    n_actions: int
+    threat_published: str

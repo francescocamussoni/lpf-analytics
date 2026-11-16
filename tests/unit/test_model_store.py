@@ -79,7 +79,7 @@ def test_xg_roundtrip_predicts_the_same(tmp_path: Path) -> None:
         [
             {
                 "distance_m": 12.0,
-                "angle_deg": 15.0,
+                "open_deg": 15.0,
                 "minute": 20,
                 "is_home": 1,
                 "situation": "open_play",
@@ -89,7 +89,7 @@ def test_xg_roundtrip_predicts_the_same(tmp_path: Path) -> None:
             },
             {
                 "distance_m": 30.0,
-                "angle_deg": 40.0,
+                "open_deg": 40.0,
                 "minute": 70,
                 "is_home": 0,
                 "situation": "open_play",
